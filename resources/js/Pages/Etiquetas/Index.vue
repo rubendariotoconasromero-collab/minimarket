@@ -4,8 +4,16 @@ export default { layout: AppLayout };
 </script>
 
 <script setup>
-import { computed, nextTick, ref } from 'vue';
+import { Barcode, Minus, Plus, Printer, Search } from 'lucide-vue-next';
 import JsBarcode from 'jsbarcode';
+import { computed, nextTick, ref } from 'vue';
+import AppCheckbox from '../../Components/ui/AppCheckbox.vue';
+import AppButton from '../../Components/ui/AppButton.vue';
+import AppField from '../../Components/ui/AppField.vue';
+import AppInput from '../../Components/ui/AppInput.vue';
+import AppSelect from '../../Components/ui/AppSelect.vue';
+import AppTable from '../../Components/ui/AppTable.vue';
+import PageHeader from '../../Components/ui/PageHeader.vue';
 import { apiGet, buscarProductos, money } from '../../lib/api';
 
 const buscar = ref('');
@@ -14,7 +22,7 @@ const mostrarResultados = ref(false);
 let timer = null;
 
 const producto = ref(null);
-const variantes = ref([]); // {valor, etiqueta, precio}
+const variantes = ref([]);
 const varianteSel = ref('');
 const ancho = ref(40);
 const alto = ref(25);
@@ -74,60 +82,70 @@ function cambiarCantidadEtiquetas(delta) {
 function imprimir() {
     window.print();
 }
+
+const columnas = [
+    { key: 'tamano', label: 'Tamaño' },
+    { key: 'cantidad', label: 'Cantidad', align: 'right' },
+    { key: 'precio', label: 'Precio', align: 'right' },
+];
+const filasResumen = computed(() => [{
+    tamano: `${ancho.value}×${alto.value} mm`,
+    cantidad: cantidad.value,
+    precio: producto.value ? money(precioActual.value) : '—',
+}]);
 </script>
 
 <template>
     <div>
-        <div class="mb-5 rounded-2xl bg-gradient-to-r from-blue-800 via-blue-600 to-blue-500 p-5 text-white">
-            <h1 class="text-xl font-bold uppercase tracking-wide">Impresión de Código</h1>
-            <p class="text-sm text-blue-100">Generar etiquetas para impresora térmica</p>
-        </div>
+        <PageHeader title="Impresión de código" subtitle="Generar etiquetas para impresora térmica" :icon="Barcode" />
 
         <div class="grid gap-4 lg:grid-cols-2">
-            <div class="rounded-2xl border border-slate-700 bg-white/15 p-5">
-                <div class="relative mb-3">
-                    <label class="mb-1 block text-xs font-bold uppercase tracking-wide text-blue-100">Buscar Producto</label>
-                    <input v-model="buscar" type="text" placeholder="Buscar producto…" class="w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 text-slate-100" autocomplete="off" @input="onEscribir">
-                    <div v-if="mostrarResultados" class="absolute left-0 right-0 top-full z-30 mt-1 max-h-64 overflow-auto rounded-xl border border-slate-600 bg-slate-900 shadow-2xl">
-                        <div v-for="p in resultados" :key="p.id" class="cursor-pointer border-b border-slate-700 px-3 py-2 hover:bg-blue-500/10" @click="seleccionar(p)">
-                            <b>{{ p.descripcion }}</b> <span class="text-xs text-slate-400">{{ p.codigo_barras || '' }}</span>
-                            <span class="float-right font-bold text-emerald-400">{{ money(p.precio_venta) }}</span>
-                        </div>
-                        <div v-if="!resultados.length" class="px-3 py-3 text-slate-400">Sin resultados</div>
+            <section class="card">
+                <div class="buscador">
+                    <AppField label="Buscar producto">
+                        <AppInput v-model="buscar" type="text" placeholder="Buscar producto…" autocomplete="off" @input="onEscribir">
+                            <template #prefix><Search :size="16" /></template>
+                        </AppInput>
+                    </AppField>
+                    <div v-if="mostrarResultados" class="resultados">
+                        <button v-for="p in resultados" :key="p.id" type="button" class="resultado" @click="seleccionar(p)">
+                            <span class="resultado__info">
+                                <b>{{ p.descripcion }}</b>
+                                <span class="muted text-xs">{{ p.codigo_barras || '' }}</span>
+                            </span>
+                            <b class="num text-success-text">{{ money(p.precio_venta) }}</b>
+                        </button>
+                        <p v-if="!resultados.length" class="vacio">Sin resultados</p>
                     </div>
                 </div>
 
-                <div class="mb-3">
-                    <label class="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-400">Seleccionar Talla / Color (precio especial)</label>
-                    <select v-model="varianteSel" class="w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 text-slate-100" @change="dibujarBarras">
+                <AppField label="Seleccionar talla / color (precio especial)" class="mt-3">
+                    <AppSelect v-model="varianteSel" @change="dibujarBarras">
                         <option v-for="v in variantes" :key="v.valor" :value="v.valor">{{ v.etiqueta }} · {{ money(v.precio) }}</option>
-                    </select>
-                </div>
+                    </AppSelect>
+                </AppField>
 
-                <h3 class="mb-2 font-semibold">Configuración de Etiqueta</h3>
+                <h3 class="card-title mt-4">Configuración de etiqueta</h3>
                 <div class="grid gap-3 sm:grid-cols-2">
-                    <div><label class="mb-1 block text-xs font-bold uppercase text-slate-400">Ancho (mm)</label><input v-model="ancho" type="number" min="15" max="100" class="w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 text-slate-100"></div>
-                    <div><label class="mb-1 block text-xs font-bold uppercase text-slate-400">Alto (mm)</label><input v-model="alto" type="number" min="10" max="80" class="w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 text-slate-100"></div>
+                    <AppField label="Ancho (mm)"><AppInput v-model="ancho" type="number" min="15" max="100" /></AppField>
+                    <AppField label="Alto (mm)"><AppInput v-model="alto" type="number" min="10" max="80" /></AppField>
                 </div>
-                <div class="mt-3">
-                    <label class="mb-1 block text-xs font-bold uppercase text-slate-400">Cantidad de etiquetas</label>
-                    <span class="inline-flex items-center gap-1">
-                        <button type="button" class="rounded-lg border border-slate-600 px-3 py-2 font-bold" @click="cambiarCantidadEtiquetas(-1)">−</button>
-                        <input v-model="cantidad" type="number" min="1" max="500" class="w-24 rounded-lg border border-slate-600 bg-slate-900 px-2 py-2 text-center text-slate-100">
-                        <button type="button" class="rounded-lg border border-slate-600 px-3 py-2 font-bold" @click="cambiarCantidadEtiquetas(1)">+</button>
+                <AppField label="Cantidad de etiquetas" class="mt-3">
+                    <span class="qty">
+                        <AppButton variant="secondary" icon-only :icon="Minus" aria-label="Disminuir etiquetas" @click="cambiarCantidadEtiquetas(-1)" />
+                        <AppInput v-model="cantidad" type="number" min="1" max="500" class="qty__input" aria-label="Cantidad de etiquetas" />
+                        <AppButton variant="secondary" icon-only :icon="Plus" aria-label="Aumentar etiquetas" @click="cambiarCantidadEtiquetas(1)" />
                     </span>
-                </div>
-                <label class="mt-3 flex items-center gap-2 text-sm"><input v-model="mostrarPrecio" type="checkbox" class="h-4 w-4 accent-blue-500"> Mostrar precio en etiqueta</label>
+                </AppField>
+                <AppCheckbox v-model="mostrarPrecio" label="Mostrar precio en etiqueta" class="mt-3" />
 
-                <button type="button" :disabled="!producto" class="mt-4 w-full rounded-xl bg-blue-600 py-3 font-bold text-white disabled:opacity-50" @click="imprimir">
-                    🖨 GENERAR PDF E IMPRIMIR
-                </button>
-            </div>
+                <AppButton block size="lg" class="mt-4" :icon="Printer" :disabled="!producto" @click="imprimir">Generar PDF e imprimir</AppButton>
+            </section>
 
-            <div class="rounded-2xl border border-slate-700 bg-slate-800 p-5">
-                <h3 class="mb-3 font-semibold">Vista Previa de Etiqueta</h3>
-                <div id="etPreview" class="flex justify-center">
-                    <div v-if="!producto" class="py-10 text-center text-slate-400">Seleccione un producto para ver la vista previa</div>
+            <section class="card">
+                <h3 class="card-title">Vista previa de etiqueta</h3>
+                <div id="etPreview" class="preview-wrap">
+                    <div v-if="!producto" class="muted">Seleccione un producto para ver la vista previa</div>
                     <div v-else class="sku-label" :style="{ width: Math.round(ancho * 3.78) + 'px' }">
                         <div class="truncate text-[11px] font-bold">{{ producto.descripcion }}</div>
                         <svg v-if="producto.codigo_barras" class="et-barcode mx-auto"></svg>
@@ -136,13 +154,10 @@ function imprimir() {
                         <div v-if="mostrarPrecio" class="text-xs font-extrabold">{{ money(precioActual) }}</div>
                     </div>
                 </div>
-                <div class="mt-4 overflow-x-auto">
-                    <table class="w-full text-left text-sm">
-                        <thead><tr class="border-b border-slate-700 text-xs uppercase text-slate-400"><th class="px-2 py-2">Tamaño</th><th class="px-2 py-2">Cantidad</th><th class="px-2 py-2">Precio</th></tr></thead>
-                        <tbody><tr><td class="px-2 py-2">{{ ancho }}×{{ alto }} mm</td><td class="px-2 py-2">{{ cantidad }}</td><td class="px-2 py-2">{{ producto ? money(precioActual) : '—' }}</td></tr></tbody>
-                    </table>
+                <div class="mt-4">
+                    <AppTable :columns="columnas" :rows="filasResumen" dense />
                 </div>
-            </div>
+            </section>
         </div>
 
         <div id="labelSheet" class="mt-5 flex flex-wrap gap-3">
@@ -155,16 +170,41 @@ function imprimir() {
                 </div>
             </template>
         </div>
-
-        <style>
-            .sku-label { border: 1px dashed #64748b; border-radius: 8px; background: #fff; color: #111; padding: 8px; text-align: center; }
-            .sku-label .bars { display: flex; justify-content: center; gap: 1px; height: 44px; align-items: stretch; margin: 6px 0; }
-            .sku-label .bars i { background: #111; display: block; }
-            @media print {
-                body * { visibility: hidden; }
-                #labelSheet, #labelSheet * { visibility: visible; }
-                #labelSheet { position: absolute; left: 0; top: 0; }
-            }
-        </style>
     </div>
 </template>
+
+<style>
+/* Zona imprimible: colores fijos blanco/negro para papel (no usar tokens) */
+.sku-label { border: 1px dashed #64748b; border-radius: 8px; background: #fff; color: #111; padding: 8px; text-align: center; }
+.sku-label .bars { display: flex; justify-content: center; gap: 1px; height: 44px; align-items: stretch; margin: 6px 0; }
+.sku-label .bars i { background: #111; display: block; }
+@media print {
+    body * { visibility: hidden; }
+    #labelSheet, #labelSheet * { visibility: visible; }
+    #labelSheet { position: absolute; left: 0; top: 0; }
+}
+</style>
+
+<style scoped>
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 18px; box-shadow: var(--shadow-sm); }
+.card-title { margin: 0 0 10px; font-size: 15px; font-weight: 700; }
+.buscador { position: relative; }
+.resultados {
+    position: absolute; left: 0; right: 0; top: 100%; z-index: 30; margin-top: 4px; max-height: 256px; overflow-y: auto;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-lg); padding: 6px;
+}
+.resultado {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%;
+    text-align: left; padding: 9px 10px; border: 0; border-radius: 8px;
+    background: transparent; color: var(--fg); font: inherit; font-size: 13px; cursor: pointer;
+}
+.resultado:hover { background: var(--surface-2); }
+.resultado__info { display: flex; flex-direction: column; gap: 2px; }
+.vacio { margin: 0; padding: 10px; color: var(--muted); font-size: 13px; }
+.preview-wrap { display: flex; justify-content: center; padding: 12px 0; }
+.qty { display: inline-flex; align-items: center; gap: 4px; }
+.qty__input { width: 90px; text-align: center; }
+.muted { color: var(--muted); }
+.text-xs { font-size: 12px; }
+.num { font-variant-numeric: tabular-nums; }
+</style>
