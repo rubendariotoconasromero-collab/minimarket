@@ -1,7 +1,14 @@
 <script setup>
 import { router } from '@inertiajs/vue3';
+import { Search, Trash2 } from 'lucide-vue-next';
 import { ref, watch } from 'vue';
 import { buscarProductos, money } from '../../lib/api';
+import AppButton from '../ui/AppButton.vue';
+import AppField from '../ui/AppField.vue';
+import AppInput from '../ui/AppInput.vue';
+import AppModal from '../ui/AppModal.vue';
+import AppSelect from '../ui/AppSelect.vue';
+import EmptyState from '../ui/EmptyState.vue';
 
 const props = defineProps({
     modelValue: { type: Boolean, default: false },
@@ -49,6 +56,11 @@ function agregar(p) {
     buscar.value = '';
 }
 
+async function onEnterBuscar() {
+    await buscarProducto();
+    if (resultados.value[0]) agregar(resultados.value[0]);
+}
+
 function total() {
     return items.value.reduce((s, i) => s + Number(i.cantidad || 0) * Number(i.costo || 0), 0);
 }
@@ -70,64 +82,101 @@ function cerrar() { emit('update:modelValue', false); }
 </script>
 
 <template>
-    <div v-if="props.modelValue" class="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-slate-950/70 p-4" @click.self="cerrar">
-        <div class="my-6 w-full max-w-3xl rounded-2xl border border-slate-700 bg-slate-800 p-6 text-slate-100">
-            <h3 class="mb-3 text-lg font-semibold">{{ props.titulo }}</h3>
-            <form @submit.prevent="enviar">
-                <div class="mb-3 grid gap-3 sm:grid-cols-2">
-                    <div>
-                        <label class="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-400">Proveedor {{ props.proveedorRequerido ? '*' : '' }}</label>
-                        <select v-model="proveedorId" :required="props.proveedorRequerido" class="w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5">
-                            <option value="">{{ props.proveedorRequerido ? '-- Elige proveedor --' : '— Sin proveedor —' }}</option>
-                            <option v-for="p in props.proveedores" :key="p.id" :value="p.id">{{ p.nombre }}</option>
-                        </select>
+    <AppModal
+        :model-value="props.modelValue"
+        :title="props.titulo"
+        size="xl"
+        @update:model-value="(v) => emit('update:modelValue', v)"
+    >
+        <form id="items-compra-form" @submit.prevent="enviar">
+            <div class="grid gap-3 sm:grid-cols-2">
+                <AppField :label="`Proveedor ${props.proveedorRequerido ? '*' : ''}`">
+                    <AppSelect v-model="proveedorId" :required="props.proveedorRequerido">
+                        <option value="">{{ props.proveedorRequerido ? '-- Elige proveedor --' : '— Sin proveedor —' }}</option>
+                        <option v-for="p in props.proveedores" :key="p.id" :value="p.id">{{ p.nombre }}</option>
+                    </AppSelect>
+                </AppField>
+                <div class="buscador">
+                    <AppField label="Buscar producto">
+                        <AppInput v-model="buscar" type="text" placeholder="Buscar / escanear…" autocomplete="off" @input="onEscribir" @keydown.enter.prevent="onEnterBuscar">
+                            <template #prefix><Search :size="16" /></template>
+                        </AppInput>
+                    </AppField>
+                    <div v-if="mostrarResultados" class="resultados">
+                        <button v-for="p in resultados" :key="p.id" type="button" class="resultado" @click="agregar(p)">
+                            <b>{{ p.descripcion }}</b>
+                            <span class="muted text-xs">{{ p.codigo_barras || '' }} · Costo {{ money(p.precio_costo) }}</span>
+                        </button>
+                        <p v-if="!resultados.length" class="vacio">Sin resultados</p>
                     </div>
-                    <div class="relative">
-                        <label class="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-400">Buscar producto</label>
-                        <input v-model="buscar" type="text" placeholder="Buscar / escanear…" class="w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5" autocomplete="off" @input="onEscribir" @keydown.enter.prevent="async () => { await buscarProducto(); if (resultados[0]) agregar(resultados[0]); }">
-                        <div v-if="mostrarResultados" class="absolute left-0 right-0 top-full z-30 mt-1 max-h-64 overflow-auto rounded-xl border border-slate-600 bg-slate-900 shadow-2xl">
-                            <div v-for="p in resultados" :key="p.id" class="cursor-pointer border-b border-slate-700 px-3 py-2 hover:bg-blue-500/10" @click="agregar(p)">
-                                <b>{{ p.descripcion }}</b> <span class="text-xs text-slate-400">{{ p.codigo_barras || '' }} · Costo {{ money(p.precio_costo) }}</span>
-                            </div>
-                            <div v-if="!resultados.length" class="px-3 py-3 text-slate-400">Sin resultados</div>
-                        </div>
-                    </div>
                 </div>
+            </div>
 
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm">
-                        <thead>
-                            <tr class="border-b border-slate-700 text-xs uppercase text-slate-400">
-                                <th class="px-2 py-2">Producto</th><th class="px-2 py-2">Cantidad</th><th class="px-2 py-2">Costo</th>
-                                <th v-if="props.conVencimiento" class="px-2 py-2">Vence (lote)</th>
-                                <th class="px-2 py-2">Subtotal</th><th class="px-2 py-2"></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr v-for="(it, i) in items" :key="i" class="border-b border-slate-700">
-                                <td class="px-2 py-2"><b>{{ it.descripcion }}</b><br><span class="text-xs text-slate-400">{{ it.codigo_barras || '' }}</span></td>
-                                <td class="px-2 py-2"><input v-model="it.cantidad" type="number" step="any" min="0" class="w-24 rounded-lg border border-slate-600 bg-slate-900 px-2 py-1.5"></td>
-                                <td class="px-2 py-2"><input v-model="it.costo" type="number" step="any" min="0" class="w-24 rounded-lg border border-slate-600 bg-slate-900 px-2 py-1.5"></td>
-                                <td v-if="props.conVencimiento" class="px-2 py-2"><input v-model="it.fecha_vencimiento" type="date" class="rounded-lg border border-slate-600 bg-slate-900 px-2 py-1.5"></td>
-                                <td class="px-2 py-2 font-bold">{{ money(it.cantidad * it.costo) }}</td>
-                                <td class="px-2 py-2"><button type="button" class="rounded-lg bg-red-600 px-2 py-1 text-xs font-bold text-white" @click="items.splice(i, 1)">✕</button></td>
-                            </tr>
-                            <tr v-if="!items.length"><td :colspan="props.conVencimiento ? 6 : 5" class="px-2 py-6 text-center text-slate-400">Agrega productos</td></tr>
-                        </tbody>
-                    </table>
-                </div>
+            <div class="overflow-x-auto mt-3">
+                <table class="items-table">
+                    <thead>
+                        <tr>
+                            <th>Producto</th><th>Cantidad</th><th>Costo</th>
+                            <th v-if="props.conVencimiento">Vence (lote)</th>
+                            <th class="right">Subtotal</th><th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="(it, i) in items" :key="i">
+                            <td>
+                                <b>{{ it.descripcion }}</b><br>
+                                <span class="muted text-xs">{{ it.codigo_barras || '' }}</span>
+                            </td>
+                            <td><AppInput v-model="it.cantidad" type="number" step="any" min="0" class="w-24" aria-label="Cantidad" /></td>
+                            <td><AppInput v-model="it.costo" type="number" step="any" min="0" class="w-24" aria-label="Costo" /></td>
+                            <td v-if="props.conVencimiento"><AppInput v-model="it.fecha_vencimiento" type="date" aria-label="Vencimiento" /></td>
+                            <td class="right num bold">{{ money(it.cantidad * it.costo) }}</td>
+                            <td><AppButton variant="danger" size="sm" icon-only :icon="Trash2" aria-label="Quitar ítem" @click="items.splice(i, 1)" /></td>
+                        </tr>
+                        <tr v-if="!items.length">
+                            <td :colspan="props.conVencimiento ? 6 : 5" class="empty-cell">
+                                <EmptyState title="Agrega productos" hint="Busca por nombre o escanea un código" />
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
 
-                <div v-if="props.mostrarNotas" class="mt-3">
-                    <label class="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-400">Notas</label>
-                    <input v-model="notas" type="text" placeholder="Notas de la compra" class="w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5">
-                </div>
+            <AppField v-if="props.mostrarNotas" label="Notas" class="mt-3">
+                <AppInput v-model="notas" type="text" placeholder="Notas de la compra" />
+            </AppField>
 
-                <p class="mt-3 font-bold">Total: {{ money(total()) }}</p>
-                <div class="mt-4 flex justify-end gap-2">
-                    <button type="button" class="rounded-lg border border-slate-600 px-4 py-2 text-sm font-bold" @click="cerrar">Cancelar</button>
-                    <button type="submit" :disabled="!items.length" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">✓ Confirmar</button>
-                </div>
-            </form>
-        </div>
-    </div>
+            <p class="total">Total: <b class="num">{{ money(total()) }}</b></p>
+        </form>
+        <template #footer>
+            <AppButton variant="ghost" @click="cerrar">Cancelar</AppButton>
+            <AppButton type="submit" form="items-compra-form" :disabled="!items.length">Confirmar</AppButton>
+        </template>
+    </AppModal>
 </template>
+
+<style scoped>
+.buscador { position: relative; }
+.resultados {
+    position: absolute; left: 0; right: 0; top: 100%; z-index: 30; margin-top: 4px;
+    max-height: 256px; overflow-y: auto; background: var(--surface);
+    border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-lg); padding: 6px;
+}
+.resultado {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%;
+    text-align: left; padding: 8px 10px; border: 0; border-radius: 8px;
+    background: transparent; color: var(--fg); font: inherit; font-size: 13px; cursor: pointer;
+}
+.resultado:hover { background: var(--surface-2); }
+.vacio { margin: 0; padding: 10px; color: var(--muted); font-size: 13px; }
+.items-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.items-table th { text-align: left; padding: 7px 8px; font-size: 11px; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); background: var(--surface-2); }
+.items-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.right { text-align: right; }
+.num { font-variant-numeric: tabular-nums; }
+.bold { font-weight: 700; }
+.muted { color: var(--muted); }
+.text-xs { font-size: 12px; }
+.empty-cell { padding: 0 !important; }
+.total { margin: 12px 0 0; font-size: 16px; font-weight: 700; color: var(--fg); }
+</style>
