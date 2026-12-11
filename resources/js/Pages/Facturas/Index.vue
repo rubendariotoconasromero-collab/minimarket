@@ -5,7 +5,17 @@ export default { layout: AppLayout };
 
 <script setup>
 import { Link, router } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { Printer, Receipt } from 'lucide-vue-next';
+import { computed, ref } from 'vue';
+import AppBadge from '../../Components/ui/AppBadge.vue';
+import AppButton from '../../Components/ui/AppButton.vue';
+import AppInput from '../../Components/ui/AppInput.vue';
+import AppModal from '../../Components/ui/AppModal.vue';
+import AppPagination from '../../Components/ui/AppPagination.vue';
+import AppSelect from '../../Components/ui/AppSelect.vue';
+import AppTable from '../../Components/ui/AppTable.vue';
+import FilterBar from '../../Components/ui/FilterBar.vue';
+import PageHeader from '../../Components/ui/PageHeader.vue';
 import { apiGet, money } from '../../lib/api';
 
 const props = defineProps({
@@ -18,7 +28,6 @@ const props = defineProps({
     ticketItems: { type: Array, default: () => [] },
 });
 
-const inputCls = 'rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 text-slate-100 outline-none focus:border-blue-500';
 const fSucursal = ref(props.filtros.sucursal_id ?? 0);
 const fCajero = ref(props.filtros.cajero_id ?? 0);
 const fDesde = ref(props.filtros.desde ?? '');
@@ -46,17 +55,35 @@ async function verDetalle(id) {
     try { detalle.value = await apiGet(`/api/ventas/${id}`); } catch (_) { detalle.value = null; }
 }
 
-const fmtCant = (n) => { const v = Number(n || 0); return Number.isInteger(v) ? String(v) : String(v); };
+function imprimir() {
+    window.print();
+}
+
+const fmtCant = (n) => String(Number(n || 0));
+
+const columnas = [
+    { key: 'ticket', label: 'Ticket' }, { key: 'sucursal', label: 'Sucursal' },
+    { key: 'cajero', label: 'Cajero' }, { key: 'fecha', label: 'Fecha' },
+    { key: 'cliente', label: 'Cliente' }, { key: 'metodo', label: 'Método' },
+    { key: 'total', label: 'Total', align: 'right' }, { key: 'estado', label: 'Estado' },
+    { key: 'acciones', label: 'Acciones', align: 'right' },
+];
+const links = computed(() => {
+    const l = [];
+    if (props.ventas.prev_page_url) l.push({ url: pageUrl(props.ventas.current_page - 1), label: 'Anterior' });
+    l.push({ url: null, label: String(props.ventas.current_page ?? 1), active: true });
+    if (props.ventas.next_page_url) l.push({ url: pageUrl(props.ventas.current_page + 1), label: 'Siguiente' });
+    return l;
+});
 </script>
 
 <template>
     <div>
-        <div v-if="props.ticket" class="mb-4 rounded-2xl border border-slate-700 bg-slate-800 p-4">
-            <div class="flex flex-wrap items-center gap-2">
-                <h3 class="font-semibold">Ticket #{{ props.ticket.id }} {{ props.ticket.folio || '' }}</h3>
-                <span class="flex-1"></span>
-                <button type="button" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white" @click="window.print()">🖨 Imprimir Ticket</button>
-                <Link href="/facturas" class="rounded-lg border border-slate-600 px-3 py-1.5 text-xs font-bold">✕ Cerrar vista</Link>
+        <div v-if="props.ticket" class="print-card">
+            <div class="print-card__head">
+                <h3 class="print-card__title">Ticket #{{ props.ticket.id }} {{ props.ticket.folio || '' }}</h3>
+                <AppButton variant="success" size="sm" :icon="Printer" @click="imprimir">Imprimir ticket</AppButton>
+                <AppButton as="link" href="/facturas" variant="secondary" size="sm">Cerrar vista</AppButton>
             </div>
             <div id="ticketPrint" class="mx-auto mt-4 bg-white p-3 text-xs text-slate-900" :style="{ width: (props.ticket.config?.ancho || 80) + 'mm' }">
                 <img v-if="props.ticket.config?.mostrar_logo && props.ticket.config?.logo" :src="props.ticket.config.logo" class="mx-auto max-w-[60mm]" alt="">
@@ -88,101 +115,100 @@ const fmtCant = (n) => { const v = Number(n || 0); return Number.isInteger(v) ? 
             </div>
         </div>
 
-        <div class="mb-5 rounded-2xl bg-gradient-to-r from-blue-800 via-blue-600 to-blue-500 p-5 text-white">
-            <h1 class="text-xl font-bold uppercase tracking-wide">Facturas / Tickets</h1>
-            <p class="text-sm text-blue-100">{{ props.ventas.total }} ticket(s) · reimpresión y detalle (documentos internos, sin SIAT en v1)</p>
-        </div>
+        <PageHeader
+            title="Facturas / Tickets"
+            :subtitle="`${props.ventas.total} ticket(s) · reimpresión y detalle (documentos internos, sin SIAT en v1)`"
+            :icon="Receipt"
+        />
 
-        <form class="mb-4 flex flex-wrap items-center gap-2" @submit.prevent="filtrar">
-            <select v-model="fLimit" :class="inputCls" style="width:auto" @change="filtrar">
+        <FilterBar as-form @submit="filtrar">
+            <AppSelect v-model="fLimit" class="filtro-mini" @change="filtrar">
                 <option :value="10">10</option><option :value="25">25</option><option :value="50">50</option><option :value="100">100</option>
-            </select>
-            <select v-if="props.esAdmin" v-model="fSucursal" :class="inputCls" style="width:auto">
+            </AppSelect>
+            <AppSelect v-if="props.esAdmin" v-model="fSucursal" class="filtro-sel">
                 <option :value="0">Todas</option>
                 <option v-for="s in props.sucursales" :key="s.id" :value="s.id">{{ s.nombre }}</option>
-            </select>
-            <select v-model="fCajero" :class="inputCls" style="width:auto">
+            </AppSelect>
+            <AppSelect v-model="fCajero" class="filtro-sel">
                 <option :value="0">Todos los cajeros</option>
                 <option v-for="u in props.cajeros" :key="u.id" :value="u.id">{{ u.nombre }}</option>
-            </select>
-            <input v-model="fDesde" type="date" :class="inputCls" style="width:auto">
-            <input v-model="fHasta" type="date" :class="inputCls" style="width:auto">
-            <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2.5 font-bold text-white">BUSCAR</button>
-            <Link href="/facturas" class="rounded-xl border border-slate-600 px-3 py-2.5 text-sm font-bold">Limpiar</Link>
-        </form>
+            </AppSelect>
+            <AppInput v-model="fDesde" type="date" class="filtro-fecha" aria-label="Desde" />
+            <AppInput v-model="fHasta" type="date" class="filtro-fecha" aria-label="Hasta" />
+            <AppButton type="submit">Buscar</AppButton>
+            <AppButton as="link" href="/facturas" variant="ghost">Limpiar</AppButton>
+        </FilterBar>
 
-        <div class="overflow-x-auto rounded-2xl border border-slate-700 bg-slate-800">
-            <table class="w-full text-left text-sm">
-                <thead>
-                    <tr class="border-b border-slate-700 text-xs uppercase text-slate-400">
-                        <th class="px-3 py-2">Ticket</th><th class="px-3 py-2">Sucursal</th><th class="px-3 py-2">Cajero</th>
-                        <th class="px-3 py-2">Fecha</th><th class="px-3 py-2">Cliente</th><th class="px-3 py-2">Método</th>
-                        <th class="px-3 py-2">Total</th><th class="px-3 py-2">Estado</th><th class="px-3 py-2">Acciones</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="v in props.ventas.data" :key="v.id" class="border-b border-slate-700 hover:bg-blue-500/5">
-                        <td class="px-3 py-2 font-bold">#{{ v.id }} <span class="text-xs text-slate-400">{{ v.folio || '' }}</span></td>
-                        <td class="px-3 py-2">{{ v.sucursal }}</td>
-                        <td class="px-3 py-2">{{ v.cajero }}</td>
-                        <td class="px-3 py-2">{{ new Date(v.created_at).toLocaleString('es-BO') }}</td>
-                        <td class="px-3 py-2">{{ v.cliente || 'Público General' }}</td>
-                        <td class="px-3 py-2"><span class="rounded bg-blue-600 px-2 py-0.5 text-xs font-bold text-white">{{ v.metodo_pago }}</span></td>
-                        <td class="px-3 py-2 font-bold">{{ money(v.total) }}</td>
-                        <td class="px-3 py-2"><span class="rounded-full px-2 py-0.5 text-xs font-bold text-white" :class="v.estado === 'completada' ? 'bg-emerald-600' : 'bg-red-600'">{{ v.estado }}</span></td>
-                        <td class="whitespace-nowrap px-3 py-2">
-                            <button type="button" class="rounded-lg border border-slate-600 px-2 py-1 text-xs font-bold" @click="verDetalle(v.id)">Detalle</button>
-                            <Link :href="`/facturas?ticket_print=${v.id}`" class="ml-1 rounded-lg border border-slate-600 px-2 py-1 text-xs font-bold" target="_blank">🖨 Ticket</Link>
-                        </td>
-                    </tr>
-                    <tr v-if="!props.ventas.data?.length"><td colspan="9" class="px-3 py-8 text-center text-slate-400">Sin tickets para los filtros</td></tr>
-                </tbody>
-            </table>
-            <div class="flex items-center justify-end gap-2 px-4 py-3 text-sm text-slate-400">
-                <span>Total {{ props.ventas.total }} · Página {{ props.ventas.current_page }} de {{ props.ventas.last_page }}</span>
-                <Link v-if="props.ventas.prev_page_url" :href="pageUrl(props.ventas.current_page - 1)" class="rounded-lg border border-slate-600 px-3 py-1.5 font-bold">← Anterior</Link>
-                <Link v-if="props.ventas.next_page_url" :href="pageUrl(props.ventas.current_page + 1)" class="rounded-lg border border-slate-600 px-3 py-1.5 font-bold">Siguiente →</Link>
-            </div>
-        </div>
-
-        <div v-if="mostrarDetalle" class="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-slate-950/70 p-4" @click.self="mostrarDetalle = false">
-            <div class="my-6 w-full max-w-3xl rounded-2xl border border-slate-700 bg-slate-800 p-6 text-slate-100">
-                <template v-if="detalle">
-                    <h3 class="mb-2 text-lg font-semibold">Detalle de Ticket #{{ detalle.id }}</h3>
-                    <p class="text-sm text-slate-300"><b>Cajero:</b> {{ detalle.cajero_nombre || '' }} · <b>Cliente:</b> {{ detalle.cliente_nombre || 'Público General' }} · {{ detalle.created_at }}</p>
-                    <p class="mb-3 text-sm text-slate-300"><b>Método de Pago:</b> {{ detalle.metodo_pago }}<span v-if="detalle.nota"> · <b>Nota:</b> {{ detalle.nota }}</span></p>
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left text-sm">
-                            <thead><tr class="border-b border-slate-700 text-xs uppercase text-slate-400"><th class="px-2 py-2">Cant.</th><th class="px-2 py-2">Producto</th><th class="px-2 py-2">Precio</th><th class="px-2 py-2">Importe</th></tr></thead>
-                            <tbody>
-                                <tr v-for="i in detalle.items" :key="i.id" class="border-b border-slate-700">
-                                    <td class="px-2 py-2">{{ i.cantidad }}</td><td class="px-2 py-2">{{ i.descripcion }}</td>
-                                    <td class="px-2 py-2">{{ money(i.precio_unitario) }}</td><td class="px-2 py-2">{{ money(i.importe) }}</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                    <div class="mt-3 border-t border-dashed border-slate-600 pt-2 text-sm">
-                        <div class="flex justify-between"><span>Subtotal:</span><span>{{ money(detalle.subtotal) }}</span></div>
-                        <div class="flex justify-between"><span>Descuento:</span><span>- {{ money(detalle.descuento) }}</span></div>
-                        <div class="flex justify-between"><span>Devoluciones:</span><span class="text-red-400">- {{ money(detalle.total_devoluciones) }}</span></div>
-                        <div class="flex justify-between text-base font-bold"><span>TOTAL NETO:</span><span>{{ money(detalle.total_neto) }}</span></div>
-                    </div>
-                    <div class="mt-4 flex justify-end gap-2">
-                        <a :href="`/facturas?ticket_print=${detalle.id}`" target="_blank" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold text-white">🖨 Imprimir Ticket</a>
-                        <button type="button" class="rounded-lg border border-slate-600 px-4 py-2 text-sm font-bold" @click="mostrarDetalle = false">Cerrar</button>
-                    </div>
+        <section class="card">
+            <AppTable :columns="columnas" :rows="props.ventas.data" dense empty-title="Sin tickets para los filtros">
+                <template #cell-ticket="{ row }"><b>#{{ row.id }}</b> <span class="muted text-xs">{{ row.folio || '' }}</span></template>
+                <template #cell-sucursal="{ row }">{{ row.sucursal }}</template>
+                <template #cell-cajero="{ row }">{{ row.cajero }}</template>
+                <template #cell-fecha="{ row }">{{ new Date(row.created_at).toLocaleString('es-BO') }}</template>
+                <template #cell-cliente="{ row }">{{ row.cliente || 'Público General' }}</template>
+                <template #cell-metodo="{ row }"><AppBadge tone="brand">{{ row.metodo_pago }}</AppBadge></template>
+                <template #cell-total="{ row }"><b class="num">{{ money(row.total) }}</b></template>
+                <template #cell-estado="{ row }"><AppBadge :tone="row.estado === 'completada' ? 'success' : 'danger'">{{ row.estado }}</AppBadge></template>
+                <template #cell-acciones="{ row }">
+                    <span class="acciones">
+                        <AppButton variant="secondary" size="sm" @click="verDetalle(row.id)">Detalle</AppButton>
+                        <AppButton as="a" :href="`/facturas?ticket_print=${row.id}`" target="_blank" variant="secondary" size="sm" :icon="Printer" aria-label="Reimprimir ticket" />
+                    </span>
                 </template>
-                <p v-else class="py-8 text-center text-slate-400">Cargando…</p>
-            </div>
-        </div>
+            </AppTable>
+            <AppPagination :links="links" :from="props.ventas.from ?? 0" :to="props.ventas.to ?? 0" :total="props.ventas.total ?? 0" />
+        </section>
 
-        <style>
-            @media print {
-                body * { visibility: hidden; }
-                #ticketPrint, #ticketPrint * { visibility: visible; }
-                #ticketPrint { position: absolute; left: 0; top: 0; }
-            }
-        </style>
+        <AppModal v-model="mostrarDetalle" :title="detalle ? `Detalle de ticket #${detalle.id}` : 'Detalle de ticket'" size="lg">
+            <template v-if="detalle">
+                <p class="muted text-sm"><b>Cajero:</b> {{ detalle.cajero_nombre || '' }} · <b>Cliente:</b> {{ detalle.cliente_nombre || 'Público General' }} · {{ detalle.created_at }}</p>
+                <p class="muted text-sm"><b>Método de pago:</b> {{ detalle.metodo_pago }}<span v-if="detalle.nota"> · <b>Nota:</b> {{ detalle.nota }}</span></p>
+                <AppTable
+                    :columns="[{ key: 'cantidad', label: 'Cant.', align: 'right' }, { key: 'descripcion', label: 'Producto' }, { key: 'precio', label: 'Precio', align: 'right' }, { key: 'importe', label: 'Importe', align: 'right' }]"
+                    :rows="detalle.items" dense
+                >
+                    <template #cell-cantidad="{ row }"><span class="num">{{ row.cantidad }}</span></template>
+                    <template #cell-precio="{ row }"><span class="num">{{ money(row.precio_unitario) }}</span></template>
+                    <template #cell-importe="{ row }"><span class="num">{{ money(row.importe) }}</span></template>
+                </AppTable>
+                <div class="totales">
+                    <div class="row"><span>Subtotal</span><span class="num">{{ money(detalle.subtotal) }}</span></div>
+                    <div class="row"><span>Descuento</span><span class="num">- {{ money(detalle.descuento) }}</span></div>
+                    <div class="row"><span>Devoluciones</span><span class="num text-danger-text">- {{ money(detalle.total_devoluciones) }}</span></div>
+                    <div class="row row--total"><span>Total neto</span><span class="num">{{ money(detalle.total_neto) }}</span></div>
+                </div>
+            </template>
+            <p v-else class="muted py-8 text-center">Cargando…</p>
+            <template #footer>
+                <AppButton v-if="detalle" as="a" :href="`/facturas?ticket_print=${detalle.id}`" target="_blank" variant="success" :icon="Printer">Imprimir ticket</AppButton>
+                <AppButton variant="secondary" @click="mostrarDetalle = false">Cerrar</AppButton>
+            </template>
+        </AppModal>
     </div>
 </template>
+
+<style>
+@media print {
+    body:has(#ticketPrint) * { visibility: hidden; }
+    body:has(#ticketPrint) #ticketPrint,
+    body:has(#ticketPrint) #ticketPrint * { visibility: visible; }
+    body:has(#ticketPrint) #ticketPrint { position: absolute; left: 0; top: 0; }
+}
+</style>
+
+<style scoped>
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 14px; box-shadow: var(--shadow-sm); }
+.print-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 16px; margin-bottom: 16px; box-shadow: var(--shadow-sm); }
+.print-card__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.print-card__title { margin: 0; font-size: 15px; font-weight: 700; flex: 1; }
+.filtro-mini { width: 110px; }
+.filtro-sel { width: 180px; }
+.filtro-fecha { width: 160px; }
+.acciones { display: inline-flex; gap: 4px; justify-content: flex-end; }
+.totales { margin-top: 12px; border-top: 1px dashed var(--line); padding-top: 10px; }
+.row { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; font-size: 13.5px; color: var(--muted); }
+.row--total { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px; font-size: 18px; font-weight: 800; color: var(--fg); }
+.muted { color: var(--muted); }
+.text-xs { font-size: 12px; }
+.num { font-variant-numeric: tabular-nums; }
+</style>
