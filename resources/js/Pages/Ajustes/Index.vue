@@ -4,8 +4,17 @@ export default { layout: AppLayout };
 </script>
 
 <script setup>
-import { Link, useForm } from '@inertiajs/vue3';
+import { useForm } from '@inertiajs/vue3';
+import { ClipboardCheck, FileSpreadsheet, History, Plus, Search, Trash2 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
+import { Link } from '@inertiajs/vue3';
+import AppBadge from '../../Components/ui/AppBadge.vue';
+import AppButton from '../../Components/ui/AppButton.vue';
+import AppField from '../../Components/ui/AppField.vue';
+import AppInput from '../../Components/ui/AppInput.vue';
+import AppTable from '../../Components/ui/AppTable.vue';
+import AppTabs from '../../Components/ui/AppTabs.vue';
+import PageHeader from '../../Components/ui/PageHeader.vue';
 import { useConfirm } from '../../lib/useConfirm';
 
 const props = defineProps({
@@ -15,16 +24,13 @@ const props = defineProps({
     ajusteVerId: { type: Number, default: 0 },
 });
 
-const inputCls = 'w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 text-slate-100 outline-none focus:border-blue-500';
-const lblCls = 'mb-1 block text-xs font-bold uppercase tracking-wide text-slate-400';
-
 // ---------- Conteo físico por lote ----------
 const buscar = ref('');
 const resultados = ref([]);
 const mostrarResultados = ref(false);
 let timerBusqueda = null;
 
-const filas = ref([]); // {producto_id, descripcion, codigo, usa_vencimiento, loteId|null, fecha, actual, nuevo, esNuevo}
+const filas = ref([]);
 const formConteo = useForm({ motivo: 'Conteo físico', items_json: '[]' });
 
 async function buscarProductos() {
@@ -62,13 +68,17 @@ function agregarProducto(p) {
             actual: Number(l.cantidad), nuevo: Number(l.cantidad), esNuevo: false,
         });
     });
-    // Si no tiene lotes, ofrecer fila de lote nuevo.
     if (!(p.lotes ?? []).length) {
         filas.value.push({
             producto_id: p.id, descripcion: p.descripcion, codigo: p.codigo_barras,
             usa_vencimiento: true, loteId: null, fecha: '', actual: 0, nuevo: 0, esNuevo: true,
         });
     }
+}
+
+async function onEnterBuscar() {
+    await buscarProductos();
+    if (resultados.value[0]) agregarProducto(resultados.value[0]);
 }
 
 function agregarLoteNuevo(productoId) {
@@ -106,118 +116,174 @@ async function procesarAjusteExcel() {
     });
     if (ok) excelForm.post('/ajustes-inventario/excel', { forceFormData: true, preserveScroll: true });
 }
+
+const tabs = [
+    { value: 'conteo', label: 'Conteo físico', href: '/ajustes-inventario?tab=conteo' },
+    { value: 'excel', label: 'Ajuste por Excel', href: '/ajustes-inventario?tab=excel' },
+    { value: 'historial', label: 'Historial de ajustes', href: '/ajustes-inventario?tab=historial' },
+];
+
+const columnasConteo = [
+    { key: 'producto', label: 'Producto' },
+    { key: 'lote', label: 'Lote / vence' },
+    { key: 'actual', label: 'Stock actual', align: 'right' },
+    { key: 'nuevo', label: 'Nuevo stock (contado)' },
+    { key: 'diferencia', label: 'Diferencia', align: 'right' },
+    { key: 'acciones', label: '', align: 'right' },
+];
+const columnasDetalle = [
+    { key: 'descripcion', label: 'Producto' },
+    { key: 'codigo', label: 'Código' },
+    { key: 'anterior', label: 'Anterior', align: 'right' },
+    { key: 'nuevo', label: 'Nuevo', align: 'right' },
+    { key: 'diferencia', label: 'Diferencia', align: 'right' },
+];
 </script>
 
 <template>
     <div>
-        <div class="mb-5 flex flex-wrap items-center gap-3 rounded-2xl bg-gradient-to-r from-blue-800 via-blue-600 to-blue-500 p-5 text-white">
-            <div>
-                <h1 class="text-xl font-bold uppercase tracking-wide">Ajustes de Inventario</h1>
-                <p class="text-sm text-blue-100">Realiza conteos físicos o carga ajustes por Excel/CSV</p>
-            </div>
-            <Link href="/inventario?view=ajustes" class="ml-auto rounded-lg bg-white/15 border border-slate-700 px-3 py-2 text-sm font-bold hover:bg-white/25">Ajuste Masivo →</Link>
-        </div>
+        <PageHeader title="Ajustes de inventario" subtitle="Realiza conteos físicos o carga ajustes por Excel/CSV" :icon="ClipboardCheck">
+            <template #actions>
+                <AppButton as="link" href="/inventario?view=ajustes" variant="secondary">Ajuste masivo →</AppButton>
+            </template>
+        </PageHeader>
 
-        <div class="mb-4 flex flex-wrap gap-2">
-            <Link href="/ajustes-inventario?tab=conteo" class="rounded-xl border border-slate-600 px-4 py-2 text-sm font-bold" :class="props.tab === 'conteo' ? 'bg-blue-600 text-white' : 'text-slate-300'">🔢 Conteo Físico</Link>
-            <Link href="/ajustes-inventario?tab=excel" class="rounded-xl border border-slate-600 px-4 py-2 text-sm font-bold" :class="props.tab === 'excel' ? 'bg-blue-600 text-white' : 'text-slate-300'">📊 Ajuste por Excel</Link>
-            <Link href="/ajustes-inventario?tab=historial" class="rounded-xl border border-slate-600 px-4 py-2 text-sm font-bold" :class="props.tab === 'historial' ? 'bg-blue-600 text-white' : 'text-slate-300'">📜 Historial de Ajustes</Link>
-        </div>
+        <AppTabs mode="url" :model-value="props.tab" :tabs="tabs" />
 
-        <div v-if="props.tab === 'conteo'" class="rounded-2xl border border-slate-700 bg-white/15 p-5">
-            <h3 class="mb-3 font-semibold">Realizar Conteo Físico (por lote)</h3>
-            <div class="relative mb-4 max-w-xl">
-                <label :class="lblCls">Escanea o busca productos para agregarlos al conteo físico</label>
-                <input v-model="buscar" type="text" placeholder="Buscar producto o escanear código…" :class="inputCls" autocomplete="off" @input="alEscribir" @focus="buscarProductos" @keydown.enter.prevent="async () => { await buscarProductos(); if (resultados[0]) agregarProducto(resultados[0]); }">
-                <div v-if="mostrarResultados" class="absolute left-0 right-0 top-full z-20 mt-1 max-h-72 overflow-auto rounded-xl border border-slate-600 bg-slate-900 shadow-2xl">
-                    <div v-for="p in resultados" :key="p.id" class="flex cursor-pointer items-center justify-between border-b border-slate-700 px-3 py-2 hover:bg-blue-500/10" @click="agregarProducto(p)">
-                        <span><b>{{ p.descripcion }}</b><br><span class="text-xs text-slate-400">{{ p.codigo_barras || '' }} · Stock {{ p.existencia }}</span></span>
-                        <span v-if="p.usa_vencimiento" class="rounded bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold text-slate-900">por lotes</span>
-                    </div>
-                    <div v-if="!resultados.length" class="px-3 py-3 text-slate-400">Sin resultados</div>
+        <section v-if="props.tab === 'conteo'" class="card">
+            <h3 class="card-title">Realizar conteo físico (por lote)</h3>
+            <div class="buscador">
+                <AppField label="Escanea o busca productos para agregarlos al conteo físico">
+                    <AppInput v-model="buscar" type="text" placeholder="Buscar producto o escanear código…" autocomplete="off" @input="alEscribir" @focus="buscarProductos" @keydown.enter.prevent="onEnterBuscar">
+                        <template #prefix><Search :size="16" /></template>
+                    </AppInput>
+                </AppField>
+                <div v-if="mostrarResultados" class="resultados">
+                    <button v-for="p in resultados" :key="p.id" type="button" class="resultado" @click="agregarProducto(p)">
+                        <span class="resultado__info">
+                            <b>{{ p.descripcion }}</b>
+                            <span class="muted text-xs">{{ p.codigo_barras || '' }} · Stock {{ p.existencia }}</span>
+                        </span>
+                        <AppBadge v-if="p.usa_vencimiento" tone="warning">por lotes</AppBadge>
+                    </button>
+                    <p v-if="!resultados.length" class="vacio">Sin resultados</p>
                 </div>
             </div>
 
             <form @submit.prevent="guardarConteo">
-                <div class="mb-3 max-w-sm"><label :class="lblCls">Motivo</label><input v-model="formConteo.motivo" type="text" :class="inputCls"></div>
-                <p v-if="formConteo.errors.items_json" class="mb-2 text-sm text-red-400">{{ formConteo.errors.items_json }}</p>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm">
-                        <thead><tr class="border-b border-slate-700 text-xs uppercase text-slate-400"><th class="px-3 py-2">Producto</th><th class="px-3 py-2">Lote / Vence</th><th class="px-3 py-2">Stock Actual</th><th class="px-3 py-2">Nuevo Stock (contado)</th><th class="px-3 py-2">Diferencia</th><th class="px-3 py-2"></th></tr></thead>
-                        <tbody>
-                            <tr v-for="(f, i) in filas" :key="i" class="border-b border-slate-700">
-                                <td class="px-3 py-2"><b>{{ f.descripcion }}</b><br><span class="text-xs text-slate-400">{{ f.codigo || '' }}</span></td>
-                                <td class="px-3 py-2">
-                                    <span v-if="!f.usa_vencimiento" class="text-slate-400">Sin vencimiento</span>
-                                    <span v-else-if="f.esNuevo" class="inline-flex items-center gap-2">Nuevo lote <input v-model="f.fecha" type="date" class="rounded-lg border border-slate-600 bg-slate-900 px-2 py-1"></span>
-                                    <span v-else>{{ f.fecha ? new Date(f.fecha + 'T00:00:00').toLocaleDateString('es-BO') : '—' }}</span>
-                                </td>
-                                <td class="px-3 py-2">{{ f.actual }}</td>
-                                <td class="px-3 py-2"><input v-model="f.nuevo" type="number" step="any" min="0" class="w-32 rounded-lg border border-slate-600 bg-slate-900 px-2 py-1.5"></td>
-                                <td class="px-3 py-2 font-bold" :class="diferencia(f) > 0 ? 'text-emerald-400' : diferencia(f) < 0 ? 'text-red-400' : ''">{{ diferencia(f) > 0 ? '+' : '' }}{{ diferencia(f) }}</td>
-                                <td class="px-3 py-2">
-                                    <button v-if="f.usa_vencimiento && !f.esNuevo" type="button" class="mr-1 rounded-lg border border-slate-600 px-2 py-1 text-xs font-bold" @click="agregarLoteNuevo(f.producto_id)">+ Lote nuevo</button>
-                                    <button type="button" class="rounded-lg bg-red-600 px-2 py-1 text-xs font-bold text-white" @click="filas.splice(i, 1)">✕</button>
-                                </td>
-                            </tr>
-                            <tr v-if="!filas.length"><td colspan="6" class="px-3 py-6 text-center text-slate-400">Busca productos para agregarlos al conteo físico.</td></tr>
-                        </tbody>
-                    </table>
-                </div>
+                <AppField label="Motivo" class="max-w-sm mb-3">
+                    <AppInput v-model="formConteo.motivo" type="text" />
+                </AppField>
+                <p v-if="formConteo.errors.items_json" class="error-text">{{ formConteo.errors.items_json }}</p>
+
+                <AppTable :columns="columnasConteo" :rows="filas" dense empty-title="Busca productos para agregarlos al conteo físico">
+                    <template #cell-producto="{ row }">
+                        <b>{{ row.descripcion }}</b><br><span class="muted text-xs">{{ row.codigo || '' }}</span>
+                    </template>
+                    <template #cell-lote="{ row }">
+                        <span v-if="!row.usa_vencimiento" class="muted">Sin vencimiento</span>
+                        <span v-else-if="row.esNuevo" class="inline-flex items-center gap-2">
+                            Nuevo lote <AppInput v-model="row.fecha" type="date" class="w-44" aria-label="Fecha del lote nuevo" />
+                        </span>
+                        <span v-else>{{ row.fecha ? new Date(row.fecha + 'T00:00:00').toLocaleDateString('es-BO') : '—' }}</span>
+                    </template>
+                    <template #cell-actual="{ row }"><span class="num">{{ row.actual }}</span></template>
+                    <template #cell-nuevo="{ row }"><AppInput v-model="row.nuevo" type="number" step="any" min="0" class="w-32" :aria-label="`Nuevo stock de ${row.descripcion}`" /></template>
+                    <template #cell-diferencia="{ row }">
+                        <b class="num" :class="diferencia(row) > 0 ? 'text-success-text' : diferencia(row) < 0 ? 'text-danger-text' : ''">
+                            {{ diferencia(row) > 0 ? '+' : '' }}{{ diferencia(row) }}
+                        </b>
+                    </template>
+                    <template #cell-acciones="{ row }">
+                        <span class="acciones">
+                            <AppButton v-if="row.usa_vencimiento && !row.esNuevo" variant="secondary" size="sm" :icon="Plus" @click="agregarLoteNuevo(row.producto_id)">Lote nuevo</AppButton>
+                            <AppButton variant="danger" size="sm" icon-only :icon="Trash2" aria-label="Quitar fila" @click="filas.splice(filas.indexOf(row), 1)" />
+                        </span>
+                    </template>
+                </AppTable>
                 <div class="mt-4 flex justify-end">
-                    <button type="submit" :disabled="formConteo.processing || !filas.length" class="rounded-xl bg-blue-600 px-5 py-2.5 font-bold text-white disabled:opacity-60">Guardar Ajuste Físico</button>
+                    <AppButton type="submit" :disabled="!filas.length" :loading="formConteo.processing">Guardar ajuste físico</AppButton>
                 </div>
             </form>
-        </div>
+        </section>
 
-        <div v-else-if="props.tab === 'excel'" class="rounded-2xl border border-slate-700 bg-slate-800 p-5">
-            <h3 class="mb-3 font-semibold">Ajuste Directo por Excel / CSV</h3>
-            <div class="mb-4 rounded-xl border border-blue-500 bg-blue-500/10 p-4 text-sm text-blue-200">
+        <section v-else-if="props.tab === 'excel'" class="card">
+            <h3 class="card-title">Ajuste directo por Excel / CSV</h3>
+            <div class="info-box">
                 <b>Instrucciones de formato:</b> Sube un archivo .csv con solo dos columnas, sin encabezados (o con el encabezado en la fila 1).
-                El sistema buscará coincidencias exactas del código de barras y dejará el **stock total** en la cantidad indicada.
-                <pre class="mt-2">7751234567890, 50
+                El sistema buscará coincidencias exactas del código de barras y dejará el <b>stock total</b> en la cantidad indicada.
+                <pre class="info-pre">7751234567890, 50
 7750987354321, 120
 CÓDIGO_PERNO_1, 25.5</pre>
                 <p class="mt-2">Para productos con vencimiento, las entradas usan la fecha de abajo (o el lote más próximo si existe).</p>
             </div>
             <form @submit.prevent="procesarAjusteExcel">
-                <div class="mb-3 max-w-md"><label :class="lblCls">Archivo .csv</label><input type="file" accept=".csv" required :class="inputCls" @change="excelForm.archivo = $event.target.files[0] ?? null"></div>
-                <div class="mb-4 max-w-xs"><label :class="lblCls">Fecha de lote para entradas (opcional)</label><input v-model="excelForm.fecha_vencimiento" type="date" :class="inputCls"></div>
-                <button type="submit" class="rounded-xl bg-orange-600 px-5 py-2.5 font-bold text-white">Procesar Ajuste Masivo</button>
+                <AppField label="Archivo .csv" class="max-w-md mb-3">
+                    <input type="file" accept=".csv" required class="file-input" @change="excelForm.archivo = $event.target.files[0] ?? null">
+                </AppField>
+                <AppField label="Fecha de lote para entradas (opcional)" class="max-w-xs mb-4">
+                    <AppInput v-model="excelForm.fecha_vencimiento" type="date" />
+                </AppField>
+                <AppButton type="submit" variant="danger" :loading="excelForm.processing">Procesar ajuste masivo</AppButton>
             </form>
-        </div>
+        </section>
 
-        <div v-else>
-            <div v-if="props.ajusteVerId && props.detalle.length" class="mb-4 rounded-2xl border border-slate-700 bg-slate-800 p-5">
-                <h3 class="mb-3 font-semibold">Detalle del Ajuste #{{ String(props.ajusteVerId).padStart(5, '0') }}</h3>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm">
-                        <thead><tr class="border-b border-slate-700 text-xs uppercase text-slate-400"><th class="px-3 py-2">Producto</th><th class="px-3 py-2">Código</th><th class="px-3 py-2">Anterior</th><th class="px-3 py-2">Nuevo</th><th class="px-3 py-2">Diferencia</th></tr></thead>
-                        <tbody>
-                            <tr v-for="it in props.detalle" :key="it.id" class="border-b border-slate-700">
-                                <td class="px-3 py-2 font-semibold">{{ it.descripcion }}</td>
-                                <td class="px-3 py-2">{{ it.codigo_barras || '' }}</td>
-                                <td class="px-3 py-2">{{ it.stock_anterior }}</td>
-                                <td class="px-3 py-2 font-bold">{{ it.stock_nuevo }}</td>
-                                <td class="px-3 py-2 font-bold" :class="Number(it.diferencia) < 0 ? 'text-red-400' : 'text-emerald-400'">{{ Number(it.diferencia) > 0 ? '+' : '' }}{{ it.diferencia }}</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+        <template v-else>
+            <section v-if="props.ajusteVerId && props.detalle.length" class="card mb-4">
+                <h3 class="card-title">Detalle del ajuste #{{ String(props.ajusteVerId).padStart(5, '0') }}</h3>
+                <AppTable :columns="columnasDetalle" :rows="props.detalle" dense>
+                    <template #cell-codigo="{ row }">{{ row.codigo_barras || '' }}</template>
+                    <template #cell-anterior="{ row }"><span class="num">{{ row.stock_anterior }}</span></template>
+                    <template #cell-nuevo="{ row }"><b class="num">{{ row.stock_nuevo }}</b></template>
+                    <template #cell-diferencia="{ row }">
+                        <b class="num" :class="Number(row.diferencia) < 0 ? 'text-danger-text' : 'text-success-text'">{{ Number(row.diferencia) > 0 ? '+' : '' }}{{ row.diferencia }}</b>
+                    </template>
+                </AppTable>
+            </section>
 
-            <div class="rounded-2xl border border-slate-700 bg-slate-800 p-5">
-                <h3 class="mb-3 font-semibold">Historial de Ajustes</h3>
-                <div v-if="!props.historial.length" class="py-6 text-center text-slate-400">Sin ajustes registrados</div>
-                <div v-for="a in props.historial" :key="a.id" class="mb-2 flex flex-wrap items-center gap-2 rounded-xl border border-slate-700 p-3">
+            <section class="card">
+                <h3 class="card-title">Historial de ajustes</h3>
+                <p v-if="!props.historial.length" class="muted py-6 text-center">Sin ajustes registrados</p>
+                <div v-for="a in props.historial" :key="a.id" class="hist-item">
                     <b>Ajuste #{{ a.folio || String(a.id).padStart(5, '0') }}</b>
-                    <span class="rounded bg-blue-600 px-2 py-0.5 text-xs font-bold text-white">{{ a.tipo }}</span>
-                    <span class="text-xs text-slate-400">{{ new Date(a.created_at).toLocaleString('es-BO') }} | Cajero: {{ a.usuario }}</span>
-                    <span class="flex-1"></span>
-                    <span class="text-xs text-slate-400">{{ a.motivo }} · {{ a.n_items }} Prod.</span>
-                    <Link :href="`/ajustes-inventario?tab=historial&id=${a.id}`" class="rounded-lg border border-slate-600 px-3 py-1.5 text-xs font-bold">Ver detalle</Link>
+                    <AppBadge tone="brand">{{ a.tipo }}</AppBadge>
+                    <span class="muted text-xs">{{ new Date(a.created_at).toLocaleString('es-BO') }} · Cajero: {{ a.usuario }}</span>
+                    <span class="muted text-xs">{{ a.motivo }} · {{ a.n_items }} prod.</span>
+                    <AppButton as="link" :href="`/ajustes-inventario?tab=historial&id=${a.id}`" variant="secondary" size="sm" class="ml-auto">Ver detalle</AppButton>
                 </div>
-            </div>
-        </div>
+            </section>
+        </template>
     </div>
 </template>
+
+<style scoped>
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 18px; box-shadow: var(--shadow-sm); }
+.card-title { margin: 0 0 12px; font-size: 15px; font-weight: 700; }
+.buscador { position: relative; max-width: 560px; margin-bottom: 14px; }
+.resultados {
+    position: absolute; left: 0; right: 0; top: 100%; z-index: 20; margin-top: 4px;
+    max-height: 288px; overflow-y: auto; background: var(--surface);
+    border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-lg); padding: 6px;
+}
+.resultado {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%;
+    text-align: left; padding: 9px 10px; border: 0; border-radius: 8px;
+    background: transparent; color: var(--fg); font: inherit; font-size: 13px; cursor: pointer;
+}
+.resultado:hover { background: var(--surface-2); }
+.resultado__info { display: flex; flex-direction: column; gap: 2px; }
+.vacio { margin: 0; padding: 10px; color: var(--muted); font-size: 13px; }
+.info-box { border: 1px solid var(--info); background: var(--info-soft); color: var(--info); border-radius: 12px; padding: 14px; font-size: 13px; margin-bottom: 16px; }
+.info-pre { margin: 8px 0 0; font-size: 12px; white-space: pre-wrap; }
+.file-input { width: 100%; font-size: 13px; color: var(--fg); }
+.file-input::file-selector-button {
+    margin-right: 10px; border: 1px solid var(--line-strong); border-radius: 9px;
+    background: var(--surface); color: var(--fg); padding: 7px 10px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+}
+.hist-item { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; font-size: 13.5px; }
+.muted { color: var(--muted); }
+.text-xs { font-size: 12px; }
+.num { font-variant-numeric: tabular-nums; }
+.acciones { display: inline-flex; gap: 4px; justify-content: flex-end; }
+.error-text { color: var(--danger-text); font-size: 13px; font-weight: 700; }
+</style>
