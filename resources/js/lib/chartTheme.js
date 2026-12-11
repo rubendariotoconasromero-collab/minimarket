@@ -15,5 +15,8 @@ export function leerTokens() {
         line: token('--line', '#e4e7ec'),
         text2: token('--fg-2', '#344054'),
         surface: token('--surface', '#ffffff'),
+        // Tooltip: fondo oscuro/claro opuesto al texto (contraste AA en ambos temas).
+        tooltipBg: token('--fg', '#fafafa'),
+        tooltipFg: token('--bg', '#09090b'),
     };
 }

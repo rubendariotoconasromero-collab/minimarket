@@ -108,7 +108,8 @@ const chartOpts = computed(() => ({
     plugins: {
         legend: { position: 'bottom', labels: { color: tokens.value.text2, boxWidth: 12, usePointStyle: true } },
         tooltip: {
-            backgroundColor: tokens.value.text2, titleColor: '#fff', bodyColor: '#fff',
+            backgroundColor: tokens.value.tooltipBg, titleColor: tokens.value.tooltipFg,
+            bodyColor: tokens.value.tooltipFg,
             padding: 10, cornerRadius: 10, callbacks: { label: tooltipDinero },
         },
     },
@@ -124,7 +125,8 @@ const chartOptsDoughnut = computed(() => ({
     plugins: {
         legend: { position: 'bottom', labels: { color: tokens.value.text2, boxWidth: 12, usePointStyle: true } },
         tooltip: {
-            backgroundColor: tokens.value.text2, titleColor: '#fff', bodyColor: '#fff',
+            backgroundColor: tokens.value.tooltipBg, titleColor: tokens.value.tooltipFg,
+            bodyColor: tokens.value.tooltipFg,
             padding: 10, cornerRadius: 10, callbacks: { label: tooltipDinero },
         },
     },

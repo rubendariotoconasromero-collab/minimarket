@@ -260,9 +260,10 @@ const columnasHistorial = [
 
 <style>
 @media print {
-    body * { visibility: hidden; }
-    #ticketPrint, #ticketPrint * { visibility: visible; }
-    #ticketPrint { position: absolute; left: 0; top: 0; width: 80mm; }
+    body:has(#ticketPrint) * { visibility: hidden; }
+    body:has(#ticketPrint) #ticketPrint,
+    body:has(#ticketPrint) #ticketPrint * { visibility: visible; }
+    body:has(#ticketPrint) #ticketPrint { position: absolute; left: 0; top: 0; width: 80mm; }
 }
 </style>
 
