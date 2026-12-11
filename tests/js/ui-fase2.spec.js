@@ -143,7 +143,7 @@ describe('AppCombobox', () => {
         expect(elegidos).toEqual(['viejo']);
     });
 
-    it('se cierra al perder el foco', async () => {
+    it('no se abre al enfocar; se abre al escribir y se cierra al perder el foco', async () => {
         vi.useFakeTimers();
         montar(AppCombobox, {
             options: [{ value: 'uno', label: 'Uno' }, { value: 'dos', label: 'Dos' }],
@@ -153,6 +153,11 @@ describe('AppCombobox', () => {
 
         const input = document.querySelector('input');
         input.dispatchEvent(new FocusEvent('focus', { bubbles: true }));
+        await nextTick();
+        expect(document.querySelector('[role="listbox"]')).toBeNull();
+
+        input.value = 'u';
+        input.dispatchEvent(new InputEvent('input', { bubbles: true }));
         await nextTick();
         expect(document.querySelector('[role="listbox"]')).not.toBeNull();
 

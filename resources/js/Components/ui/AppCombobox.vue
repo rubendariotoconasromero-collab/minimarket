@@ -1,30 +1,49 @@
 <script setup>
 import { Loader2 } from 'lucide-vue-next';
-import { computed, inject, onBeforeUnmount, ref, useAttrs, useId, watch } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, useAttrs, useId, watch } from 'vue';
 import { invocarHandler } from '../../lib/eventHandlers';
+import { useBusquedaEnVivo } from '../../lib/useBusquedaEnVivo';
 
 // class/style al contenedor; el resto (id, name, aria-*, listeners) solo al <input>.
 defineOptions({ inheritAttrs: false });
 
 const props = defineProps({
     options: { type: Array, default: () => [] }, // strings u objetos { value, label }
+    search: { type: Function, default: null }, // búsqueda remota: (texto) => promesa
     placeholder: { type: String, default: '' },
     size: { type: String, default: 'md' },
     disabled: { type: Boolean, default: false },
     emptyLabel: { type: String, default: 'Sin resultados' },
-    filter: { type: Boolean, default: true }, // false = búsqueda remota (el padre filtra)
+    filter: { type: Boolean, default: true }, // modo local: filtrar options por texto
     loading: { type: Boolean, default: false },
+    debounce: { type: Number, default: 220 },
+    minChars: { type: Number, default: 1 },
+    keepFocus: { type: Boolean, default: true },
+    clearOnSelect: { type: Boolean, default: true },
+    allowFreeText: { type: Boolean, default: false },
 });
 const emit = defineEmits(['select', 'submit-query', 'search', 'update:query']);
 const model = defineModel({ type: [String, Number], default: '' });
 
 const attrs = useAttrs();
 const field = inject('uiField', null);
-const abierto = ref(false);
-const consulta = ref('');
+const raiz = ref(null);
+const inputEl = ref(null);
 const activo = ref(0);
 const elegidoManualmente = ref(false);
-const inputEl = ref(null);
+let timerBlur = null;
+
+const esRemoto = computed(() => typeof props.search === 'function');
+const busqueda = useBusquedaEnVivo({
+    buscar: (texto) => props.search(texto),
+    debounce: props.debounce,
+    minChars: props.minChars,
+});
+const consultaLocal = ref('');
+const abiertoLocal = ref(false);
+const consulta = computed(() => (esRemoto.value ? busqueda.consulta.value : consultaLocal.value));
+const abierto = computed(() => (esRemoto.value ? busqueda.abierto.value : abiertoLocal.value));
+const cargando = computed(() => (esRemoto.value ? busqueda.cargando.value : props.loading));
 
 const claseContenedor = computed(() => attrs.class);
 const estiloContenedor = computed(() => attrs.style);
@@ -38,94 +57,155 @@ const attrsControl = computed(() => {
 const handlerInputPadre = computed(() => attrs.onInput);
 const idBase = useId();
 const idLista = computed(() => `ui-cb-${String(idBase).replace(/[^a-zA-Z0-9_-]/g, '')}`);
-let timerBlur = null;
 
 const normalizar = (op) => (typeof op === 'string' ? { value: op, label: op } : op);
 const opciones = computed(() => props.options.map(normalizar));
 const filtradas = computed(() => {
+    if (esRemoto.value) return busqueda.resultados.value;
     if (!props.filter) return opciones.value;
-    const q = consulta.value.trim().toLowerCase();
+    const q = consultaLocal.value.trim().toLowerCase();
     return q ? opciones.value.filter((o) => String(o.label).toLowerCase().includes(q)) : opciones.value;
 });
+const sinResultados = computed(() => {
+    if (cargando.value || filtradas.value.length > 0) return false;
+    return esRemoto.value ? busqueda.buscado.value : consulta.value.trim().length >= props.minChars;
+});
 
-function etiquetaDe(valor) {
-    const op = opciones.value.find((o) => o.value === valor);
-    return op ? String(op.label) : '';
-}
+watch(filtradas, () => {
+    if (activo.value >= filtradas.value.length) activo.value = 0;
+});
 
 watch(() => model.value, (v) => {
-    const etiqueta = etiquetaDe(v);
-    if (etiqueta) consulta.value = etiqueta;
+    if (esRemoto.value) return;
+    const op = opciones.value.find((o) => o.value === v);
+    if (op) consultaLocal.value = String(op.label);
 }, { immediate: true });
 
-// Resultados remotos: volver a la primera opción al llegar nuevas opciones
-watch(() => props.options, () => { activo.value = 0; }, { deep: true });
+function cerrar() {
+    if (esRemoto.value) busqueda.cerrar();
+    else abiertoLocal.value = false;
+    elegidoManualmente.value = false;
+}
 
-function elegir(op) {
-    model.value = op.value;
-    consulta.value = String(op.label);
-    abierto.value = false;
-    emit('select', op);
+function abrir() {
+    if (esRemoto.value) busqueda.abrir();
+    else if (consultaLocal.value.trim().length >= props.minChars) abiertoLocal.value = true;
+}
+
+function limpiar() {
+    if (esRemoto.value) busqueda.limpiar();
+    else {
+        consultaLocal.value = '';
+        abiertoLocal.value = false;
+    }
+    activo.value = 0;
+    elegidoManualmente.value = false;
 }
 
 function alEscribir(e) {
-    consulta.value = e.target.value;
-    abierto.value = true;
+    const texto = e.target.value;
+    if (esRemoto.value) {
+        busqueda.alEscribir(texto);
+    } else {
+        consultaLocal.value = texto;
+        abiertoLocal.value = texto.trim().length >= props.minChars;
+    }
     activo.value = 0;
-    // Tras una nueva búsqueda no hay opción "marcada": un Enter (p. ej. escaneo)
-    // no debe elegir un resultado viejo.
     elegidoManualmente.value = false;
-    emit('update:query', consulta.value);
-    emit('search', consulta.value);
+    emit('update:query', texto);
+    emit('search', texto);
     invocarHandler(handlerInputPadre.value, e);
 }
 
 function alEnfocar() {
     clearTimeout(timerBlur);
-    abierto.value = true;
-    activo.value = 0;
-    elegidoManualmente.value = false;
 }
 
 function marcarActivo(i) {
     activo.value = i;
     elegidoManualmente.value = true;
+    nextTick(() => {
+        document.getElementById(`${idLista.value}-opt-${i}`)?.scrollIntoView?.({ block: 'nearest' });
+    });
+}
+
+function valorDe(op) {
+    return op?.value ?? op?.id ?? op?.label ?? op?.descripcion;
+}
+
+function elegir(op) {
+    if (!op) return;
+    const valor = valorDe(op);
+    if (valor !== undefined) model.value = valor;
+    const etiqueta = op.label ?? op.descripcion;
+    if (!esRemoto.value && etiqueta) consultaLocal.value = String(etiqueta);
+
+    cerrar();
+    emit('select', op);
+    if (props.clearOnSelect) limpiar();
+    if (props.keepFocus) nextTick(() => inputEl.value?.focus());
 }
 
 function alPerderFoco() {
     clearTimeout(timerBlur);
-    timerBlur = setTimeout(() => { abierto.value = false; }, 120);
+    if (!abierto.value) return;
+    timerBlur = setTimeout(cerrar, 120);
 }
 
 function onKeydown(e) {
     if (e.key === 'ArrowDown') {
+        if (!abierto.value) abrir();
+        if (!abierto.value) return;
         e.preventDefault();
-        abierto.value = true;
-        marcarActivo(Math.min(activo.value + 1, filtradas.value.length - 1));
+        const total = filtradas.value.length;
+        if (total) marcarActivo(activo.value >= total - 1 ? 0 : activo.value + 1);
     } else if (e.key === 'ArrowUp') {
+        if (!abierto.value) return;
         e.preventDefault();
-        marcarActivo(Math.max(activo.value - 1, 0));
+        const total = filtradas.value.length;
+        if (total) marcarActivo(activo.value <= 0 ? total - 1 : activo.value - 1);
+    } else if (e.key === 'Home' || e.key === 'End') {
+        if (!abierto.value) return;
+        e.preventDefault();
+        if (filtradas.value.length) {
+            marcarActivo(e.key === 'Home' ? 0 : filtradas.value.length - 1);
+        }
     } else if (e.key === 'Enter') {
         e.preventDefault();
-        // Local: Enter toma la opción marcada (o la primera). Remoto (filter=false):
-        // solo elige si el usuario la marcó con ↑/↓ o el mouse tras la última búsqueda.
-        const puedeElegir = props.filter
-            ? abierto.value && !!filtradas.value[activo.value]
-            : elegidoManualmente.value && abierto.value && !!filtradas.value[activo.value];
-        if (puedeElegir) elegir(filtradas.value[activo.value]);
-        else emit('submit-query', consulta.value);
+        if (abierto.value && elegidoManualmente.value && filtradas.value[activo.value]) {
+            elegir(filtradas.value[activo.value]);
+        } else {
+            emit('submit-query', consulta.value);
+        }
     } else if (e.key === 'Escape') {
-        abierto.value = false;
+        if (abierto.value) {
+            e.preventDefault();
+            e.stopPropagation();
+            cerrar();
+        }
     }
 }
 
-onBeforeUnmount(() => clearTimeout(timerBlur));
+function alPointerDownFuera(e) {
+    if (abierto.value && raiz.value && !raiz.value.contains(e.target)) cerrar();
+}
 
-defineExpose({ focus: () => inputEl.value?.focus(), inputEl });
+onMounted(() => document.addEventListener('pointerdown', alPointerDownFuera, true));
+onBeforeUnmount(() => {
+    document.removeEventListener('pointerdown', alPointerDownFuera, true);
+    clearTimeout(timerBlur);
+});
+
+defineExpose({
+    focus: () => inputEl.value?.focus(),
+    cerrar,
+    limpiar,
+    inputEl,
+});
 </script>
 
 <template>
-    <div class="ui-combobox" :class="claseContenedor" :style="estiloContenedor">
+    <div ref="raiz" class="ui-combobox" :class="claseContenedor" :style="estiloContenedor">
         <span v-if="$slots.prefix" class="ui-combobox__prefix"><slot name="prefix" /></span>
         <input
             ref="inputEl"
@@ -151,19 +231,23 @@ defineExpose({ focus: () => inputEl.value?.focus(), inputEl });
             @blur="alPerderFoco"
         >
         <div v-if="abierto" :id="idLista" class="ui-combobox__list" role="listbox">
-            <div v-if="loading" class="ui-combobox__loading" role="status">
+            <div v-if="cargando" class="ui-combobox__loading" role="status">
                 <Loader2 :size="16" class="ui-combobox__spinner" aria-hidden="true" /> Buscando…
             </div>
-            <button
-                v-for="(op, i) in filtradas" :id="`${idLista}-opt-${i}`" :key="String(op.value)" type="button"
-                role="option" :aria-selected="i === activo"
-                class="ui-combobox__option" :class="{ 'ui-combobox__option--active': i === activo }"
-                @mousedown.prevent="elegir(op)"
-                @mouseenter="marcarActivo(i)"
-            >
-                <slot name="option" :option="op" :active="i === activo">{{ op.label }}</slot>
-            </button>
-            <div v-if="!filtradas.length && !loading" class="ui-combobox__empty">{{ emptyLabel }}</div>
+            <template v-else>
+                <button
+                    v-for="(op, i) in filtradas" :id="`${idLista}-opt-${i}`" :key="String(valorDe(op) ?? i)" type="button"
+                    role="option" :aria-selected="i === activo"
+                    class="ui-combobox__option" :class="{ 'ui-combobox__option--active': i === activo }"
+                    @mousedown.prevent="elegir(op)"
+                    @mouseenter="marcarActivo(i)"
+                >
+                    <slot name="option" :option="op" :active="i === activo">{{ op.label ?? op.descripcion ?? op.value }}</slot>
+                </button>
+                <slot v-if="sinResultados" name="empty">
+                    <div class="ui-combobox__empty">{{ emptyLabel }}</div>
+                </slot>
+            </template>
         </div>
     </div>
 </template>
@@ -186,7 +270,7 @@ defineExpose({ focus: () => inputEl.value?.focus(), inputEl });
 .ui-combobox__input:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--ring); }
 .ui-combobox__list {
     position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 60;
-    max-height: 280px; overflow-y: auto;
+    max-height: 320px; overflow-y: auto; overscroll-behavior: contain;
     background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
     box-shadow: var(--shadow-lg); padding: 6px;
 }

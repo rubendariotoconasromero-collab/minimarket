@@ -1,0 +1,161 @@
+import { createApp, h, nextTick, ref } from 'vue';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import AppCombobox from '../../resources/js/Components/ui/AppCombobox.vue';
+import AppModal from '../../resources/js/Components/ui/AppModal.vue';
+
+const montados = [];
+
+function montar(componente, props = {}, slots = {}) {
+    const contenedor = document.createElement('div');
+    document.body.appendChild(contenedor);
+    const app = createApp({ render: () => h(componente, props, slots) });
+    app.mount(contenedor);
+    montados.push(app);
+    return contenedor;
+}
+
+function escribir(input, texto) {
+    input.value = texto;
+    input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+}
+
+afterEach(() => {
+    while (montados.length) montados.pop().unmount();
+    document.body.innerHTML = '';
+    vi.useRealTimers();
+});
+
+describe('AppCombobox live search', () => {
+    it('busca con debounce, elige con teclado y no reabre la lista', async () => {
+        vi.useFakeTimers();
+        const elegidos = [];
+        const buscar = vi.fn(async () => [{ id: 7, label: 'Producto siete' }]);
+        montar(AppCombobox, {
+            search: buscar,
+            debounce: 220,
+            onSelect: (op) => elegidos.push(op.id),
+        });
+        await nextTick();
+
+        const input = document.querySelector('input');
+        escribir(input, 'pro');
+        await nextTick();
+        expect(document.querySelector('[role="listbox"]')).not.toBeNull();
+        expect(document.body.textContent).toContain('Buscando');
+
+        await vi.advanceTimersByTimeAsync(220);
+        await nextTick();
+        expect(buscar).toHaveBeenCalledWith('pro');
+        expect(document.querySelectorAll('[role="option"]')).toHaveLength(1);
+
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        await nextTick();
+        await nextTick();
+
+        expect(elegidos).toEqual([7]);
+        expect(document.querySelector('[role="listbox"]')).toBeNull();
+        expect(input.value).toBe('');
+        expect(document.activeElement).toBe(input);
+
+        await vi.advanceTimersByTimeAsync(500);
+        await nextTick();
+        expect(document.querySelector('[role="listbox"]')).toBeNull();
+    });
+
+    it('cierra con clic afuera', async () => {
+        montar(AppCombobox, {
+            options: [{ value: 'uno', label: 'Uno' }],
+        });
+        await nextTick();
+
+        const input = document.querySelector('input');
+        escribir(input, 'u');
+        await nextTick();
+        expect(document.querySelector('[role="listbox"]')).not.toBeNull();
+
+        document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+        await nextTick();
+        expect(document.querySelector('[role="listbox"]')).toBeNull();
+    });
+
+    it('Escape dentro de AppModal cierra solo la lista; el segundo cierra el modal', async () => {
+        const abierto = ref(true);
+        const contenedor = document.createElement('div');
+        document.body.appendChild(contenedor);
+        const app = createApp({
+            setup() {
+                return () => h(AppModal, {
+                    modelValue: abierto.value,
+                    'onUpdate:modelValue': (v) => { abierto.value = v; },
+                }, {
+                    default: () => h(AppCombobox, {
+                        options: [{ value: 'uno', label: 'Uno' }],
+                    }),
+                });
+            },
+        });
+        app.mount(contenedor);
+        montados.push(app);
+        await nextTick();
+        await nextTick();
+
+        const input = document.querySelector('.ui-modal input');
+        escribir(input, 'u');
+        await nextTick();
+        expect(document.querySelector('[role="listbox"]')).not.toBeNull();
+
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await nextTick();
+        expect(document.querySelector('[role="listbox"]')).toBeNull();
+        expect(document.querySelector('.ui-modal')).not.toBeNull();
+
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await nextTick();
+        await nextTick();
+        expect(document.querySelector('.ui-modal')).toBeNull();
+    });
+
+    it('Enter sin opción marcada emite submit-query y no elige', async () => {
+        vi.useFakeTimers();
+        const enviados = [];
+        const elegidos = [];
+        montar(AppCombobox, {
+            search: async () => [{ id: 1, label: 'Uno' }],
+            'onSubmit-query': (q) => enviados.push(q),
+            onSelect: (op) => elegidos.push(op.id),
+        });
+        await nextTick();
+
+        const input = document.querySelector('input');
+        escribir(input, 'uno');
+        await vi.advanceTimersByTimeAsync(220);
+        await nextTick();
+
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        await nextTick();
+
+        expect(enviados).toEqual(['uno']);
+        expect(elegidos).toEqual([]);
+    });
+
+    it('clearOnSelect=false conserva el texto elegido', async () => {
+        const elegidos = [];
+        montar(AppCombobox, {
+            options: [{ value: 'uno', label: 'Uno' }],
+            clearOnSelect: false,
+            onSelect: (op) => elegidos.push(op.value),
+        });
+        await nextTick();
+
+        const input = document.querySelector('input');
+        escribir(input, 'u');
+        await nextTick();
+        document.querySelector('[role="option"]').dispatchEvent(new Event('mousedown', { bubbles: true }));
+        await nextTick();
+
+        expect(elegidos).toEqual(['uno']);
+        expect(input.value).toBe('Uno');
+        expect(document.querySelector('[role="listbox"]')).toBeNull();
+    });
+});
