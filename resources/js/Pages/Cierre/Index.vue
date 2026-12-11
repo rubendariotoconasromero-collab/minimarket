@@ -234,16 +234,13 @@ const columnasHistorial = [
                                 <div v-for="d in denominaciones" :key="d">
                                     <label class="den-label" :for="`den-${d}`">Bs {{ d }} ×</label>
                                     <AppInput
-                                        :id="`den-${d}`" :model-value="cantDen[d]" type="number" min="0" inputmode="numeric"
-                                        @update:model-value="(v) => { cantDen[d] = v; efectivoReal = totalDenominaciones.toFixed(2); }"
+                                        :id="`den-${d}`" v-model="cantDen[d]" type="number" min="0" inputmode="numeric"
+                                        @input="efectivoReal = totalDenominaciones.toFixed(2)"
                                     />
                                 </div>
                                 <div>
                                     <label class="den-label" for="den-monedas">Monedas Bs</label>
-                                    <AppInput
-                                        id="den-monedas" :model-value="monedas" type="number" step="any" min="0" inputmode="decimal"
-                                        @update:model-value="(v) => { monedas = v; efectivoReal = totalDenominaciones.toFixed(2); }"
-                                    />
+                                    <AppInput id="den-monedas" v-model="monedas" type="number" step="any" min="0" inputmode="decimal" @input="efectivoReal = totalDenominaciones.toFixed(2)" />
                                 </div>
                             </div>
                             <AppField label="Efectivo real (contado)" class="mt-3">

@@ -7,6 +7,7 @@ export default { layout: AppLayout };
 import { Link, router, useForm } from '@inertiajs/vue3';
 import QRCode from 'qrcode';
 import { computed, onMounted, ref, watch } from 'vue';
+import { useConfirm } from '../../lib/useConfirm';
 
 const props = defineProps({
     tab: { type: String, default: 'general' },
@@ -148,6 +149,47 @@ const formDatos = useForm({
 const formReiniciar = useForm({ motivo_reset: '' });
 const formLimpiar = useForm({ pin_confirmacion: '' });
 const formBorrar = useForm({ pin_confirmacion: '', confirm_text: '' });
+const { confirmar } = useConfirm();
+
+async function sincronizarCatalogo() {
+    const ok = await confirmar({
+        titulo: 'Sincronizar catálogo',
+        mensaje: '¿Sincronizar el catálogo a todas las sucursales ahora?',
+        textoConfirmar: 'Sí, sincronizar',
+        tono: 'danger',
+    });
+    if (ok) router.post('/configuracion/sincronizar', {}, { preserveScroll: true });
+}
+
+async function reiniciarInventario() {
+    const ok = await confirmar({
+        titulo: 'Reiniciar inventario',
+        mensaje: '¿Reiniciar el inventario a 0 en esta sucursal?',
+        textoConfirmar: 'Sí, reiniciar',
+        tono: 'danger',
+    });
+    if (ok) formReiniciar.post('/configuracion/reiniciar-inventario', { preserveScroll: true });
+}
+
+async function limpiarSistema() {
+    const ok = await confirmar({
+        titulo: 'Limpiar sistema',
+        mensaje: '¿Limpiar el sistema conservando el catálogo? Se eliminan ventas, compras, caja e historial.',
+        textoConfirmar: 'Sí, limpiar sistema',
+        tono: 'danger',
+    });
+    if (ok) formLimpiar.post('/configuracion/limpiar');
+}
+
+async function borrarTodo() {
+    const ok = await confirmar({
+        titulo: 'Borrar todos los datos',
+        mensaje: '¿BORRAR TODOS LOS DATOS? Esta acción es irreversible.',
+        textoConfirmar: 'Sí, borrar todo',
+        tono: 'danger',
+    });
+    if (ok) formBorrar.post('/configuracion/borrar-todo');
+}
 
 // ---------- Categorías de gasto ----------
 const nuevaCategoria = useForm({ nombre: '' });
@@ -422,7 +464,7 @@ onMounted(() => {
                 </form>
                 <hr class="my-4 border-slate-700">
                 <h4 class="mb-2 font-semibold">Acciones Manuales</h4>
-                <form @submit.prevent="router.post('/configuracion/sincronizar', {}, { preserveScroll: true })" data-confirm="¿Sincronizar el catálogo a todas las sucursales ahora?">
+                <form @submit.prevent="sincronizarCatalogo">
                     <button type="submit" class="rounded-lg border border-slate-600 px-3 py-2 text-sm font-bold">↥ Sincronizar catálogo a todas las sucursales ahora</button>
                     <span class="ml-2 text-xs text-slate-400">Crea los productos faltantes en cada sucursal con stock 0.</span>
                 </form>
@@ -431,7 +473,7 @@ onMounted(() => {
             <section :class="cardCls">
                 <h3 class="mb-1 font-semibold">Reinicio de Inventario</h3>
                 <p class="mb-3 text-sm text-slate-400">Deja en <b>CERO</b> el stock de todos los productos de esta sucursal (con asiento en Kardex).</p>
-                <form @submit.prevent="formReiniciar.post('/configuracion/reiniciar-inventario', { preserveScroll: true })" data-confirm="¿Reiniciar el inventario a 0 en esta sucursal?">
+                <form @submit.prevent="reiniciarInventario">
                     <div class="max-w-sm"><label :class="lblCls">Motivo del reinicio</label><input v-model="formReiniciar.motivo_reset" type="text" placeholder="Motivo" :class="inputCls"></div>
                     <button type="submit" :disabled="formReiniciar.processing" class="mt-3 rounded-lg bg-orange-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-60">Reiniciar Inventario a 0 (Sucursal Actual)</button>
                 </form>
@@ -440,7 +482,7 @@ onMounted(() => {
             <section :class="cardCls">
                 <h3 class="mb-1 font-semibold">Limpieza para Producción</h3>
                 <p class="mb-3 text-sm text-slate-400">Ideal al terminar las pruebas: conserva productos/clientes/proveedores/precios/configuración y elimina ventas, compras, caja e historial (stock a 0).</p>
-                <form @submit.prevent="formLimpiar.post('/configuracion/limpiar')" data-confirm="¿Limpiar el sistema conservando el catálogo? Se eliminan ventas, compras, caja e historial.">
+                <form @submit.prevent="limpiarSistema">
                     <div class="max-w-xs"><label :class="lblCls">PIN Administrativo</label><input v-model="formLimpiar.pin_confirmacion" type="password" required :class="inputCls"><p v-if="formLimpiar.errors.pin_confirmacion" class="mt-1 text-sm text-red-400">{{ formLimpiar.errors.pin_confirmacion }}</p></div>
                     <button type="submit" :disabled="formLimpiar.processing" class="mt-3 rounded-lg bg-orange-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-60">LIMPIAR SISTEMA CONSERVANDO CATÁLOGO</button>
                 </form>
@@ -449,7 +491,7 @@ onMounted(() => {
             <section class="rounded-2xl border border-red-600 bg-slate-800 p-5">
                 <h3 class="mb-1 font-semibold text-red-400">Limpiar Sistema (Borrado Total)</h3>
                 <p class="mb-3 text-sm text-slate-400">Elimina <b>todos</b> los datos del negocio (productos, clientes, proveedores, ventas, compras, caja e historial). Se conservan sucursales, usuarios y configuración. Irreversible.</p>
-                <form @submit.prevent="formBorrar.post('/configuracion/borrar-todo')" data-confirm="¿BORRAR TODOS LOS DATOS? Esta acción es irreversible.">
+                <form @submit.prevent="borrarTodo">
                     <div class="grid max-w-xl gap-3 sm:grid-cols-2">
                         <div><label :class="lblCls">PIN Administrativo</label><input v-model="formBorrar.pin_confirmacion" type="password" required :class="inputCls"></div>
                         <div><label :class="lblCls">Escribe BORRAR para confirmar</label><input v-model="formBorrar.confirm_text" type="text" required placeholder="BORRAR" autocomplete="off" :class="inputCls"></div>

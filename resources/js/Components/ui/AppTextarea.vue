@@ -1,7 +1,8 @@
 <script setup>
-import { ref, useAttrs } from 'vue';
+import { computed, ref, useAttrs } from 'vue';
+import { invocarHandler } from '../../lib/eventHandlers';
 
-// Raíz única (<textarea>): los attrs se heredan una sola vez, sin duplicados.
+// Raíz única (<textarea>): attrs una sola vez, sin duplicados.
 defineOptions({ inheritAttrs: false });
 
 defineProps({
@@ -15,20 +16,32 @@ const model = defineModel({ default: '' });
 const attrs = useAttrs();
 const el = ref(null);
 
+const attrsControl = computed(() => {
+    const { onInput: _onInput, ...resto } = attrs;
+    return resto;
+});
+const handlerInputPadre = computed(() => attrs.onInput);
+
+function alEscribir(e) {
+    model.value = e.target.value;
+    invocarHandler(handlerInputPadre.value, e);
+}
+
 defineExpose({ focus: () => el.value?.focus(), inputEl: el });
 </script>
 
 <template>
     <textarea
         ref="el"
-        v-model="model"
+        :value="model"
         :rows="rows"
         :placeholder="placeholder"
         :disabled="disabled"
         :required="required"
         class="ui-textarea"
         :class="{ 'ui-textarea--invalid': invalid }"
-        v-bind="attrs"
+        v-bind="attrsControl"
+        @input="alEscribir"
     ></textarea>
 </template>
 

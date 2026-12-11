@@ -1,6 +1,7 @@
 <script setup>
 import { ChevronDown } from 'lucide-vue-next';
 import { computed, ref, useAttrs } from 'vue';
+import { invocarHandler } from '../../lib/eventHandlers';
 
 defineOptions({ inheritAttrs: false });
 
@@ -17,12 +18,15 @@ const selectEl = ref(null);
 const claseContenedor = computed(() => attrs.class);
 const estiloContenedor = computed(() => attrs.style);
 const attrsControl = computed(() => {
-    const { class: _class, style: _style, ...resto } = attrs;
+    const { class: _class, style: _style, onChange: _onChange, ...resto } = attrs;
     return resto;
 });
+const handlerChangePadre = computed(() => attrs.onChange);
 
 function onChange(e) {
+    // Primero el v-model, luego el @change del padre.
     emit('update:modelValue', e.target.value);
+    invocarHandler(handlerChangePadre.value, e);
 }
 
 defineExpose({

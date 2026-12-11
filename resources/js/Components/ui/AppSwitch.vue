@@ -1,5 +1,6 @@
 <script setup>
 import { computed, useAttrs } from 'vue';
+import { invocarHandler } from '../../lib/eventHandlers';
 
 defineOptions({ inheritAttrs: false });
 
@@ -13,14 +14,25 @@ const attrs = useAttrs();
 const claseContenedor = computed(() => attrs.class);
 const estiloContenedor = computed(() => attrs.style);
 const attrsControl = computed(() => {
-    const { class: _class, style: _style, ...resto } = attrs;
+    const { class: _class, style: _style, onChange: _onChange, ...resto } = attrs;
     return resto;
 });
+const handlerChangePadre = computed(() => attrs.onChange);
+
+function alCambiar(e) {
+    model.value = e.target.checked;
+    invocarHandler(handlerChangePadre.value, e);
+}
 </script>
 
 <template>
     <label class="ui-switch" :class="[claseContenedor, { 'ui-switch--disabled': disabled }]" :style="estiloContenedor">
-        <input v-model="model" type="checkbox" role="switch" :disabled="disabled" class="ui-switch__input" v-bind="attrsControl">
+        <input
+            type="checkbox" role="switch" :checked="model" :disabled="disabled"
+            class="ui-switch__input"
+            v-bind="attrsControl"
+            @change="alCambiar"
+        >
         <span class="ui-switch__track" aria-hidden="true"><span class="ui-switch__knob"></span></span>
         <span v-if="label || $slots.default" class="ui-switch__label"><slot>{{ label }}</slot></span>
     </label>

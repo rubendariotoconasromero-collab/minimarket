@@ -8,6 +8,7 @@ import { Link, router, useForm } from '@inertiajs/vue3';
 import { computed, onMounted, ref, watch } from 'vue';
 import ItemsCompraModal from '../../Components/compras/ItemsCompraModal.vue';
 import { apiGet, money } from '../../lib/api';
+import { useConfirm } from '../../lib/useConfirm';
 
 const props = defineProps({
     tab: { type: String, default: 'recibidas' },
@@ -86,6 +87,17 @@ function proveedorSugerido() { return proveedorSugeridas.value; }
 
 // Recibir orden
 const recibirForm = useForm({});
+const { confirmar } = useConfirm();
+
+async function recibirOrden() {
+    const ok = await confirmar({
+        titulo: 'Recibir orden',
+        mensaje: '¿Confirmar recepción de esta orden?',
+        textoConfirmar: 'Sí, recibir',
+        tono: 'danger',
+    });
+    if (ok) recibirForm.post(`/compras/${props.ordenRecibir.id}/recibir`, { preserveScroll: true });
+}
 function inicializarRecibir() {
     const data = {};
     (props.ordenRecibirItems ?? []).forEach((it) => {
@@ -176,7 +188,7 @@ function guardarProveedor() {
         <template v-else-if="props.tab === 'ordenes'">
             <div v-if="props.ordenRecibir" class="mb-4 rounded-2xl border border-emerald-600 bg-slate-800 p-5">
                 <h3 class="mb-3 font-semibold">Recibir Orden {{ props.ordenRecibir.folio || '' }} — {{ props.ordenRecibir.proveedor }}</h3>
-                <form @submit.prevent="recibirForm.post(`/compras/${props.ordenRecibir.id}/recibir`, { preserveScroll: true })" data-confirm="¿Confirmar recepción de esta orden?">
+                <form @submit.prevent="recibirOrden">
                     <div class="overflow-x-auto">
                         <table class="w-full text-left text-sm">
                             <thead><tr class="border-b border-slate-700 text-xs uppercase text-slate-400"><th class="px-3 py-2">Producto</th><th class="px-3 py-2">Cantidad Ordenada</th><th class="px-3 py-2">Cantidad Recibida</th><th class="px-3 py-2">Vence (lote)</th><th class="px-3 py-2">Costo</th></tr></thead>

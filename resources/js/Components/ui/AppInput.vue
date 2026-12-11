@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, useAttrs } from 'vue';
+import { invocarHandler } from '../../lib/eventHandlers';
 
 // inheritAttrs:false evita que los attrs se apliquen DOS veces (raíz + control).
 // class/style van al contenedor; el resto (id, listeners, aria-*) solo al <input>.
@@ -23,9 +24,10 @@ const inputEl = ref(null);
 const claseContenedor = computed(() => attrs.class);
 const estiloContenedor = computed(() => attrs.style);
 const attrsControl = computed(() => {
-    const { class: _class, style: _style, ...resto } = attrs;
+    const { class: _class, style: _style, onInput: _onInput, ...resto } = attrs;
     return resto;
 });
+const handlerInputPadre = computed(() => attrs.onInput);
 
 function onInput(e) {
     let valor = e.target.value;
@@ -34,7 +36,9 @@ function onInput(e) {
         valor = Number.isNaN(n) ? valor : n;
     }
     if (modifiers.trim) valor = String(valor).trim();
+    // Primero actualizar el modelo y luego el listener del padre (lee el valor nuevo).
     model.value = valor;
+    invocarHandler(handlerInputPadre.value, e);
 }
 
 defineExpose({

@@ -1,6 +1,7 @@
 <script setup>
 import { Loader2 } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, ref, useAttrs, useId, watch } from 'vue';
+import { invocarHandler } from '../../lib/eventHandlers';
 
 // class/style al contenedor; el resto (id, name, aria-*, listeners) solo al <input>.
 defineOptions({ inheritAttrs: false });
@@ -27,9 +28,10 @@ const inputEl = ref(null);
 const claseContenedor = computed(() => attrs.class);
 const estiloContenedor = computed(() => attrs.style);
 const attrsControl = computed(() => {
-    const { class: _class, style: _style, ...resto } = attrs;
+    const { class: _class, style: _style, onInput: _onInput, ...resto } = attrs;
     return resto;
 });
+const handlerInputPadre = computed(() => attrs.onInput);
 const idBase = useId();
 const idLista = computed(() => `ui-cb-${String(idBase).replace(/[^a-zA-Z0-9_-]/g, '')}`);
 let timerBlur = null;
@@ -62,7 +64,8 @@ function elegir(op) {
     emit('select', op);
 }
 
-function alEscribir() {
+function alEscribir(e) {
+    consulta.value = e.target.value;
     abierto.value = true;
     activo.value = 0;
     // Tras una nueva búsqueda no hay opción "marcada": un Enter (p. ej. escaneo)
@@ -70,6 +73,7 @@ function alEscribir() {
     elegidoManualmente.value = false;
     emit('update:query', consulta.value);
     emit('search', consulta.value);
+    invocarHandler(handlerInputPadre.value, e);
 }
 
 function alEnfocar() {
@@ -121,7 +125,7 @@ defineExpose({ focus: () => inputEl.value?.focus(), inputEl });
         <span v-if="$slots.prefix" class="ui-combobox__prefix"><slot name="prefix" /></span>
         <input
             ref="inputEl"
-            v-model="consulta"
+            :value="consulta"
             type="text"
             v-bind="attrsControl"
             role="combobox"
@@ -136,7 +140,7 @@ defineExpose({ focus: () => inputEl.value?.focus(), inputEl });
             :class="{ 'ui-combobox__input--prefix': $slots.prefix, 'ui-combobox__input--lg': size === 'lg' }"
             autocomplete="off"
             @focus="alEnfocar"
-            @input="alEscribir"
+            @input="alEscribir($event)"
             @keydown="onKeydown"
             @blur="alPerderFoco"
         >

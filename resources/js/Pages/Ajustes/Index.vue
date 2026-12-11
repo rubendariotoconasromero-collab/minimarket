@@ -6,6 +6,7 @@ export default { layout: AppLayout };
 <script setup>
 import { Link, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import { useConfirm } from '../../lib/useConfirm';
 
 const props = defineProps({
     tab: { type: String, default: 'conteo' },
@@ -94,6 +95,17 @@ function guardarConteo() {
 
 // ---------- Excel ----------
 const excelForm = useForm({ archivo: null, fecha_vencimiento: '' });
+const { confirmar } = useConfirm();
+
+async function procesarAjusteExcel() {
+    const ok = await confirmar({
+        titulo: 'Ajuste masivo',
+        mensaje: '¿Procesar el ajuste masivo desde el archivo?',
+        textoConfirmar: 'Sí, procesar',
+        tono: 'danger',
+    });
+    if (ok) excelForm.post('/ajustes-inventario/excel', { forceFormData: true, preserveScroll: true });
+}
 </script>
 
 <template>
@@ -168,7 +180,7 @@ const excelForm = useForm({ archivo: null, fecha_vencimiento: '' });
 CÓDIGO_PERNO_1, 25.5</pre>
                 <p class="mt-2">Para productos con vencimiento, las entradas usan la fecha de abajo (o el lote más próximo si existe).</p>
             </div>
-            <form @submit.prevent="excelForm.post('/ajustes-inventario/excel', { forceFormData: true, preserveScroll: true })" data-confirm="¿Procesar el ajuste masivo desde el archivo?">
+            <form @submit.prevent="procesarAjusteExcel">
                 <div class="mb-3 max-w-md"><label :class="lblCls">Archivo .csv</label><input type="file" accept=".csv" required :class="inputCls" @change="excelForm.archivo = $event.target.files[0] ?? null"></div>
                 <div class="mb-4 max-w-xs"><label :class="lblCls">Fecha de lote para entradas (opcional)</label><input v-model="excelForm.fecha_vencimiento" type="date" :class="inputCls"></div>
                 <button type="submit" class="rounded-xl bg-orange-600 px-5 py-2.5 font-bold text-white">Procesar Ajuste Masivo</button>

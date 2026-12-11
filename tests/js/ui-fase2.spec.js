@@ -1,5 +1,7 @@
-import { createApp, h, nextTick } from 'vue';
+import { createPinia } from 'pinia';
+import { createApp, h, nextTick, ref } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import CantidadModal from '../../resources/js/Components/pos/CantidadModal.vue';
 import AppCombobox from '../../resources/js/Components/ui/AppCombobox.vue';
 import AppInput from '../../resources/js/Components/ui/AppInput.vue';
 import AppModal from '../../resources/js/Components/ui/AppModal.vue';
@@ -7,6 +9,7 @@ import AppPagination from '../../resources/js/Components/ui/AppPagination.vue';
 import AppTable from '../../resources/js/Components/ui/AppTable.vue';
 import ConfirmDialog from '../../resources/js/Components/ui/ConfirmDialog.vue';
 import { confirmar } from '../../resources/js/lib/useConfirm';
+import { usePosStore } from '../../resources/js/stores/pos';
 
 const montados = [];
 
@@ -40,6 +43,66 @@ describe('AppInput', () => {
 
         inputs[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
         expect(veces).toBe(1);
+    });
+
+    it('el @input del padre lee el valor NUEVO (modelo primero)', async () => {
+        const valor = ref('1');
+        const vistos = [];
+        const contenedor = document.createElement('div');
+        document.body.appendChild(contenedor);
+        const app = createApp({
+            render: () => h(AppInput, {
+                modelValue: valor.value,
+                'onUpdate:modelValue': (v) => { valor.value = v; },
+                onInput: () => { vistos.push(valor.value); },
+            }),
+        });
+        app.mount(contenedor);
+        montados.push(app);
+        await nextTick();
+
+        const input = contenedor.querySelector('input');
+        input.value = '5';
+        input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+        await nextTick();
+
+        expect(valor.value).toBe('5');
+        expect(vistos).toEqual(['5']);
+    });
+});
+
+describe('CantidadModal', () => {
+    it('usa el importe nuevo (10) para calcular el precio por kg', async () => {
+        const pinia = createPinia();
+        const pos = usePosStore(pinia);
+        pos.productoPendiente = { descripcion: 'Queso granel', tipo_venta: 'granel' };
+        pos.precioPendiente = 1;
+        pos.aceptarCantidad = vi.fn();
+
+        const abierto = ref(false);
+        const contenedor = document.createElement('div');
+        document.body.appendChild(contenedor);
+        const app = createApp({ render: () => h(CantidadModal, { modelValue: abierto.value }) });
+        app.use(pinia);
+        app.mount(contenedor);
+        montados.push(app);
+
+        abierto.value = true;
+        await nextTick();
+        await nextTick();
+
+        const inputs = [...document.querySelectorAll('.ui-modal input[type="number"]')];
+        const importe = inputs[inputs.length - 1];
+        importe.value = '10';
+        importe.dispatchEvent(new InputEvent('input', { bubbles: true }));
+        await nextTick();
+
+        expect(document.querySelector('.precio')?.textContent).toContain('10,00');
+
+        const aceptar = [...document.querySelectorAll('.ui-modal button')].find((b) => b.textContent.includes('Aceptar'));
+        aceptar?.click();
+        await nextTick();
+        expect(pos.aceptarCantidad).toHaveBeenCalledWith(1, 10);
     });
 });
 
