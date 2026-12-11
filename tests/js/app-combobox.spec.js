@@ -63,7 +63,7 @@ describe('AppCombobox live search', () => {
         expect(document.querySelector('[role="listbox"]')).toBeNull();
     });
 
-    it('ArrowDown mueve la opción resaltada y Enter elige la segunda', async () => {
+    it('al abrir no hay opción resaltada y ↓ + Enter elige la primera', async () => {
         const elegidos = [];
         montar(AppCombobox, {
             options: [{ value: 'uno', label: 'Uno' }, { value: 'dos', label: 'Dos' }],
@@ -75,7 +75,29 @@ describe('AppCombobox live search', () => {
         escribir(input, 'o');
         await nextTick();
         expect(document.querySelectorAll('[role="option"]')).toHaveLength(2);
+        expect(document.querySelector('[role="option"][aria-selected="true"]')).toBeNull();
+        expect(input.getAttribute('aria-activedescendant')).toBeNull();
 
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        await nextTick();
+
+        expect(elegidos).toEqual(['uno']);
+    });
+
+    it('dos ↓ + Enter eligen la segunda opción', async () => {
+        const elegidos = [];
+        montar(AppCombobox, {
+            options: [{ value: 'uno', label: 'Uno' }, { value: 'dos', label: 'Dos' }],
+            onSelect: (op) => elegidos.push(op.value),
+        });
+        await nextTick();
+
+        const input = document.querySelector('input');
+        escribir(input, 'o');
+        await nextTick();
+
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
         input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
         input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
         await nextTick();

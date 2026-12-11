@@ -30,7 +30,7 @@ const attrs = useAttrs();
 const field = inject('uiField', null);
 const raiz = ref(null);
 const inputEl = ref(null);
-const activo = ref(0);
+const activo = ref(-1);
 const elegidoManualmente = ref(false);
 let timerBlur = null;
 
@@ -73,7 +73,7 @@ const sinResultados = computed(() => {
 });
 
 watch(filtradas, () => {
-    if (activo.value >= filtradas.value.length) activo.value = 0;
+    if (activo.value >= filtradas.value.length) activo.value = -1;
 });
 
 watch(() => model.value, (v) => {
@@ -99,7 +99,7 @@ function limpiar() {
         consultaLocal.value = '';
         abiertoLocal.value = false;
     }
-    activo.value = 0;
+    activo.value = -1;
     elegidoManualmente.value = false;
 }
 
@@ -112,7 +112,7 @@ function setQuery(texto) {
         consultaLocal.value = valor;
         abiertoLocal.value = false;
     }
-    activo.value = 0;
+    activo.value = -1;
     elegidoManualmente.value = false;
 }
 
@@ -124,7 +124,7 @@ function alEscribir(e) {
         consultaLocal.value = texto;
         abiertoLocal.value = texto.trim().length >= props.minChars;
     }
-    activo.value = 0;
+    activo.value = -1;
     elegidoManualmente.value = false;
     emit('update:query', texto);
     emit('search', texto);
@@ -242,7 +242,7 @@ defineExpose({
             aria-haspopup="listbox"
             :aria-expanded="abierto"
             :aria-controls="idLista"
-            :aria-activedescendant="abierto && filtradas[activo] ? `${idLista}-opt-${activo}` : undefined"
+            :aria-activedescendant="abierto && activo >= 0 && filtradas[activo] ? `${idLista}-opt-${activo}` : undefined"
             :placeholder="placeholder"
             :disabled="disabled"
             class="ui-combobox__input"
