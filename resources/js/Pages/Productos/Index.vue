@@ -124,8 +124,11 @@ async function abrirEdicion(id) {
 
 function guardarProducto() {
     const opts = { forceFormData: true, onSuccess: () => { mostrarProducto.value = false; } };
-    if (form.id) form.put(`/productos/${form.id}`, opts);
-    else form.post('/productos', opts);
+    if (form.id) {
+        form.transform((d) => ({ ...d, _method: 'put' })).post(`/productos/${form.id}`, opts);
+    } else {
+        form.transform((d) => d).post('/productos', opts);
+    }
 }
 
 async function eliminarProducto(id) {

@@ -18,6 +18,11 @@ const rules = [
     { name: 'overlay fijo', regex: /fixed inset-0/g },
     { name: 'constante de clases', regex: /\b(?:inputCls|lblCls|cardCls|tabCls)\b/g },
     {
+        name: 'forceFormData con PUT/PATCH',
+        regex: /\.(?:put|patch)\s*\(/g,
+        forceFormDataContexto: 3,
+    },
+    {
         name: 'desplegable manual',
         // Una llamada al método del combobox (`ref.value?.mostrarResultados`) es el patrón correcto.
         regex: /(?<![.\w])mostrarResultados\w*\b|(?:\bclass="(?:[^"]*\s)?(?:resultados|search-results|cliente-results)(?=["\s])|\.(?:resultados|search-results|cliente-results)\b)/g,
@@ -166,6 +171,10 @@ for (const file of files) {
             if (esScript && !['confirm/alert nativo', 'prompt nativo'].includes(rule.name)) continue;
             if (allowThemeColor && rule.name === 'color hex') continue;
             if (allowThemeColor && rule.name === 'paleta fija') continue;
+            if (rule.forceFormDataContexto) {
+                const desde = Math.max(0, index - rule.forceFormDataContexto);
+                if (!/\bforceFormData\b/.test(lines.slice(desde, index + 1).join('\n'))) continue;
+            }
 
             rule.regex.lastIndex = 0;
             if (rule.regex.test(line)) {

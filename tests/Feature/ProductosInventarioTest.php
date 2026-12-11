@@ -174,6 +174,26 @@ class ProductosInventarioTest extends TestCase
                 ->where('existencias.data.0.stock_calculado', true));
     }
 
+    public function test_editar_producto_multipart_como_la_ui(): void
+    {
+        $p = $this->producto(['descripcion' => 'Editar Multipart', 'precio_venta' => 10]);
+
+        $this->comoAdmin()->post("/productos/{$p->id}", [
+            '_method' => 'PUT',
+            'descripcion' => 'Editar Multipart',
+            'precio_costo' => 5,
+            'precio_venta' => 7.8,
+            'precio_mayoreo' => 0,
+            'tipo_venta' => 'unidad',
+            'usa_inventario' => 1,
+            'usa_vencimiento' => 0,
+            'imagen_file' => UploadedFile::fake()->image('producto.png'),
+        ])->assertRedirect(route('productos.index'));
+
+        $this->assertEqualsWithDelta(7.8, (float) $p->fresh()->precio_venta, 0.001);
+        $this->assertNotEmpty($p->fresh()->imagen);
+    }
+
     public function test_desactivar_y_activar_producto(): void
     {
         $p = $this->producto();

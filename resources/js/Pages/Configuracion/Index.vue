@@ -21,6 +21,7 @@ import AppTable from '../../Components/ui/AppTable.vue';
 import AppTabs from '../../Components/ui/AppTabs.vue';
 import PageHeader from '../../Components/ui/PageHeader.vue';
 import { useConfirm } from '../../lib/useConfirm';
+import { useUiStore } from '../../stores/ui';
 
 const props = defineProps({
     tab: { type: String, default: 'general' },
@@ -36,6 +37,12 @@ const props = defineProps({
 const bool = (v) => v === '1' || v === true || v === 'on';
 const str = (k, def = '') => props.config[k] ?? def;
 const { confirmar } = useConfirm();
+const ui = useUiStore();
+
+function avisarErrores(errors) {
+    const mensaje = Object.values(errors ?? {}).find((v) => typeof v === 'string' && v.trim());
+    if (mensaje) ui.error(mensaje);
+}
 
 function imprimir() {
     window.print();
@@ -77,11 +84,12 @@ const formGeneral = useForm({
 function guardarGeneral() {
     formGeneral.transform((d) => ({
         ...d,
+        _method: 'put',
         habilitar_vencimientos: d.habilitar_vencimientos ? '1' : '0',
         habilitar_proveedores: d.habilitar_proveedores ? '1' : '0',
         permitir_venta_sin_stock: d.permitir_venta_sin_stock ? '1' : '0',
         visor_imagen_habilitado: d.visor_imagen_habilitado ? '1' : '0',
-    })).put('/configuracion/general', { forceFormData: true, preserveScroll: true });
+    })).post('/configuracion/general', { forceFormData: true, preserveScroll: true, onError: avisarErrores });
 }
 
 // ---------- Impresora ----------
@@ -95,9 +103,10 @@ const formImpresora = useForm({
 function guardarImpresora() {
     formImpresora.transform((d) => ({
         ...d,
+        _method: 'put',
         mostrar_logo_ticket: d.mostrar_logo_ticket ? '1' : '0',
         imprimir_cierre_auto: d.imprimir_cierre_auto ? '1' : '0',
-    })).put('/configuracion/impresora', { forceFormData: true, preserveScroll: true });
+    })).post('/configuracion/impresora', { forceFormData: true, preserveScroll: true, onError: avisarErrores });
 }
 
 // ---------- Cajeros ----------
@@ -279,13 +288,13 @@ const columnasCategorias = [
 
                 <h3 class="card-title mt-4">Moneda</h3>
                 <div class="grid gap-3 sm:grid-cols-3">
-                    <AppField label="Símbolo"><AppInput v-model="formGeneral.moneda_simbolo" type="text" /></AppField>
-                    <AppField label="Posición">
+                    <AppField label="Símbolo" :error="formGeneral.errors.moneda_simbolo"><AppInput v-model="formGeneral.moneda_simbolo" type="text" /></AppField>
+                    <AppField label="Posición" :error="formGeneral.errors.moneda_posicion">
                         <AppSelect v-model="formGeneral.moneda_posicion">
                             <option value="antes">Antes ($100)</option><option value="despues">Después (100$)</option>
                         </AppSelect>
                     </AppField>
-                    <AppField label="Decimales"><AppInput v-model="formGeneral.moneda_decimales" type="number" min="0" max="4" /></AppField>
+                    <AppField label="Decimales" :error="formGeneral.errors.moneda_decimales"><AppInput v-model="formGeneral.moneda_decimales" type="number" min="0" max="4" /></AppField>
                 </div>
             </section>
 
@@ -300,10 +309,10 @@ const columnasCategorias = [
                     <AppSwitch v-model="formGeneral.habilitar_proveedores" aria-label="Habilitar proveedores" />
                 </div>
                 <div class="grid gap-3 sm:grid-cols-2 mt-3">
-                    <AppField label="Método de costeo">
+                    <AppField label="Método de costeo" :error="formGeneral.errors.metodo_costeo">
                         <AppSelect v-model="formGeneral.metodo_costeo"><option value="ultimo_costo">Último costo</option><option value="costo_promedio">Costo promedio</option></AppSelect>
                     </AppField>
-                    <AppField label="Alerta próximos a vencer">
+                    <AppField label="Alerta próximos a vencer" :error="formGeneral.errors.alerta_vencimiento_meses">
                         <AppSelect v-model="formGeneral.alerta_vencimiento_meses">
                             <option :value="1">1 mes (30 días)</option><option :value="3">3 meses (90 días)</option><option :value="6">6 meses (180 días)</option>
                         </AppSelect>
@@ -330,13 +339,13 @@ const columnasCategorias = [
                         <AppInput type="file" accept="image/*" @change="formGeneral.media_v_file = $event.target.files[0] ?? null" />
                         <img v-if="formGeneral.pantalla_cliente_media_v" :src="formGeneral.pantalla_cliente_media_v" class="media-preview" alt="">
                     </AppField>
-                    <AppField label="Ajuste de media (fit)">
+                    <AppField label="Ajuste de media (fit)" :error="formGeneral.errors.pantalla_cliente_fit_mode">
                         <AppSelect v-model="formGeneral.pantalla_cliente_fit_mode"><option value="cover">Cover</option><option value="contain">Contain</option><option value="fill">Fill</option></AppSelect>
                     </AppField>
-                    <AppField label="Panel horizontal (POS)">
+                    <AppField label="Panel horizontal (POS)" :error="formGeneral.errors.pantalla_cliente_panel_pos_h">
                         <AppSelect v-model="formGeneral.pantalla_cliente_panel_pos_h"><option value="izquierda">Izquierda</option><option value="derecha">Derecha</option></AppSelect>
                     </AppField>
-                    <AppField label="Panel vertical (POS)">
+                    <AppField label="Panel vertical (POS)" :error="formGeneral.errors.pantalla_cliente_panel_pos_v">
                         <AppSelect v-model="formGeneral.pantalla_cliente_panel_pos_v"><option value="abajo">Abajo</option><option value="arriba">Arriba</option></AppSelect>
                     </AppField>
                 </div>
@@ -357,7 +366,7 @@ const columnasCategorias = [
         <form v-else-if="props.tab === 'impresora'" class="card" @submit.prevent="guardarImpresora">
             <h3 class="card-title">Configuración de tickets</h3>
             <div class="grid gap-3 sm:grid-cols-2">
-                <AppField label="Ancho de ticket (mm)">
+                <AppField label="Ancho de ticket (mm)" :error="formImpresora.errors.ticket_ancho">
                     <AppSelect v-model="formImpresora.ticket_ancho"><option value="58">58 mm</option><option value="80">80 mm</option></AppSelect>
                 </AppField>
                 <AppField label="Encabezado del ticket" :error="formImpresora.errors.ticket_encabezado">

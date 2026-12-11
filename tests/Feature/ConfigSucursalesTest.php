@@ -134,6 +134,45 @@ class ConfigSucursalesTest extends TestCase
         $this->assertSame(0, Configuracion::where('sucursal_id', $this->otra->id)->where('clave', 'nombre_negocio')->count());
     }
 
+    public function test_guardar_general_multipart_como_la_ui(): void
+    {
+        $this->comoAdmin()->post('/configuracion/general', [
+            '_method' => 'PUT',
+            'nombre_negocio' => 'Minimarket Multipart',
+            'moneda_simbolo' => 'Bs',
+            'moneda_posicion' => 'antes',
+            'moneda_decimales' => 2,
+            'metodo_costeo' => 'ultimo_costo',
+            'alerta_vencimiento_meses' => 1,
+            'pantalla_cliente_fit_mode' => 'cover',
+            'pantalla_cliente_panel_pos_h' => 'derecha',
+            'pantalla_cliente_panel_pos_v' => 'abajo',
+            'media_h_file' => UploadedFile::fake()->image('general.png'),
+        ])->assertRedirect();
+
+        $this->assertSame(
+            'Minimarket Multipart',
+            Configuracion::where('sucursal_id', $this->actual->id)->where('clave', 'nombre_negocio')->value('valor')
+        );
+    }
+
+    public function test_guardar_impresora_multipart_como_la_ui(): void
+    {
+        Storage::fake('public');
+
+        $this->comoAdmin()->post('/configuracion/impresora', [
+            '_method' => 'PUT',
+            'ticket_ancho' => '80',
+            'ticket_encabezado' => 'Minimarket Multipart',
+            'ticket_pie' => 'Gracias',
+            'logo_file' => UploadedFile::fake()->image('logo.png'),
+        ])->assertRedirect();
+
+        $logo = Configuracion::where('sucursal_id', $this->actual->id)->where('clave', 'ticket_logo')->value('valor');
+        $this->assertNotEmpty($logo);
+        Storage::disk('public')->assertExists(ltrim((string) $logo, '/storage/'));
+    }
+
     public function test_subir_media_pantalla_guarda_archivo(): void
     {
         Storage::fake('public');
