@@ -20,6 +20,9 @@ const user = computed(() => page.props.auth?.user);
 const permisos = computed(() => page.props.auth?.permisos ?? []);
 const sucursal = computed(() => page.props.sucursal);
 const negocio = computed(() => page.props.negocio ?? { nombre: 'Minimarket POS', logo: '' });
+const logoRoto = ref(false);
+const mostrarLogo = computed(() => !!negocio.value.logo && !logoRoto.value);
+watch(() => negocio.value.logo, () => { logoRoto.value = false; });
 const alertas = computed(() => page.props.alertas ?? { stock_bajo: 0, por_vencer: 0, total: 0 });
 
 const collapsed = ref(localStorage.getItem('mm_sidebar') === '1');
@@ -225,7 +228,7 @@ onBeforeUnmount(() => {
         >
             <div class="brand">
                 <span class="brand-icon" aria-hidden="true">
-                    <img v-if="negocio.logo" :src="negocio.logo" alt="" class="brand-logo">
+                    <img v-if="mostrarLogo" :src="negocio.logo" alt="" class="brand-logo" @error="logoRoto = true">
                     <ShoppingCart v-else :size="20" />
                 </span>
                 <span v-if="!compacto" class="brand-text">

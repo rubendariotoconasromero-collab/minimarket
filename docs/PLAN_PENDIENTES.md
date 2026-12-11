@@ -150,8 +150,9 @@ Solo después de que la revisión de la Etapa 4 esté aprobada.
    ```
    mysql -u root minimarket_laravel < storage\app\private\backups\minimarket_laravel_antes_pruebas.sql
    ```
-3. En Configuración: cargar el nombre del negocio, el logo y los datos reales. Revisar en **Báscula** el prefijo y el tipo de etiqueta (precio o peso) que imprime tu balanza.
-4. Crear (o revisar) los productos que se pesan, con su **PLU exacto** como código, porque desde la Etapa 2 ya no se aceptan PLU aproximados.
+3. Ejecutar **obligatoriamente** `php artisan storage:link` después de instalar o restaurar. Sin ese enlace, los logos guardados en `/storage/...` devuelven 404 (el menú y el login muestran el icono del carrito como respaldo).
+4. En Configuración: cargar el nombre del negocio, el logo y los datos reales. Revisar en **Báscula** el prefijo y el tipo de etiqueta (precio o peso) que imprime tu balanza.
+5. Crear (o revisar) los productos que se pesan, con su **PLU exacto** como código, porque desde la Etapa 2 ya no se aceptan PLU aproximados.
 
 ---
 

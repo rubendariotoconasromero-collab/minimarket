@@ -1,7 +1,7 @@
 <script setup>
 import { Head, useForm, usePage } from '@inertiajs/vue3';
 import { Eye, EyeOff, ShoppingCart } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import AppButton from '../../Components/ui/AppButton.vue';
 import AppCard from '../../Components/ui/AppCard.vue';
 import AppField from '../../Components/ui/AppField.vue';
@@ -9,6 +9,9 @@ import AppInput from '../../Components/ui/AppInput.vue';
 
 const page = usePage();
 const negocio = computed(() => page.props.negocio ?? { nombre: 'Minimarket POS', logo: '' });
+const logoRoto = ref(false);
+const mostrarLogo = computed(() => !!negocio.value.logo && !logoRoto.value);
+watch(() => negocio.value.logo, () => { logoRoto.value = false; });
 const form = useForm({
     usuario: '',
     contrasena: '',
@@ -28,7 +31,7 @@ function submit() {
         <div class="login-box">
             <div class="login-brand">
                 <span class="login-brand__icon">
-                    <img v-if="negocio.logo" :src="negocio.logo" alt="" class="login-brand__logo">
+                    <img v-if="mostrarLogo" :src="negocio.logo" alt="" class="login-brand__logo" @error="logoRoto = true">
                     <ShoppingCart v-else :size="30" />
                 </span>
                 <h1 class="login-brand__title">{{ negocio.nombre }}</h1>

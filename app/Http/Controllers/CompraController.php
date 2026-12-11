@@ -80,8 +80,9 @@ class CompraController extends Controller
             ->where('p.activo', true)
             ->where('p.usa_inventario', true)
             ->where('p.tipo_venta', '<>', 'paquete')
-            ->whereColumn('ps.stock', '<=', 'ps.minimo')
-            ->where('ps.minimo', '>', 0)
+            ->where(fn ($w) => $w
+                ->where(fn ($q) => $q->where('ps.minimo', '>', 0)->whereColumn('ps.stock', '<=', 'ps.minimo'))
+                ->orWhere('ps.stock', '<=', 0))
             ->orderBy('ps.stock')
             ->limit(100)
             ->get();
