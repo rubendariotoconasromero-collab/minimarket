@@ -6,7 +6,8 @@ import {
     Package, PackageX, PanelLeftClose, PanelLeftOpen, Receipt, Settings, ShoppingCart,
     Sun, Truck, Users, Wallet, X,
 } from 'lucide-vue-next';
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { registrarApertura, registrarCierre } from '../lib/modalStack';
 import ConfirmDialog from '../Components/ui/ConfirmDialog.vue';
 import AppButton from '../Components/ui/AppButton.vue';
 import AppDropdown from '../Components/ui/AppDropdown.vue';
@@ -22,6 +23,9 @@ const alertas = computed(() => page.props.alertas ?? { stock_bajo: 0, por_vencer
 
 const collapsed = ref(localStorage.getItem('mm_sidebar') === '1');
 const mobileOpen = ref(false);
+const closeBtn = ref(null);
+const hamburgerWrap = ref(null);
+const instanciaDrawer = Symbol('drawer');
 const isLight = ref(document.documentElement.classList.contains('light'));
 const online = ref(navigator.onLine);
 const now = ref(new Date());
@@ -103,6 +107,22 @@ function toggleSidebar() {
     collapsed.value = !collapsed.value;
     localStorage.setItem('mm_sidebar', collapsed.value ? '1' : '0');
 }
+
+function abrirDrawer() {
+    if (mobileOpen.value) return;
+    mobileOpen.value = true;
+    registrarApertura(instanciaDrawer);
+    nextTick(() => closeBtn.value?.focus());
+}
+
+function cerrarDrawer({ enfocar = true } = {}) {
+    if (!mobileOpen.value) return;
+    mobileOpen.value = false;
+    registrarCierre(instanciaDrawer);
+    if (enfocar && esMovil.value) {
+        nextTick(() => hamburgerWrap.value?.querySelector('button')?.focus());
+    }
+}
 function toggleTheme() {
     isLight.value = document.documentElement.classList.toggle('light');
     localStorage.setItem('mm_theme', isLight.value ? 'light' : 'dark');
@@ -116,8 +136,8 @@ function cambiarSucursal(valor) {
     sucursalForm.post('/sucursal-actual');
 }
 
-// Cerrar el cajón al navegar
-watch(() => page.url, () => { mobileOpen.value = false; });
+// Cerrar el cajón al navegar (sin devolver el foco, la página cambia)
+watch(() => page.url, () => { cerrarDrawer({ enfocar: false }); });
 
 // Flash del servidor -> toast único del sistema (store ui + ToastStack)
 const ui = useUiStore();
@@ -144,7 +164,7 @@ const atajos = {
 };
 function onKeydown(e) {
     if (e.key === 'Escape' && mobileOpen.value) {
-        mobileOpen.value = false;
+        cerrarDrawer();
         return;
     }
     const tag = document.activeElement?.tagName;
@@ -161,7 +181,7 @@ function onOffline() { online.value = false; }
 
 function onMediaChange(e) {
     esMovil.value = !e.matches;
-    if (e.matches) mobileOpen.value = false;
+    if (e.matches) cerrarDrawer({ enfocar: false });
 }
 
 function cerrarSesion() {
@@ -181,6 +201,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+    if (mobileOpen.value) registrarCierre(instanciaDrawer);
     clearInterval(clockTimer);
     clearTimeout(inactivityTimer);
     mqDesktop?.removeEventListener('change', onMediaChange);
@@ -193,16 +214,35 @@ onBeforeUnmount(() => {
 
 <template>
     <div class="layout">
-        <aside class="sidebar" :class="{ collapsed, 'sidebar--open': mobileOpen }" aria-label="Navegación principal">
+        <aside
+            class="sidebar"
+            :class="{ collapsed, 'sidebar--open': mobileOpen }"
+            :inert="esMovil && !mobileOpen"
+            aria-label="Navegación principal"
+        >
             <div class="brand">
                 <span class="brand-icon" aria-hidden="true"><ShoppingCart :size="20" /></span>
                 <span v-if="!compacto" class="brand-text">
                     <span class="brand-name">Minimarket POS</span>
                     <span class="brand-sub">Sistema de ventas</span>
                 </span>
-                <button v-if="esMovil" type="button" class="brand-close" aria-label="Cerrar menú" @click="mobileOpen = false">
+                <button v-if="esMovil" ref="closeBtn" type="button" class="brand-close" aria-label="Cerrar menú" @click="cerrarDrawer()">
                     <X :size="18" />
                 </button>
+            </div>
+
+            <div v-if="esMovil && sucursal" class="drawer-sucursal">
+                <span class="drawer-sucursal__label">Sucursal activa</span>
+                <AppSelect
+                    v-if="sucursal.puedeCambiar"
+                    :model-value="sucursalForm.sucursal_id"
+                    class="drawer-sucursal__select"
+                    aria-label="Sucursal activa"
+                    @update:model-value="cambiarSucursal"
+                >
+                    <option v-for="s in sucursal.lista" :key="s.id" :value="s.id">{{ s.nombre }}</option>
+                </AppSelect>
+                <span v-else class="drawer-sucursal__fija">{{ sucursal.nombre }}</span>
             </div>
 
             <nav class="nav">
@@ -216,7 +256,7 @@ onBeforeUnmount(() => {
                         :title="compacto ? item.label : undefined"
                         :aria-label="item.label"
                         :aria-current="esActivo(item.href) ? 'page' : undefined"
-                        @click="mobileOpen = false"
+                        @click="cerrarDrawer({ enfocar: false })"
                     >
                         <component :is="item.icon" :size="18" class="nav-item__icon" aria-hidden="true" />
                         <span v-if="!compacto" class="nav-item__label">{{ item.label }}</span>
@@ -237,18 +277,19 @@ onBeforeUnmount(() => {
             </div>
         </aside>
 
-        <div v-if="mobileOpen" class="sidebar-backdrop" aria-hidden="true" @click="mobileOpen = false"></div>
+        <div v-if="mobileOpen" class="sidebar-backdrop" aria-hidden="true" @click="cerrarDrawer()"></div>
 
         <div class="main" :class="{ 'main--expanded': collapsed && !esMovil }">
             <header class="topbar">
-                <AppButton
-                    class="only-mobile"
-                    variant="ghost"
-                    icon-only
-                    :icon="Menu"
-                    aria-label="Abrir menú de navegación"
-                    @click="mobileOpen = true"
-                />
+                <span ref="hamburgerWrap" class="only-mobile">
+                    <AppButton
+                        variant="ghost"
+                        icon-only
+                        :icon="Menu"
+                        aria-label="Abrir menú de navegación"
+                        @click="abrirDrawer"
+                    />
+                </span>
 
                 <div class="page-id">
                     <span class="page-eyebrow">{{ grupoPagina }}</span>
@@ -364,6 +405,14 @@ onBeforeUnmount(() => {
 .brand-close { margin-left: auto; border: 0; background: transparent; color: var(--muted); padding: 6px; border-radius: 8px; cursor: pointer; }
 .brand-close:hover { background: var(--surface-2); color: var(--fg); }
 .brand-close:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--ring); }
+
+.drawer-sucursal { flex: 0 0 auto; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.drawer-sucursal__label {
+    display: block; margin-bottom: 6px; font-size: 10px; font-weight: 700;
+    letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+}
+.drawer-sucursal__select :deep(.ui-select) { min-height: 38px; font-size: 13px; }
+.drawer-sucursal__fija { display: block; font-size: 13.5px; font-weight: 700; color: var(--fg); }
 
 .nav { padding: 12px 10px; display: flex; flex-direction: column; gap: 18px; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .nav-group { display: flex; flex-direction: column; gap: 2px; }
