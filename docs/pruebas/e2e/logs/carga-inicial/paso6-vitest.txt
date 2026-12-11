@@ -1,0 +1,13 @@
+
+> test
+> vitest run
+
+
+ RUN  v5.1.2 C:/laragon/www/minimarket/laravel-app
+
+
+ Test Files  6 passed (6)
+      Tests  52 passed (52)
+   Start at  13:35:29
+   Duration  8.33s (environment 89%, import 7%, transform 2%, tests 1%, worker 1%)
+
