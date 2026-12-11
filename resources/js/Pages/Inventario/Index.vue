@@ -4,8 +4,23 @@ export default { layout: AppLayout };
 </script>
 
 <script setup>
-import { Link, router, useForm } from '@inertiajs/vue3';
+import { Link } from '@inertiajs/vue3';
+import { Boxes, Download, History, Plus, SlidersHorizontal } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
+import { router, useForm } from '@inertiajs/vue3';
+import AppBadge from '../../Components/ui/AppBadge.vue';
+import AppButton from '../../Components/ui/AppButton.vue';
+import AppField from '../../Components/ui/AppField.vue';
+import AppInput from '../../Components/ui/AppInput.vue';
+import AppModal from '../../Components/ui/AppModal.vue';
+import AppPagination from '../../Components/ui/AppPagination.vue';
+import AppRadioGroup from '../../Components/ui/AppRadioGroup.vue';
+import AppSelect from '../../Components/ui/AppSelect.vue';
+import AppTable from '../../Components/ui/AppTable.vue';
+import AppTabs from '../../Components/ui/AppTabs.vue';
+import FilterBar from '../../Components/ui/FilterBar.vue';
+import PageHeader from '../../Components/ui/PageHeader.vue';
+import StatusBadge from '../../Components/ui/StatusBadge.vue';
 
 const props = defineProps({
     existencias: { type: Object, required: true },
@@ -20,8 +35,6 @@ const props = defineProps({
     productosSelect: { type: Array, default: () => [] },
 });
 
-const inputCls = 'w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 text-slate-100 outline-none focus:border-blue-500';
-const lblCls = 'mb-1 block text-xs font-bold uppercase tracking-wide text-slate-400';
 const money = (n) => 'Bs ' + Number(n || 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmtCant = (n) => String(Number(n || 0));
 
@@ -46,13 +59,39 @@ function pageUrl(n) {
 }
 
 function estadoDe(p) {
-    if (!p.usa_inventario) return ['Sin control', 'bg-slate-500'];
+    if (!p.usa_inventario) return { label: 'Sin control', tone: 'gray' };
     const stock = Number(p.stock ?? 0);
-    if (stock <= 0) return ['Agotado', 'bg-red-600'];
-    if (stock <= Number(p.minimo ?? 0)) return ['Bajo', 'bg-red-600'];
-    return ['Disponible', 'bg-emerald-600'];
+    if (stock <= 0) return { label: 'Agotado', tone: 'danger' };
+    if (stock <= Number(p.minimo ?? 0)) return { label: 'Bajo', tone: 'danger' };
+    return { label: 'Disponible', tone: 'success' };
 }
 function lotesDe(id) { return props.lotesPorProducto[id] ?? []; }
+
+const tabs = computed(() => [
+    { value: 'principal', label: 'Existencias', href: '/inventario' },
+    { value: 'ajustes', label: 'Ajuste masivo', href: '/inventario?view=ajustes' },
+    { value: 'historial', label: 'Historial', href: '/inventario/historial' },
+]);
+
+const columnas = [
+    { key: 'codigo', label: 'Código' },
+    { key: 'descripcion', label: 'Descripción' },
+    { key: 'stock', label: 'Stock', align: 'right' },
+    { key: 'vence', label: 'Próx. vence' },
+    { key: 'minimo', label: 'Mínimo', align: 'right' },
+    { key: 'maximo', label: 'Máximo', align: 'right' },
+    { key: 'estado', label: 'Estado' },
+    { key: 'costo', label: 'P. costo', align: 'right' },
+    { key: 'valor', label: 'Valor total', align: 'right' },
+    { key: 'acciones', label: 'Acciones', align: 'right' },
+];
+const linksPaginacion = computed(() => {
+    const l = [];
+    if (props.existencias.prev_page_url) l.push({ url: pageUrl(props.existencias.current_page - 1), label: 'Anterior' });
+    l.push({ url: null, label: String(props.existencias.current_page ?? 1), active: true });
+    if (props.existencias.next_page_url) l.push({ url: pageUrl(props.existencias.current_page + 1), label: 'Siguiente' });
+    return l;
+});
 
 // ---------- Modal movimiento ----------
 const mostrandoMovimiento = ref(false);
@@ -87,149 +126,158 @@ function dejarEnCero() {
 
 <template>
     <div>
-        <div class="mb-5 flex flex-wrap items-center gap-3 rounded-2xl bg-gradient-to-r from-blue-800 via-blue-600 to-blue-500 p-5 text-white">
-            <div>
-                <h1 class="text-xl font-bold uppercase tracking-wide">Inventario</h1>
-                <p class="text-sm text-blue-100">Valor Total Costo <b>{{ money(props.valorTotalCosto) }}</b> · {{ props.totalProductos }} productos · {{ props.stockBajo }} bajo mínimo</p>
-            </div>
-            <div class="ml-auto flex flex-wrap gap-2">
-                <Link href="/inventario?filter=low_stock" class="rounded-lg bg-white/15 border border-slate-700 px-3 py-2 text-sm font-bold hover:bg-white/25">Ver Bajos</Link>
-                <button type="button" class="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-bold hover:brightness-110" @click="abrirMovimiento()">+ Agregar Inventario</button>
-                <Link href="/ajustes-inventario" class="rounded-lg bg-white/15 border border-slate-700 px-3 py-2 text-sm font-bold hover:bg-white/25">Gestionar Ajustes</Link>
-                <Link href="/inventario/historial" class="rounded-lg bg-white/15 px-3 py-2 text-sm font-bold hover:bg-white/25">Historial</Link>
-                <a href="/inventario/exportar" class="rounded-lg bg-white/15 px-3 py-2 text-sm font-bold hover:bg-white/25">⬇ Excel</a>
-            </div>
+        <PageHeader
+            title="Inventario"
+            :subtitle="`Valor total costo ${money(props.valorTotalCosto)} · ${props.totalProductos} productos · ${props.stockBajo} bajo mínimo`"
+            :icon="Boxes"
+        >
+            <template #actions>
+                <AppButton as="link" href="/inventario?filter=low_stock" variant="secondary" size="sm">Ver bajos</AppButton>
+                <AppButton variant="success" size="sm" :icon="Plus" @click="abrirMovimiento()">Agregar inventario</AppButton>
+                <AppButton as="link" href="/ajustes-inventario" variant="secondary" size="sm" :icon="SlidersHorizontal">Ajustes</AppButton>
+                <AppButton as="link" href="/inventario/historial" variant="secondary" size="sm" :icon="History">Historial</AppButton>
+                <AppButton as="a" href="/inventario/exportar" variant="secondary" size="sm" :icon="Download">Excel</AppButton>
+            </template>
+        </PageHeader>
+
+        <AppTabs mode="url" :model-value="props.view" :tabs="tabs" />
+
+        <div v-if="props.filtros.filter" class="filtro-chip">
+            <AppBadge tone="warning">Filtro: {{ props.filtros.filter }}</AppBadge>
         </div>
 
-        <div class="mb-4 flex flex-wrap gap-2">
-            <Link href="/inventario" class="rounded-xl border border-slate-600 px-4 py-2 text-sm font-bold" :class="props.view === 'principal' ? 'bg-blue-600 text-white' : 'text-slate-300'">📋 Existencias</Link>
-            <Link href="/inventario?view=ajustes" class="rounded-xl border border-slate-600 px-4 py-2 text-sm font-bold" :class="props.view === 'ajustes' ? 'bg-blue-600 text-white' : 'text-slate-300'">🔢 Ajuste Masivo</Link>
-            <Link href="/inventario/historial" class="rounded-xl border border-slate-600 px-4 py-2 text-sm font-bold text-slate-300">📜 Historial</Link>
-            <span v-if="props.filtros.filter" class="self-center rounded bg-amber-500 px-2 py-1 text-xs font-bold text-slate-900">Filtro: {{ props.filtros.filter }}</span>
-        </div>
-
-        <form class="mb-4 flex flex-wrap items-center gap-2" @submit.prevent="aplicarFiltros">
-            <input v-model="fQ" type="text" placeholder="Buscar código o producto…" class="min-w-[200px] flex-1 rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 text-slate-100 outline-none focus:border-blue-500">
-            <select v-model="fDepto" :class="inputCls" style="width:auto" @change="aplicarFiltros">
-                <option :value="0">Todos los Deptos.</option>
+        <FilterBar as-form @submit="aplicarFiltros">
+            <AppInput v-model="fQ" type="text" placeholder="Buscar código o producto…" class="filtro-q" />
+            <AppSelect v-model="fDepto" class="filtro-sel" @change="aplicarFiltros">
+                <option :value="0">Todos los departamentos</option>
                 <option v-for="d in props.departamentos" :key="d.id" :value="d.id">{{ d.nombre }}</option>
-            </select>
-            <select v-model="fProv" :class="inputCls" style="width:auto" @change="aplicarFiltros">
-                <option :value="0">Todos los Provs.</option>
+            </AppSelect>
+            <AppSelect v-model="fProv" class="filtro-sel" @change="aplicarFiltros">
+                <option :value="0">Todos los proveedores</option>
                 <option v-for="p in props.proveedores" :key="p.id" :value="p.id">{{ p.nombre }}</option>
-            </select>
-            <select v-model="fLimit" :class="inputCls" style="width:auto" @change="aplicarFiltros">
+            </AppSelect>
+            <AppSelect v-model="fLimit" class="filtro-mini" @change="aplicarFiltros">
                 <option :value="10">10</option><option :value="25">25</option><option :value="50">50</option><option :value="100">100</option>
-            </select>
-            <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2.5 font-bold text-white">Buscar</button>
-        </form>
+            </AppSelect>
+            <AppButton type="submit">Buscar</AppButton>
+        </FilterBar>
 
         <form v-if="props.view === 'ajustes'" @submit.prevent="ajusteForm.post('/inventario/ajuste-masivo', { preserveScroll: true })">
-            <div class="rounded-2xl border border-slate-700 bg-slate-800 p-5">
-                <div class="mb-3 flex flex-wrap items-center gap-2">
-                    <h3 class="font-semibold">Ajuste Masivo de Productos</h3>
-                    <span class="flex-1"></span>
-                    <input v-model="ajusteForm.fecha_vencimiento" type="date" class="w-44 rounded-lg border border-slate-600 bg-slate-900 px-2 py-1.5 text-sm" title="Fecha de lote para entradas sin lote previo">
-                    <button type="button" class="rounded-lg border border-slate-600 px-3 py-1.5 text-xs font-bold" @click="dejarEnCero">Dejar en 0</button>
-                    <button type="submit" class="rounded-lg bg-orange-600 px-3 py-1.5 text-xs font-bold text-white">Procesar Ajuste</button>
+            <section class="card">
+                <div class="card-head">
+                    <h3 class="card-title">Ajuste masivo de productos</h3>
+                    <AppField label="Fecha de lote (entradas)">
+                        <AppInput v-model="ajusteForm.fecha_vencimiento" type="date" class="w-44" />
+                    </AppField>
+                    <AppButton type="button" variant="secondary" size="sm" @click="dejarEnCero">Dejar en 0</AppButton>
+                    <AppButton type="submit" variant="danger" size="sm">Procesar ajuste</AppButton>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm">
-                        <thead><tr class="border-b border-slate-700 text-xs uppercase text-slate-400"><th class="px-3 py-2">Código</th><th class="px-3 py-2">Descripción</th><th class="px-3 py-2">Stock Actual</th><th class="px-3 py-2">Nuevo Stock</th></tr></thead>
+                    <table class="tabla-simple">
+                        <thead><tr><th>Código</th><th>Descripción</th><th class="right">Stock actual</th><th>Nuevo stock</th></tr></thead>
                         <tbody>
-                            <tr v-for="p in props.existencias.data" :key="p.id" class="border-b border-slate-700">
-                                <td class="px-3 py-2">{{ p.codigo_barras || '—' }}</td>
-                                <td class="px-3 py-2 font-semibold">{{ p.descripcion }}</td>
-                                <td class="px-3 py-2">{{ fmtCant(p.stock) }}</td>
-                                <td class="px-3 py-2"><input v-model="ajusteForm.cantidades[p.id]" type="number" step="any" min="0" class="w-32 rounded-lg border border-slate-600 bg-slate-900 px-2 py-1.5"></td>
+                            <tr v-for="p in props.existencias.data" :key="p.id">
+                                <td class="muted">{{ p.codigo_barras || '—' }}</td>
+                                <td class="bold">{{ p.descripcion }}</td>
+                                <td class="right num">{{ fmtCant(p.stock) }}</td>
+                                <td><AppInput v-model="ajusteForm.cantidades[p.id]" type="number" step="any" min="0" class="w-32" /></td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
-                <p class="mt-2 text-xs text-slate-400">Edita el nuevo stock total (se ajusta FEFO por lotes si el producto vence). Los sin cambio se ignoran.</p>
-            </div>
+                <p class="muted text-xs mt-2">Edita el nuevo stock total (se ajusta FEFO por lotes si el producto vence). Los sin cambio se ignoran.</p>
+            </section>
         </form>
 
-        <div v-else class="overflow-x-auto rounded-2xl border border-slate-700 bg-slate-800">
-            <table class="w-full text-left text-sm">
-                <thead>
-                    <tr class="border-b border-slate-700 text-xs uppercase tracking-wide text-slate-400">
-                        <th class="px-3 py-2">Código</th><th class="px-3 py-2">Descripción</th><th class="px-3 py-2">Stock</th>
-                        <th class="px-3 py-2">Próx. Vence</th><th class="px-3 py-2">Mínimo</th><th class="px-3 py-2">Máximo</th>
-                        <th class="px-3 py-2">Estado</th><th class="px-3 py-2">P. Costo</th><th class="px-3 py-2">Valor Total</th><th class="px-3 py-2">Acciones</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <template v-for="p in props.existencias.data" :key="p.id">
-                        <tr class="border-b border-slate-700 hover:bg-blue-500/5">
-                            <td class="px-3 py-2">{{ p.codigo_barras || '—' }}</td>
-                            <td class="px-3 py-2 font-semibold">
-                                {{ p.descripcion }}
-                                <span v-if="p.tipo_venta === 'granel'" class="rounded bg-cyan-600 px-1.5 py-0.5 text-[10px] font-bold text-white">kg</span>
-                                <span v-if="p.tipo_venta === 'paquete'" class="rounded bg-blue-600 px-1.5 py-0.5 text-[10px] font-bold text-white">Paquete</span>
-                            </td>
-                            <td class="px-3 py-2 font-bold">{{ fmtCant(p.stock) }}</td>
-                            <td class="px-3 py-2" :class="{ 'font-bold text-red-400': p.proximo_vencimiento && p.proximo_vencimiento < new Date().toISOString().slice(0,10) }">
-                                {{ p.proximo_vencimiento ? new Date(p.proximo_vencimiento + 'T00:00:00').toLocaleDateString('es-BO') : '—' }}
-                            </td>
-                            <td class="px-3 py-2">{{ fmtCant(p.minimo) }}</td>
-                            <td class="px-3 py-2">{{ fmtCant(p.maximo) }}</td>
-                            <td class="px-3 py-2"><span class="rounded-full px-2 py-0.5 text-xs font-bold text-white" :class="estadoDe(p)[1]">{{ estadoDe(p)[0] }}</span></td>
-                            <td class="px-3 py-2">{{ money(p.precio_costo) }}</td>
-                            <td class="px-3 py-2 font-bold">{{ money(Number(p.stock ?? 0) * Number(p.precio_costo ?? 0)) }}</td>
-                            <td class="whitespace-nowrap px-3 py-2">
-                                <button type="button" class="rounded-lg border border-slate-600 px-2 py-1 text-xs font-bold" @click="abrirMovimiento(p)">Ajustar Stock</button>
-                                <Link :href="`/inventario/historial?producto_id=${p.id}`" class="ml-1 rounded-lg border border-slate-600 px-2 py-1 text-xs font-bold">Ver Historial</Link>
-                            </td>
-                        </tr>
-                        <tr v-if="lotesDe(p.id).length" class="border-b border-slate-700 bg-slate-900/40">
-                            <td colspan="10" class="px-6 py-2 text-xs text-slate-300">
-                                <b>Lotes:</b>
-                                <span v-for="l in lotesDe(p.id)" :key="l.id" class="mr-3 inline-block rounded bg-slate-800 px-2 py-0.5">
-                                    {{ new Date(l.fecha_vencimiento + 'T00:00:00').toLocaleDateString('es-BO') }}: {{ fmtCant(l.cantidad) }}
-                                </span>
-                            </td>
-                        </tr>
-                    </template>
-                    <tr v-if="!props.existencias.data?.length"><td colspan="10" class="px-3 py-8 text-center text-slate-400">Sin productos para el filtro</td></tr>
-                </tbody>
-            </table>
-            <div class="flex items-center justify-end gap-2 px-4 py-3 text-sm text-slate-400">
-                <span>Total {{ props.existencias.total }} · Página {{ props.existencias.current_page }} de {{ props.existencias.last_page }}</span>
-                <Link v-if="props.existencias.prev_page_url" :href="pageUrl(props.existencias.current_page - 1)" class="rounded-lg border border-slate-600 px-3 py-1.5 font-bold">«</Link>
-                <Link v-if="props.existencias.next_page_url" :href="pageUrl(props.existencias.current_page + 1)" class="rounded-lg border border-slate-600 px-3 py-1.5 font-bold">»</Link>
-            </div>
-        </div>
+        <section v-else class="card">
+            <AppTable :columns="columnas" :rows="props.existencias.data" dense empty-title="Sin productos para el filtro">
+                <template #cell-codigo="{ row }"><span class="muted">{{ row.codigo_barras || '—' }}</span></template>
+                <template #cell-descripcion="{ row }">
+                    <div class="desc-cell">
+                        <span class="bold">{{ row.descripcion }}</span>
+                        <AppBadge v-if="row.tipo_venta === 'granel'" tone="info">kg</AppBadge>
+                        <AppBadge v-if="row.tipo_venta === 'paquete'" tone="brand">Paquete</AppBadge>
+                    </div>
+                    <div v-if="lotesDe(row.id).length" class="lotes">
+                        <span v-for="l in lotesDe(row.id)" :key="l.id" class="lote">
+                            {{ new Date(l.fecha_vencimiento + 'T00:00:00').toLocaleDateString('es-BO') }}: {{ fmtCant(l.cantidad) }}
+                        </span>
+                    </div>
+                </template>
+                <template #cell-stock="{ row }"><b class="num">{{ fmtCant(row.stock) }}</b></template>
+                <template #cell-vence="{ row }">
+                    <span :class="{ 'text-danger-text bold': row.proximo_vencimiento && row.proximo_vencimiento < new Date().toISOString().slice(0,10) }">
+                        {{ row.proximo_vencimiento ? new Date(row.proximo_vencimiento + 'T00:00:00').toLocaleDateString('es-BO') : '—' }}
+                    </span>
+                </template>
+                <template #cell-minimo="{ row }"><span class="num">{{ fmtCant(row.minimo) }}</span></template>
+                <template #cell-maximo="{ row }"><span class="num">{{ fmtCant(row.maximo) }}</span></template>
+                <template #cell-estado="{ row }"><StatusBadge :tone="estadoDe(row).tone" :label="estadoDe(row).label" /></template>
+                <template #cell-costo="{ row }"><span class="num">{{ money(row.precio_costo) }}</span></template>
+                <template #cell-valor="{ row }"><b class="num">{{ money(Number(row.stock ?? 0) * Number(row.precio_costo ?? 0)) }}</b></template>
+                <template #cell-acciones="{ row }">
+                    <span class="acciones">
+                        <AppButton variant="secondary" size="sm" @click="abrirMovimiento(row)">Ajustar stock</AppButton>
+                        <AppButton as="link" :href="`/inventario/historial?producto_id=${row.id}`" variant="secondary" size="sm">Ver historial</AppButton>
+                    </span>
+                </template>
+            </AppTable>
+            <AppPagination :links="linksPaginacion" :from="props.existencias.from ?? 0" :to="props.existencias.to ?? 0" :total="props.existencias.total ?? 0" />
+        </section>
 
-        <div v-if="mostrandoMovimiento" class="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/70 p-4" @click.self="mostrandoMovimiento = false">
-            <div class="mt-16 w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-800 p-6 text-slate-100">
-                <h3 class="mb-4 text-lg font-semibold">Gestionar Movimientos — Ajustar Stock</h3>
-                <form @submit.prevent="guardarMovimiento">
-                    <div class="mb-3"><label :class="lblCls">Producto</label>
-                        <select v-model="movForm.producto_id" required :class="inputCls">
-                            <option value="">— Seleccionar —</option>
-                            <option v-for="p in props.productosSelect" :key="p.id" :value="p.id">{{ p.descripcion }}</option>
-                        </select>
-                        <p v-if="movForm.errors.producto_id" class="mt-1 text-sm text-red-400">{{ movForm.errors.producto_id }}</p>
-                    </div>
-                    <div class="mb-3"><label :class="lblCls">Operación</label>
-                        <div class="flex gap-4">
-                            <label class="flex items-center gap-2 text-sm"><input v-model="movForm.tipo" type="radio" value="entrada" class="accent-emerald-500"> Entrada (+)</label>
-                            <label class="flex items-center gap-2 text-sm"><input v-model="movForm.tipo" type="radio" value="salida" class="accent-red-500"> Salida (−)</label>
-                        </div></div>
-                    <div class="grid gap-3 sm:grid-cols-2">
-                        <div><label :class="lblCls">Cantidad</label><input v-model="movForm.cantidad" type="number" step="any" min="0" required :class="inputCls"><p v-if="movForm.errors.cantidad" class="mt-1 text-sm text-red-400">{{ movForm.errors.cantidad }}</p></div>
-                        <div><label :class="lblCls">Fecha Vencimiento (lote)</label><input v-model="movForm.fecha_vencimiento" type="date" :class="inputCls">
-                            <p v-if="productoMov?.usa_vencimiento && movForm.tipo === 'entrada'" class="mt-1 text-xs text-amber-400">Obligatoria: este producto controla vencimiento por lotes.</p>
-                            <p v-if="movForm.errors.fecha_vencimiento" class="mt-1 text-sm text-red-400">{{ movForm.errors.fecha_vencimiento }}</p></div>
-                    </div>
-                    <div class="mt-3"><label :class="lblCls">Motivo del Ajuste</label><input v-model="movForm.motivo" type="text" :class="inputCls" placeholder="Motivo"></div>
-                    <div class="mt-4 flex justify-end gap-2">
-                        <button type="button" class="rounded-lg border border-slate-600 px-4 py-2 text-sm font-bold" @click="mostrandoMovimiento = false">Cancelar</button>
-                        <button type="submit" :disabled="movForm.processing" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-60">PROCESAR AJUSTE</button>
-                    </div>
-                </form>
-            </div>
-        </div>
+        <AppModal v-model="mostrandoMovimiento" title="Gestionar movimientos — ajustar stock" size="sm">
+            <form id="mov-form" @submit.prevent="guardarMovimiento">
+                <AppField label="Producto" class="mb-3" :error="movForm.errors.producto_id">
+                    <AppSelect v-model="movForm.producto_id" required>
+                        <option value="">— Seleccionar —</option>
+                        <option v-for="p in props.productosSelect" :key="p.id" :value="p.id">{{ p.descripcion }}</option>
+                    </AppSelect>
+                </AppField>
+                <AppField label="Operación" class="mb-3">
+                    <AppRadioGroup
+                        v-model="movForm.tipo" name="tipo-movimiento"
+                        :options="[{ value: 'entrada', label: 'Entrada (+)' }, { value: 'salida', label: 'Salida (−)' }]"
+                    />
+                </AppField>
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <AppField label="Cantidad" :error="movForm.errors.cantidad">
+                        <AppInput v-model="movForm.cantidad" type="number" step="any" min="0" required />
+                    </AppField>
+                    <AppField label="Fecha vencimiento (lote)" :error="movForm.errors.fecha_vencimiento">
+                        <AppInput v-model="movForm.fecha_vencimiento" type="date" />
+                        <span v-if="productoMov?.usa_vencimiento && movForm.tipo === 'entrada'" class="muted text-xs">Obligatoria: controla vencimiento por lotes.</span>
+                    </AppField>
+                </div>
+                <AppField label="Motivo del ajuste" class="mt-3">
+                    <AppInput v-model="movForm.motivo" type="text" placeholder="Motivo" />
+                </AppField>
+            </form>
+            <template #footer>
+                <AppButton variant="ghost" @click="mostrandoMovimiento = false">Cancelar</AppButton>
+                <AppButton type="submit" form="mov-form" :loading="movForm.processing">Procesar ajuste</AppButton>
+            </template>
+        </AppModal>
     </div>
 </template>
+
+<style scoped>
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 14px; box-shadow: var(--shadow-sm); }
+.card-head { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.card-title { margin: 0; font-size: 15px; font-weight: 700; flex: 1; }
+.filtro-chip { margin: -6px 0 10px; }
+.filtro-q { min-width: 220px; flex: 1 1 240px; }
+.filtro-sel { width: 185px; }
+.filtro-mini { width: 110px; }
+.tabla-simple { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tabla-simple th { text-align: left; padding: 8px 10px; font-size: 11px; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); background: var(--surface-2); }
+.tabla-simple td { padding: 7px 10px; border-bottom: 1px solid var(--line); }
+.right { text-align: right; }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+.bold { font-weight: 700; }
+.text-xs { font-size: 12px; }
+.desc-cell { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.lotes { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.lote { font-size: 11px; color: var(--fg-2); background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
+.acciones { display: inline-flex; gap: 4px; justify-content: flex-end; }
+</style>

@@ -5,7 +5,16 @@ export default { layout: AppLayout };
 
 <script setup>
 import { Link, router } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { ArrowLeft, History } from 'lucide-vue-next';
+import { computed, ref } from 'vue';
+import AppBadge from '../../Components/ui/AppBadge.vue';
+import AppButton from '../../Components/ui/AppButton.vue';
+import AppInput from '../../Components/ui/AppInput.vue';
+import AppPagination from '../../Components/ui/AppPagination.vue';
+import AppSelect from '../../Components/ui/AppSelect.vue';
+import AppTable from '../../Components/ui/AppTable.vue';
+import FilterBar from '../../Components/ui/FilterBar.vue';
+import PageHeader from '../../Components/ui/PageHeader.vue';
 
 const props = defineProps({
     historial: { type: Object, required: true },
@@ -29,52 +38,73 @@ function pageUrl(n) {
     });
     return '/inventario/historial?' + params.toString();
 }
+
+const columnas = [
+    { key: 'fecha', label: 'Fecha / hora' },
+    { key: 'producto', label: 'Producto' },
+    { key: 'tipo', label: 'Operación' },
+    { key: 'cantidad', label: 'Cambio', align: 'right' },
+    { key: 'balance', label: 'Balance', align: 'right' },
+    { key: 'motivo', label: 'Motivo' },
+    { key: 'usuario', label: 'Responsable' },
+];
+const links = computed(() => {
+    const l = [];
+    if (props.historial.prev_page_url) l.push({ url: pageUrl(props.historial.current_page - 1), label: 'Anterior' });
+    l.push({ url: null, label: String(props.historial.current_page ?? 1), active: true });
+    if (props.historial.next_page_url) l.push({ url: pageUrl(props.historial.current_page + 1), label: 'Siguiente' });
+    return l;
+});
 </script>
 
 <template>
     <div>
-        <div class="mb-5 rounded-2xl bg-gradient-to-r from-blue-800 via-blue-600 to-blue-500 p-5 text-white">
-            <h1 class="text-xl font-bold uppercase tracking-wide">Historial de Movimientos</h1>
-            <p class="text-sm text-blue-100">Kardex de la sucursal actual</p>
-        </div>
+        <PageHeader title="Historial de movimientos" subtitle="Kardex de la sucursal actual" :icon="History">
+            <template #actions>
+                <Link href="/inventario" class="volver"><ArrowLeft :size="16" /> Existencias</Link>
+            </template>
+        </PageHeader>
 
-        <form class="mb-4 flex flex-wrap items-center gap-2" @submit.prevent="filtrar">
-            <select v-model="fProducto" class="w-auto max-w-xs rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5" @change="filtrar">
+        <FilterBar as-form @submit="filtrar">
+            <AppSelect v-model="fProducto" class="filtro-prod" @change="filtrar">
                 <option :value="0">Todos los productos</option>
                 <option v-for="p in props.productosSelect" :key="p.id" :value="p.id">{{ p.descripcion }}</option>
-            </select>
-            <input v-model="fDesde" type="date" class="w-auto rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5">
-            <input v-model="fHasta" type="date" class="w-auto rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5">
-            <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2.5 font-bold text-white">Filtrar</button>
-            <Link href="/inventario" class="rounded-xl border border-slate-600 px-4 py-2.5 font-bold text-slate-100">← Existencias</Link>
-        </form>
+            </AppSelect>
+            <AppInput v-model="fDesde" type="date" class="filtro-fecha" aria-label="Desde" />
+            <AppInput v-model="fHasta" type="date" class="filtro-fecha" aria-label="Hasta" />
+            <AppButton type="submit">Filtrar</AppButton>
+        </FilterBar>
 
-        <div class="overflow-x-auto rounded-2xl border border-slate-700 bg-white/15">
-            <table class="w-full text-left text-sm">
-                <thead>
-                    <tr class="border-b border-slate-700 text-xs uppercase text-slate-400">
-                        <th class="px-3 py-2">Fecha / Hora</th><th class="px-3 py-2">Producto</th><th class="px-3 py-2">Operación</th>
-                        <th class="px-3 py-2">Cambio</th><th class="px-3 py-2">Balance</th><th class="px-3 py-2">Motivo</th><th class="px-3 py-2">Responsable</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="h in props.historial.data" :key="h.id" class="border-b border-slate-700">
-                        <td class="px-3 py-2">{{ new Date(h.created_at).toLocaleString('es-BO') }}</td>
-                        <td class="px-3 py-2"><b>{{ h.producto }}</b> <span class="text-xs text-slate-400">{{ h.codigo_barras || '' }}</span></td>
-                        <td class="px-3 py-2"><span class="rounded px-2 py-0.5 text-xs font-bold text-white" :class="Number(h.cantidad) < 0 ? 'bg-red-600' : 'bg-emerald-600'">{{ h.tipo }}</span></td>
-                        <td class="px-3 py-2 font-bold">{{ h.cantidad }}</td>
-                        <td class="px-3 py-2">{{ h.stock_anterior }} → <b>{{ h.stock_nuevo }}</b></td>
-                        <td class="px-3 py-2">{{ h.motivo }} <span class="text-slate-400">{{ h.referencia }}</span></td>
-                        <td class="px-3 py-2">{{ h.usuario ?? '' }}</td>
-                    </tr>
-                    <tr v-if="!props.historial.data?.length"><td colspan="7" class="px-3 py-8 text-center text-slate-400">Sin movimientos para el filtro</td></tr>
-                </tbody>
-            </table>
-            <div class="flex items-center justify-end gap-2 px-4 py-3 text-sm text-slate-400">
-                <span>Página {{ props.historial.current_page }} de {{ props.historial.last_page }}</span>
-                <Link v-if="props.historial.prev_page_url" :href="pageUrl(props.historial.current_page - 1)" class="rounded-lg border border-slate-600 px-3 py-1.5 font-bold">«</Link>
-                <Link v-if="props.historial.next_page_url" :href="pageUrl(props.historial.current_page + 1)" class="rounded-lg border border-slate-600 px-3 py-1.5 font-bold">»</Link>
-            </div>
-        </div>
+        <section class="card">
+            <AppTable :columns="columnas" :rows="props.historial.data" dense empty-title="Sin movimientos para el filtro">
+                <template #cell-fecha="{ row }">{{ new Date(row.created_at).toLocaleString('es-BO') }}</template>
+                <template #cell-producto="{ row }">
+                    <b>{{ row.producto }}</b> <span class="muted text-xs">{{ row.codigo_barras || '' }}</span>
+                </template>
+                <template #cell-tipo="{ row }">
+                    <AppBadge :tone="Number(row.cantidad) < 0 ? 'danger' : 'success'">{{ row.tipo }}</AppBadge>
+                </template>
+                <template #cell-cantidad="{ row }"><b class="num">{{ row.cantidad }}</b></template>
+                <template #cell-balance="{ row }"><span class="num">{{ row.stock_anterior }} → <b>{{ row.stock_nuevo }}</b></span></template>
+                <template #cell-motivo="{ row }">{{ row.motivo }} <span class="muted text-xs">{{ row.referencia }}</span></template>
+                <template #cell-usuario="{ row }">{{ row.usuario ?? '' }}</template>
+            </AppTable>
+            <AppPagination :links="links" :from="props.historial.from ?? 0" :to="props.historial.to ?? 0" :total="props.historial.total ?? 0" />
+        </section>
     </div>
 </template>
+
+<style scoped>
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 14px; box-shadow: var(--shadow-sm); }
+.filtro-prod { width: 260px; }
+.filtro-fecha { width: 165px; }
+.volver {
+    display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px;
+    border: 1px solid var(--line-strong); border-radius: 10px; color: var(--fg);
+    font-size: 13px; font-weight: 700; text-decoration: none; background: var(--surface);
+}
+.volver:hover { background: var(--surface-2); text-decoration: none; }
+.muted { color: var(--muted); }
+.text-xs { font-size: 12px; }
+.num { font-variant-numeric: tabular-nums; }
+</style>
