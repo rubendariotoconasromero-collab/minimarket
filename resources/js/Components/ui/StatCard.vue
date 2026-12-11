@@ -34,9 +34,9 @@ defineProps({
     background: var(--surface-2); color: var(--fg-2);
     display: flex; align-items: center; justify-content: center;
 }
-.stat-card--brand .stat-card__icon { background: var(--brand-soft); color: var(--brand); }
-.stat-card--success .stat-card__icon { background: var(--success-soft); color: var(--success); }
-.stat-card--danger .stat-card__icon { background: var(--danger-soft); color: var(--danger); }
+.stat-card--brand .stat-card__icon { background: var(--brand-soft); color: var(--brand-text); }
+.stat-card--success .stat-card__icon { background: var(--success-soft); color: var(--success-text); }
+.stat-card--danger .stat-card__icon { background: var(--danger-soft); color: var(--danger-text); }
 .stat-card--warning .stat-card__icon { background: var(--warning-soft); color: var(--warning-fg); }
 .stat-card__label { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .stat-card__value { font-size: 26px; font-weight: 750; letter-spacing: -0.02em; margin-top: 4px; color: var(--fg); }

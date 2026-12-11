@@ -278,6 +278,13 @@ Route::middleware('auth')->group(function () {
     });
 });
 
+// Catálogo de componentes UI (solo entorno local, requiere sesión)
+if (app()->isLocal()) {
+    Route::middleware('auth')->get('/dev/componentes', function () {
+        return Inertia::render('Dev/Componentes');
+    })->name('dev.componentes');
+}
+
 // Pantalla pública del cliente (sin layout, por session_id)
 Route::get('/pantalla-cliente/{sessionId}', [PantallaClienteController::class, 'show'])->name('pantalla.show');
 Route::get('/api/pantalla-cliente/{sessionId}', [PantallaController::class, 'show'])->name('api.pantalla.show');

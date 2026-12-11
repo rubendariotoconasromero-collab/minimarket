@@ -14,8 +14,13 @@
    - --success-fg (blanco) sobre --success-solid: 5.48 · --danger-fg sobre --danger-solid: 4.83
    - --muted sobre --surface: 5.71 oscuro / 5.44 claro · sobre --bg claro: 4.84 · sobre --surface-2 claro: 4.97
    - --warning-fg sobre --surface: 8.76 oscuro / 5.02 claro (4.58 sobre --surface-2 claro)
-   Los fondos sólidos de botón son más oscuros que --brand/--success/--danger porque
-   esos se usan como color de TEXTO y ahí sí cumplen sobre las superficies. */
+   IMPORTANTE: --brand/--success/--danger son colores de ACENTO (fondos, bordes, iconos),
+   NO garantizan AA como texto sobre --surface (oscuro: danger 3.89, brand 3.98; claro: success 3.77).
+   Para texto usa las variantes *-text:
+   - oscuro: --brand-text #60a5fa 5.75 · --success-text #34d399 7.61 · --danger-text #f87171 5.29
+   - claro: --brand-text #2563eb 5.17 · --success-text #047857 5.48 · --danger-text #b91c1c 6.47
+   - --warning-fg ya es la variante de texto (8.76 oscuro / 5.02 claro).
+   Los fondos sólidos de botón (--*-solid) son independientes y llevan --*-fg blanco. */
 :root {
     color-scheme: dark;
 
@@ -37,14 +42,17 @@
     --brand-soft: rgba(59, 130, 246, 0.15);
     --brand-fg: #ffffff;
     --brand-solid: #2563eb;
+    --brand-text: #60a5fa;
     --success: #10b981;
     --success-soft: rgba(16, 185, 129, 0.14);
     --success-solid: #047857;
     --success-fg: #ffffff;
+    --success-text: #34d399;
     --danger: #ef4444;
     --danger-soft: rgba(239, 68, 68, 0.14);
     --danger-solid: #dc2626;
     --danger-fg: #ffffff;
+    --danger-text: #f87171;
     --warning: #f59e0b;
     --warning-soft: rgba(245, 158, 11, 0.16);
     --warning-fg: #fbbf24;
@@ -94,14 +102,17 @@ html.light {
     --brand-soft: rgba(37, 99, 235, 0.08);
     --brand-fg: #ffffff;
     --brand-solid: #2563eb;
+    --brand-text: #2563eb;
     --success: #059669;
     --success-soft: rgba(5, 150, 105, 0.1);
     --success-solid: #047857;
     --success-fg: #ffffff;
+    --success-text: #047857;
     --danger: #dc2626;
     --danger-soft: rgba(220, 38, 38, 0.08);
     --danger-solid: #dc2626;
     --danger-fg: #ffffff;
+    --danger-text: #b91c1c;
     --warning: #d97706;
     --warning-soft: rgba(217, 119, 6, 0.12);
     --warning-fg: #b45309;
@@ -154,14 +165,17 @@ html.light {
     --color-brand-soft: var(--brand-soft);
     --color-brand-fg: var(--brand-fg);
     --color-brand-solid: var(--brand-solid);
+    --color-brand-text: var(--brand-text);
     --color-success: var(--success);
     --color-success-soft: var(--success-soft);
     --color-success-solid: var(--success-solid);
     --color-success-fg: var(--success-fg);
+    --color-success-text: var(--success-text);
     --color-danger: var(--danger);
     --color-danger-soft: var(--danger-soft);
     --color-danger-solid: var(--danger-solid);
     --color-danger-fg: var(--danger-fg);
+    --color-danger-text: var(--danger-text);
     --color-warning: var(--warning);
     --color-warning-soft: var(--warning-soft);
     --color-warning-fg: var(--warning-fg);

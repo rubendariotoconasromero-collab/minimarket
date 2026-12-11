@@ -1,7 +1,11 @@
 <script setup>
 import { computed, ref, useAttrs } from 'vue';
 
-const props = defineProps({
+// inheritAttrs:false evita que los attrs se apliquen DOS veces (raíz + control).
+// class/style van al contenedor; el resto (id, listeners, aria-*) solo al <input>.
+defineOptions({ inheritAttrs: false });
+
+defineProps({
     type: { type: String, default: 'text' },
     placeholder: { type: String, default: '' },
     disabled: { type: Boolean, default: false },
@@ -15,6 +19,13 @@ const props = defineProps({
 const [model, modifiers] = defineModel({ default: '' });
 const attrs = useAttrs();
 const inputEl = ref(null);
+
+const claseContenedor = computed(() => attrs.class);
+const estiloContenedor = computed(() => attrs.style);
+const attrsControl = computed(() => {
+    const { class: _class, style: _style, ...resto } = attrs;
+    return resto;
+});
 
 function onInput(e) {
     let valor = e.target.value;
@@ -34,7 +45,7 @@ defineExpose({
 </script>
 
 <template>
-    <span class="ui-input-wrap" :class="{ 'ui-input-wrap--lg': size === 'lg' }">
+    <span class="ui-input-wrap" :class="[claseContenedor, { 'ui-input-wrap--lg': size === 'lg' }]" :style="estiloContenedor">
         <span v-if="$slots.prefix" class="ui-input-wrap__prefix"><slot name="prefix" /></span>
         <input
             ref="inputEl"
@@ -47,7 +58,7 @@ defineExpose({
             :autocomplete="autocomplete"
             class="ui-input"
             :class="{ 'ui-input--invalid': invalid, 'ui-input--lg': size === 'lg', 'ui-input--prefix': $slots.prefix, 'ui-input--suffix': $slots.suffix }"
-            v-bind="attrs"
+            v-bind="attrsControl"
             @input="onInput"
         >
         <span v-if="$slots.suffix" class="ui-input-wrap__suffix"><slot name="suffix" /></span>

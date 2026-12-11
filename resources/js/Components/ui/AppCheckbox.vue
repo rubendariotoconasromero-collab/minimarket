@@ -1,5 +1,7 @@
 <script setup>
-import { useAttrs } from 'vue';
+import { computed, useAttrs } from 'vue';
+
+defineOptions({ inheritAttrs: false });
 
 defineProps({
     label: { type: String, default: '' },
@@ -8,11 +10,18 @@ defineProps({
 });
 const model = defineModel({ type: Boolean, default: false });
 const attrs = useAttrs();
+
+const claseContenedor = computed(() => attrs.class);
+const estiloContenedor = computed(() => attrs.style);
+const attrsControl = computed(() => {
+    const { class: _class, style: _style, ...resto } = attrs;
+    return resto;
+});
 </script>
 
 <template>
-    <label class="ui-check" :class="{ 'ui-check--disabled': disabled }">
-        <input v-model="model" type="checkbox" :disabled="disabled" class="ui-check__input" :class="{ 'ui-check__input--invalid': invalid }" v-bind="attrs">
+    <label class="ui-check" :class="[claseContenedor, { 'ui-check--disabled': disabled }]" :style="estiloContenedor">
+        <input v-model="model" type="checkbox" :disabled="disabled" class="ui-check__input" :class="{ 'ui-check__input--invalid': invalid }" v-bind="attrsControl">
         <span v-if="label || $slots.default" class="ui-check__label"><slot>{{ label }}</slot></span>
     </label>
 </template>

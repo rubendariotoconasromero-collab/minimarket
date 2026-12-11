@@ -1,6 +1,9 @@
 <script setup>
 import { ref, useAttrs } from 'vue';
 
+// Raíz única (<textarea>): los attrs se heredan una sola vez, sin duplicados.
+defineOptions({ inheritAttrs: false });
+
 defineProps({
     rows: { type: Number, default: 3 },
     placeholder: { type: String, default: '' },

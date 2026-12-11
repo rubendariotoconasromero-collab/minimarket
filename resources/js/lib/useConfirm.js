@@ -14,6 +14,11 @@ export const estadoConfirmacion = reactive({
 let resolverActual = null;
 
 export function confirmar(opciones = {}) {
+    // Si queda una confirmación pendiente, se resuelve con false antes de abrir la nueva.
+    if (resolverActual) {
+        resolverActual(false);
+        resolverActual = null;
+    }
     Object.assign(estadoConfirmacion, {
         titulo: opciones.titulo ?? 'Confirmar',
         mensaje: opciones.mensaje ?? '',

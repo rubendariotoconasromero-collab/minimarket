@@ -23,7 +23,7 @@ const claseTono = computed(() => {
 
 <style scoped>
 .money--bold { font-weight: 700; }
-.money--success { color: var(--success); }
-.money--danger { color: var(--danger); }
+.money--success { color: var(--success-text); }
+.money--danger { color: var(--danger-text); }
 .money--muted { color: var(--muted); }
 </style>

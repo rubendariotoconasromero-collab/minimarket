@@ -37,8 +37,8 @@ function alCerrarModal(valor) {
 .ui-confirm__icon {
     width: 44px; height: 44px; border-radius: 50%; flex: 0 0 auto;
     display: flex; align-items: center; justify-content: center;
-    background: var(--danger-soft); color: var(--danger);
+    background: var(--danger-soft); color: var(--danger-text);
 }
-.ui-confirm__icon--primary { background: var(--brand-soft); color: var(--brand); }
+.ui-confirm__icon--primary { background: var(--brand-soft); color: var(--brand-text); }
 .ui-confirm__msg { margin: 4px 0 0; font-size: 14px; color: var(--fg-2); }
 </style>

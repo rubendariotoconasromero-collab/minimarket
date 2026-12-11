@@ -1,6 +1,9 @@
 import { createApp, h, nextTick } from 'vue';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import AppCombobox from '../../resources/js/Components/ui/AppCombobox.vue';
+import AppInput from '../../resources/js/Components/ui/AppInput.vue';
 import AppModal from '../../resources/js/Components/ui/AppModal.vue';
+import AppPagination from '../../resources/js/Components/ui/AppPagination.vue';
 import AppTable from '../../resources/js/Components/ui/AppTable.vue';
 import ConfirmDialog from '../../resources/js/Components/ui/ConfirmDialog.vue';
 import { confirmar } from '../../resources/js/lib/useConfirm';
@@ -19,6 +22,62 @@ function montar(componente, props = {}, slots = {}) {
 afterEach(() => {
     while (montados.length) montados.pop().unmount();
     document.body.innerHTML = '';
+    vi.useRealTimers();
+});
+
+describe('AppInput', () => {
+    it('aplica id y keydown una sola vez (sin duplicar attrs en el contenedor)', async () => {
+        let veces = 0;
+        montar(AppInput, {
+            id: 'buscarProducto',
+            onKeydown: () => { veces += 1; },
+        });
+        await nextTick();
+
+        const inputs = document.querySelectorAll('#buscarProducto');
+        expect(inputs.length).toBe(1);
+        expect(inputs[0].tagName).toBe('INPUT');
+
+        inputs[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        expect(veces).toBe(1);
+    });
+});
+
+describe('AppCombobox', () => {
+    it('se cierra al perder el foco', async () => {
+        vi.useFakeTimers();
+        montar(AppCombobox, {
+            options: [{ value: 'uno', label: 'Uno' }, { value: 'dos', label: 'Dos' }],
+            placeholder: 'Buscar…',
+        });
+        await nextTick();
+
+        const input = document.querySelector('input');
+        input.dispatchEvent(new FocusEvent('focus', { bubbles: true }));
+        await nextTick();
+        expect(document.querySelector('[role="listbox"]')).not.toBeNull();
+
+        input.dispatchEvent(new FocusEvent('blur', { bubbles: true }));
+        vi.advanceTimersByTime(300);
+        await nextTick();
+        expect(document.querySelector('[role="listbox"]')).toBeNull();
+    });
+
+    it('sin filtro local emite la consulta para búsqueda remota', async () => {
+        const consultas = [];
+        montar(AppCombobox, {
+            options: [],
+            filter: false,
+            'onUpdate:query': (q) => consultas.push(q),
+        });
+        await nextTick();
+
+        const input = document.querySelector('input');
+        input.value = 'coca';
+        input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+        await nextTick();
+        expect(consultas).toEqual(['coca']);
+    });
 });
 
 describe('AppModal', () => {
@@ -41,6 +100,52 @@ describe('AppModal', () => {
         await nextTick();
         expect(emisiones).toContain(false);
     });
+
+    it('con dos modales abiertos, Escape cierra solo el de arriba', async () => {
+        const abajo = [];
+        const arriba = [];
+        montar(AppModal, {
+            modelValue: true,
+            title: 'Abajo',
+            'onUpdate:modelValue': (v) => abajo.push(v),
+        });
+        montar(AppModal, {
+            modelValue: true,
+            title: 'Arriba',
+            'onUpdate:modelValue': (v) => arriba.push(v),
+        });
+        await nextTick();
+        await nextTick();
+
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await nextTick();
+
+        expect(arriba).toContain(false);
+        expect(abajo).not.toContain(false);
+    });
+});
+
+describe('AppPagination', () => {
+    it('traduce Anterior/Siguiente y decodifica entidades de Laravel', async () => {
+        montar(AppPagination, {
+            from: 1,
+            to: 10,
+            total: 30,
+            links: [
+                { url: null, label: '&laquo; Previous' },
+                { url: '/?page=1', label: '1', active: true },
+                { url: '/?page=2', label: '2' },
+                { url: '/?page=2', label: 'Next &raquo;' },
+            ],
+        });
+        await nextTick();
+
+        const texto = document.body.textContent;
+        expect(texto).toContain('Anterior');
+        expect(texto).toContain('Siguiente');
+        expect(texto).not.toContain('&laquo;');
+        expect(texto).not.toContain('&raquo;');
+    });
 });
 
 describe('useConfirm', () => {
@@ -62,6 +167,23 @@ describe('useConfirm', () => {
         const btnCancelar = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Cancelar');
         btnCancelar?.click();
         await expect(promesaCancela).resolves.toBe(false);
+    });
+
+    it('una segunda confirmación resuelve la primera con false', async () => {
+        montar(ConfirmDialog);
+        await nextTick();
+
+        const primera = confirmar({ mensaje: 'Primera' });
+        const segunda = confirmar({ mensaje: 'Segunda' });
+        await nextTick();
+        await nextTick();
+
+        await expect(primera).resolves.toBe(false);
+        expect(document.body.textContent).toContain('Segunda');
+
+        const btnCancelar = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Cancelar');
+        btnCancelar?.click();
+        await expect(segunda).resolves.toBe(false);
     });
 });
 

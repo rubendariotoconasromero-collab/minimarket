@@ -1,5 +1,7 @@
 <script setup>
-import { useAttrs } from 'vue';
+import { computed, useAttrs } from 'vue';
+
+defineOptions({ inheritAttrs: false });
 
 defineProps({
     label: { type: String, default: '' },
@@ -7,11 +9,18 @@ defineProps({
 });
 const model = defineModel({ type: Boolean, default: false });
 const attrs = useAttrs();
+
+const claseContenedor = computed(() => attrs.class);
+const estiloContenedor = computed(() => attrs.style);
+const attrsControl = computed(() => {
+    const { class: _class, style: _style, ...resto } = attrs;
+    return resto;
+});
 </script>
 
 <template>
-    <label class="ui-switch" :class="{ 'ui-switch--disabled': disabled }">
-        <input v-model="model" type="checkbox" role="switch" :disabled="disabled" class="ui-switch__input" v-bind="attrs">
+    <label class="ui-switch" :class="[claseContenedor, { 'ui-switch--disabled': disabled }]" :style="estiloContenedor">
+        <input v-model="model" type="checkbox" role="switch" :disabled="disabled" class="ui-switch__input" v-bind="attrsControl">
         <span class="ui-switch__track" aria-hidden="true"><span class="ui-switch__knob"></span></span>
         <span v-if="label || $slots.default" class="ui-switch__label"><slot>{{ label }}</slot></span>
     </label>

@@ -32,7 +32,7 @@ defineProps({
 .ui-pagehead__main { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .ui-pagehead__icon {
     width: 44px; height: 44px; border-radius: 12px; flex: 0 0 auto;
-    background: var(--brand-soft); color: var(--brand);
+    background: var(--brand-soft); color: var(--brand-text);
     display: flex; align-items: center; justify-content: center;
 }
 .ui-pagehead__title { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; color: var(--fg); margin: 0; }

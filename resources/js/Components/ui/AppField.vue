@@ -27,6 +27,6 @@ const describedBy = computed(() => (props.error ? `${controlId.value}-error` : p
 <style scoped>
 .ui-field { margin-bottom: 4px; }
 .ui-field__label { display: block; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
-.ui-field__error { margin-top: 5px; font-size: 12.5px; font-weight: 600; color: var(--danger); }
+.ui-field__error { margin-top: 5px; font-size: 12.5px; font-weight: 600; color: var(--danger-text); }
 .ui-field__hint { margin-top: 5px; font-size: 12px; color: var(--muted); }
 </style>

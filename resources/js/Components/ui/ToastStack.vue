@@ -38,9 +38,9 @@ const iconos = { success: CheckCircle2, error: AlertCircle, warning: AlertTriang
     animation: ui-toast-in .22s ease;
 }
 .toast--success { border-left-color: var(--success); }
-.toast--success .toast__icon { color: var(--success); }
+.toast--success .toast__icon { color: var(--success-text); }
 .toast--error { border-left-color: var(--danger); }
-.toast--error .toast__icon { color: var(--danger); }
+.toast--error .toast__icon { color: var(--danger-text); }
 .toast--warning { border-left-color: var(--warning); }
 .toast--warning .toast__icon { color: var(--warning-fg); }
 .toast--info .toast__icon { color: var(--info); }

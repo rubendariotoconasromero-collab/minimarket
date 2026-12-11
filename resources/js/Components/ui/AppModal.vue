@@ -1,6 +1,7 @@
 <script setup>
 import { X } from 'lucide-vue-next';
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { pilaModales } from '../../lib/modalStack';
 
 const props = defineProps({
     modelValue: { type: Boolean, default: false },
@@ -11,12 +12,21 @@ const props = defineProps({
 });
 const emit = defineEmits(['update:modelValue']);
 
+// Pila global (lib/modalStack): solo el modal de arriba procesa Escape/Tab
+// y solo el que bloqueó el scroll lo libera.
+const instancia = Symbol('ui-modal');
+
 const panelRef = ref(null);
+const bloqueoOverflow = ref(false);
 let elementoPrevio = null;
 let overflowPrevio = '';
 
 function cerrar() { if (props.closable) emit('update:modelValue', false); }
 function cerrarForzado() { emit('update:modelValue', false); }
+
+function esSuperior() {
+    return pilaModales[pilaModales.length - 1] === instancia;
+}
 
 function enfocables() {
     return [...(panelRef.value?.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])') ?? [])]
@@ -24,8 +34,8 @@ function enfocables() {
 }
 
 function onKeydown(e) {
-    if (!props.modelValue) return;
-    if (e.key === 'Escape') { cerrarForzado(); return; }
+    if (!props.modelValue || !esSuperior()) return;
+    if (e.key === 'Escape') { e.preventDefault(); cerrarForzado(); return; }
     if (e.key === 'Tab') {
         const lista = enfocables();
         if (!lista.length) return;
@@ -36,25 +46,45 @@ function onKeydown(e) {
     }
 }
 
-watch(() => props.modelValue, async (open) => {
-    if (open) {
-        elementoPrevio = document.activeElement;
+function alAbrir() {
+    elementoPrevio = document.activeElement;
+    pilaModales.push(instancia);
+    if (pilaModales.length === 1) {
         overflowPrevio = document.body.style.overflow;
         document.body.style.overflow = 'hidden';
-        document.addEventListener('keydown', onKeydown);
-        await nextTick();
+        bloqueoOverflow.value = true;
+    } else {
+        bloqueoOverflow.value = false;
+    }
+    document.addEventListener('keydown', onKeydown);
+    nextTick(() => {
         const objetivo = panelRef.value?.querySelector('input:not([type=hidden]), select, textarea') ?? enfocables()[0] ?? panelRef.value;
         objetivo?.focus();
-    } else {
-        document.removeEventListener('keydown', onKeydown);
+    });
+}
+
+function alCerrar() {
+    document.removeEventListener('keydown', onKeydown);
+    const idx = pilaModales.indexOf(instancia);
+    if (idx >= 0) pilaModales.splice(idx, 1);
+    // Liberar el scroll solo si este modal lo bloqueó y ya no queda ninguno abierto
+    if (bloqueoOverflow.value && pilaModales.length === 0) {
         document.body.style.overflow = overflowPrevio;
-        if (elementoPrevio && typeof elementoPrevio.focus === 'function') elementoPrevio.focus();
     }
+    bloqueoOverflow.value = false;
+    if (elementoPrevio && typeof elementoPrevio.focus === 'function') elementoPrevio.focus();
+}
+
+watch(() => props.modelValue, (open) => {
+    if (open) alAbrir();
+    else alCerrar();
 }, { immediate: true });
 
 onBeforeUnmount(() => {
     document.removeEventListener('keydown', onKeydown);
-    if (props.modelValue) document.body.style.overflow = overflowPrevio;
+    const idx = pilaModales.indexOf(instancia);
+    if (idx >= 0) pilaModales.splice(idx, 1);
+    if (props.modelValue) alCerrar();
 });
 </script>
 

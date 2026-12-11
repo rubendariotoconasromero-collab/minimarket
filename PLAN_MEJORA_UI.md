@@ -309,6 +309,6 @@ Si hay que priorizar: Fases 1 → 2 → 3 → 4 entregan el 80 % del valor perci
 1. **Atajos F7 (Facturas) y F8 (Compras):** el menú los muestra pero `atajos` en `AppLayout.vue` no los define. ¿Añadirlos o quitar la etiqueta?
 2. **`[F4]` en el botón de cliente de Ventas:** F4 global navega a Productos; la etiqueta es engañosa. ¿Implementar F4 local en Ventas (evitando la navegación global en esa página) o quitar la etiqueta?
 3. **Credenciales demo en Login:** compartir un prop (p. ej. `app.esLocal`) desde `HandleInertiaRequests` para mostrarlas solo en local.
-4. **Ruta de catálogo de componentes** (`/dev/componentes`) solo en local: requiere una línea en `routes/web.php` protegida con `app()->isLocal()`.
+4. ~~**Ruta de catálogo de componentes** (`/dev/componentes`) solo en local: requiere una línea en `routes/web.php` protegida con `app()->isLocal()`.~~ **Hecho:** ruta agregada en `routes/web.php` con `app()->isLocal()` + middleware `auth`; renderiza `Dev/Componentes`.
 5. **Identidad visual:** confirmar nombre/logo del negocio (hoy 🛒 "Minimarket POS") y si el color de marca azul `#3b82f6`/`#2563eb` se mantiene.
 6. **Capturas PNG de las páginas con sesión (Fase 0):** el navegador de la sesión del agente no está visible (`browser.screenshot` falla), así que `docs/ui-antes/` tiene PNG solo de las páginas públicas (login, pantalla del cliente) y snapshot DOM/estilos del resto (`lineabase.md`). Completar las PNG autenticadas manualmente o aprobar la línea base DOM como suficiente.

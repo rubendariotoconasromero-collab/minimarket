@@ -1,5 +1,6 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { Loader2 } from 'lucide-vue-next';
+import { computed, onBeforeUnmount, ref, useId, watch } from 'vue';
 
 const props = defineProps({
     options: { type: Array, default: () => [] }, // strings u objetos { value, label }
@@ -7,28 +8,40 @@ const props = defineProps({
     size: { type: String, default: 'md' },
     disabled: { type: Boolean, default: false },
     emptyLabel: { type: String, default: 'Sin resultados' },
+    filter: { type: Boolean, default: true }, // false = búsqueda remota (el padre filtra)
+    loading: { type: Boolean, default: false },
 });
-const emit = defineEmits(['select', 'submit-query']);
+const emit = defineEmits(['select', 'submit-query', 'search', 'update:query']);
 const model = defineModel({ type: [String, Number], default: '' });
 
 const abierto = ref(false);
 const consulta = ref('');
 const activo = ref(0);
 const inputEl = ref(null);
+const idBase = useId();
+const idLista = computed(() => `ui-cb-${String(idBase).replace(/[^a-zA-Z0-9_-]/g, '')}`);
+let timerBlur = null;
 
 const normalizar = (op) => (typeof op === 'string' ? { value: op, label: op } : op);
+const opciones = computed(() => props.options.map(normalizar));
 const filtradas = computed(() => {
+    if (!props.filter) return opciones.value;
     const q = consulta.value.trim().toLowerCase();
-    const lista = props.options.map(normalizar);
-    return q ? lista.filter((o) => String(o.label).toLowerCase().includes(q)) : lista;
+    return q ? opciones.value.filter((o) => String(o.label).toLowerCase().includes(q)) : opciones.value;
 });
 
 function etiquetaDe(valor) {
-    const op = props.options.map(normalizar).find((o) => o.value === valor);
+    const op = opciones.value.find((o) => o.value === valor);
     return op ? String(op.label) : '';
 }
 
-watch(() => model.value, (v) => { consulta.value = etiquetaDe(v) || consulta.value; }, { immediate: true });
+watch(() => model.value, (v) => {
+    const etiqueta = etiquetaDe(v);
+    if (etiqueta) consulta.value = etiqueta;
+}, { immediate: true });
+
+// Resultados remotos: volver a la primera opción al llegar nuevas opciones
+watch(() => props.options, () => { activo.value = 0; }, { deep: true });
 
 function elegir(op) {
     model.value = op.value;
@@ -37,15 +50,42 @@ function elegir(op) {
     emit('select', op);
 }
 
+function alEscribir() {
+    abierto.value = true;
+    activo.value = 0;
+    emit('update:query', consulta.value);
+    emit('search', consulta.value);
+}
+
+function alEnfocar() {
+    clearTimeout(timerBlur);
+    abierto.value = true;
+    activo.value = 0;
+}
+
+function alPerderFoco() {
+    clearTimeout(timerBlur);
+    timerBlur = setTimeout(() => { abierto.value = false; }, 120);
+}
+
 function onKeydown(e) {
-    if (e.key === 'ArrowDown') { e.preventDefault(); abierto.value = true; activo.value = Math.min(activo.value + 1, filtradas.value.length - 1); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); activo.value = Math.max(activo.value - 1, 0); }
-    else if (e.key === 'Enter') {
+    if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        abierto.value = true;
+        activo.value = Math.min(activo.value + 1, filtradas.value.length - 1);
+    } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        activo.value = Math.max(activo.value - 1, 0);
+    } else if (e.key === 'Enter') {
         e.preventDefault();
         if (abierto.value && filtradas.value[activo.value]) elegir(filtradas.value[activo.value]);
         else emit('submit-query', consulta.value);
-    } else if (e.key === 'Escape') { abierto.value = false; }
+    } else if (e.key === 'Escape') {
+        abierto.value = false;
+    }
 }
+
+onBeforeUnmount(() => clearTimeout(timerBlur));
 
 defineExpose({ focus: () => inputEl.value?.focus(), inputEl });
 </script>
@@ -58,21 +98,27 @@ defineExpose({ focus: () => inputEl.value?.focus(), inputEl });
             v-model="consulta"
             type="text"
             role="combobox"
-            aria-expanded="true"
-            :aria-activedescendant="abierto && filtradas[activo] ? `cb-${activo}` : undefined"
+            aria-autocomplete="list"
+            aria-haspopup="listbox"
+            :aria-expanded="abierto"
+            :aria-controls="idLista"
+            :aria-activedescendant="abierto && filtradas[activo] ? `${idLista}-opt-${activo}` : undefined"
             :placeholder="placeholder"
             :disabled="disabled"
             class="ui-combobox__input"
             :class="{ 'ui-combobox__input--prefix': $slots.prefix, 'ui-combobox__input--lg': size === 'lg' }"
             autocomplete="off"
-            @focus="abierto = true; activo = 0"
-            @input="abierto = true; activo = 0"
+            @focus="alEnfocar"
+            @input="alEscribir"
             @keydown="onKeydown"
-            @blur="setTimeout(() => { abierto = false; }, 120)"
+            @blur="alPerderFoco"
         >
-        <div v-if="abierto" class="ui-combobox__list" role="listbox">
+        <div v-if="abierto" :id="idLista" class="ui-combobox__list" role="listbox">
+            <div v-if="loading" class="ui-combobox__loading" role="status">
+                <Loader2 :size="16" class="ui-combobox__spinner" aria-hidden="true" /> Buscando…
+            </div>
             <button
-                v-for="(op, i) in filtradas" :id="`cb-${i}`" :key="String(op.value)" type="button"
+                v-for="(op, i) in filtradas" :id="`${idLista}-opt-${i}`" :key="String(op.value)" type="button"
                 role="option" :aria-selected="i === activo"
                 class="ui-combobox__option" :class="{ 'ui-combobox__option--active': i === activo }"
                 @mousedown.prevent="elegir(op)"
@@ -80,7 +126,7 @@ defineExpose({ focus: () => inputEl.value?.focus(), inputEl });
             >
                 <slot name="option" :option="op" :active="i === activo">{{ op.label }}</slot>
             </button>
-            <div v-if="!filtradas.length" class="ui-combobox__empty">{{ emptyLabel }}</div>
+            <div v-if="!filtradas.length && !loading" class="ui-combobox__empty">{{ emptyLabel }}</div>
         </div>
     </div>
 </template>
@@ -114,4 +160,11 @@ defineExpose({ focus: () => inputEl.value?.focus(), inputEl });
 }
 .ui-combobox__option--active { background: var(--surface-2); }
 .ui-combobox__empty { padding: 10px; font-size: 13px; color: var(--muted); }
+.ui-combobox__loading {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px; font-size: 13px; color: var(--muted);
+}
+.ui-combobox__spinner { animation: ui-cb-spin .8s linear infinite; }
+@keyframes ui-cb-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ui-combobox__spinner { animation: none; } }
 </style>

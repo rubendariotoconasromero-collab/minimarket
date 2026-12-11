@@ -1,6 +1,8 @@
 <script setup>
 import { ChevronDown } from 'lucide-vue-next';
-import { ref, useAttrs } from 'vue';
+import { computed, ref, useAttrs } from 'vue';
+
+defineOptions({ inheritAttrs: false });
 
 defineProps({
     modelValue: { type: [String, Number], default: '' },
@@ -11,6 +13,13 @@ defineProps({
 const emit = defineEmits(['update:modelValue']);
 const attrs = useAttrs();
 const selectEl = ref(null);
+
+const claseContenedor = computed(() => attrs.class);
+const estiloContenedor = computed(() => attrs.style);
+const attrsControl = computed(() => {
+    const { class: _class, style: _style, ...resto } = attrs;
+    return resto;
+});
 
 function onChange(e) {
     emit('update:modelValue', e.target.value);
@@ -23,7 +32,7 @@ defineExpose({
 </script>
 
 <template>
-    <span class="ui-select-wrap">
+    <span class="ui-select-wrap" :class="claseContenedor" :style="estiloContenedor">
         <select
             ref="selectEl"
             :value="modelValue"
@@ -31,7 +40,7 @@ defineExpose({
             :required="required"
             class="ui-select"
             :class="{ 'ui-select--invalid': invalid }"
-            v-bind="attrs"
+            v-bind="attrsControl"
             @change="onChange"
         >
             <slot />

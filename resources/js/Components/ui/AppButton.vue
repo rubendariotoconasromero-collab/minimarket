@@ -74,7 +74,7 @@ const iconoSize = computed(() => ({ sm: 14, md: 16, lg: 18, xl: 20 }[props.size]
 .ui-btn--secondary:hover:not(:disabled) { background: var(--surface-2); }
 .ui-btn--outline { background: transparent; border-color: var(--line-strong); color: var(--fg); }
 .ui-btn--outline:hover:not(:disabled) { background: var(--surface-2); }
-.ui-btn--soft { background: var(--brand-soft); border-color: transparent; color: var(--brand); }
+.ui-btn--soft { background: var(--brand-soft); border-color: transparent; color: var(--brand-text); }
 .ui-btn--soft:hover:not(:disabled) { filter: brightness(1.06); }
 .ui-btn--ghost { background: transparent; border-color: transparent; color: var(--fg-2); }
 .ui-btn--ghost:hover:not(:disabled) { background: var(--surface-2); color: var(--fg); }
