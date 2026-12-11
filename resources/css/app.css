@@ -1,0 +1,78 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source "../**/*.blade.php";
+@source "../**/*.js";
+@source "../**/*.vue";
+
+/* Paleta del diseño inicial (fiel al demo ElevateWeb): slate azulado oscuro
+   por defecto; html.light aclara solo el shell, como en el sistema de referencia. */
+:root {
+    --mm-bg: #0f172a;
+    --mm-card: #1e293b;
+    --mm-card2: #111c30;
+    --mm-text: #f8fafc;
+    --mm-muted: #94a3b8;
+    --mm-border: #334155;
+    --mm-input: #0f172a;
+    --sidebar: #111c30;
+
+    /* Alias semánticos históricos (mismos valores slate, por compatibilidad) */
+    --surface: #1e293b;
+    --surface-2: #1e293b;
+    --surface-sunken: #0f172a;
+    --border: #334155;
+    --border-strong: #475569;
+    --text: #f8fafc;
+    --text-2: #e2e8f0;
+    --muted: #94a3b8;
+    --brand: #3b82f6;
+    --brand-hover: #2563eb;
+    --brand-soft: rgba(59, 130, 246, 0.15);
+    --success: #10b981;
+    --danger: #ef4444;
+    --warning: #f59e0b;
+    --ring: rgba(59, 130, 246, 0.35);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-lg: 0 20px 45px rgba(0, 0, 0, 0.45);
+}
+
+html.light {
+    --mm-bg: #eef2f7;
+    --mm-card: #ffffff;
+    --mm-card2: #f8fafc;
+    --mm-text: #0f172a;
+    --mm-muted: #64748b;
+    --mm-border: #cbd5e1;
+    --mm-input: #ffffff;
+    --sidebar: #ffffff;
+
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --surface-sunken: #f8fafc;
+    --border: #cbd5e1;
+    --border-strong: #94a3b8;
+    --text: #0f172a;
+    --text-2: #334155;
+    --muted: #64748b;
+    --brand: #2563eb;
+    --brand-hover: #1d4ed8;
+    --brand-soft: rgba(37, 99, 235, 0.08);
+    --success: #059669;
+    --danger: #dc2626;
+    --warning: #d97706;
+    --ring: rgba(37, 99, 235, 0.25);
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+    --shadow-lg: 0 20px 45px rgba(15, 23, 42, 0.18);
+}
+
+body {
+    background: var(--mm-bg);
+    color: var(--mm-text);
+}
+
+@theme {
+    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Noto Color Emoji';
+}
