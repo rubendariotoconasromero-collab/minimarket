@@ -55,6 +55,12 @@ const mostrarResumen = computed(() => props.total > 0);
                     <span v-if="l.tipo === 'page'">{{ l.etiqueta }}</span>
                     <span v-else class="ui-pager__texto">{{ l.etiqueta }}</span>
                 </Link>
+                <span v-else-if="l.active" class="ui-pager__btn ui-pager__btn--active" aria-current="page">
+                    <ChevronLeft v-if="l.tipo === 'prev'" :size="16" aria-hidden="true" />
+                    <ChevronRight v-else-if="l.tipo === 'next'" :size="16" aria-hidden="true" />
+                    <span v-if="l.tipo === 'page'">{{ l.etiqueta }}</span>
+                    <span v-else class="ui-pager__texto">{{ l.etiqueta }}</span>
+                </span>
                 <span v-else class="ui-pager__btn ui-pager__btn--disabled" aria-disabled="true">
                     <ChevronLeft v-if="l.tipo === 'prev'" :size="16" aria-hidden="true" />
                     <ChevronRight v-else-if="l.tipo === 'next'" :size="16" aria-hidden="true" />

@@ -268,6 +268,26 @@ describe('AppPagination', () => {
         expect(texto).not.toContain('&laquo;');
         expect(texto).not.toContain('&raquo;');
     });
+
+    it('pinta la página actual (active, sin url) como activa y no deshabilitada', async () => {
+        montar(AppPagination, {
+            from: 1,
+            to: 10,
+            total: 30,
+            links: [
+                { url: null, label: 'Anterior' },
+                { url: null, label: '1', active: true },
+                { url: '/?page=2', label: 'Siguiente' },
+            ],
+        });
+        await nextTick();
+
+        const actual = [...document.querySelectorAll('.ui-pager__btn')].find((b) => b.textContent.trim() === '1');
+        expect(actual).toBeTruthy();
+        expect(actual.classList.contains('ui-pager__btn--active')).toBe(true);
+        expect(actual.classList.contains('ui-pager__btn--disabled')).toBe(false);
+        expect(actual.getAttribute('aria-current')).toBe('page');
+    });
 });
 
 describe('useConfirm', () => {

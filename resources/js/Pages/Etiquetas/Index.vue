@@ -178,10 +178,12 @@ const filasResumen = computed(() => [{
 .sku-label { border: 1px dashed #64748b; border-radius: 8px; background: #fff; color: #111; padding: 8px; text-align: center; }
 .sku-label .bars { display: flex; justify-content: center; gap: 1px; height: 44px; align-items: stretch; margin: 6px 0; }
 .sku-label .bars i { background: #111; display: block; }
+/* Alcance limitado: si la página actual no tiene #labelSheet, no oculta nada al imprimir. */
 @media print {
-    body * { visibility: hidden; }
-    #labelSheet, #labelSheet * { visibility: visible; }
-    #labelSheet { position: absolute; left: 0; top: 0; }
+    body:has(#labelSheet) * { visibility: hidden; }
+    body:has(#labelSheet) #labelSheet,
+    body:has(#labelSheet) #labelSheet * { visibility: visible; }
+    body:has(#labelSheet) #labelSheet { position: absolute; left: 0; top: 0; }
 }
 </style>
 
