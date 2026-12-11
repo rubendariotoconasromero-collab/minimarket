@@ -5,11 +5,18 @@ export default { layout: AppLayout };
 
 <script setup>
 import { onMounted, ref } from 'vue';
+import { CloudUpload, RefreshCw, Trash2 } from 'lucide-vue-next';
+import AppBadge from '../../Components/ui/AppBadge.vue';
+import AppButton from '../../Components/ui/AppButton.vue';
+import AppTable from '../../Components/ui/AppTable.vue';
+import PageHeader from '../../Components/ui/PageHeader.vue';
 import { money } from '../../lib/api';
 import { LocalDB } from '../../lib/db';
+import { useConfirm } from '../../lib/useConfirm';
 import { usePosStore } from '../../stores/pos';
 
 const pos = usePosStore();
+const { confirmar } = useConfirm();
 const pendientes = ref([]);
 const mensaje = ref('');
 
@@ -33,56 +40,75 @@ async function sincronizar() {
 }
 
 async function descartar(id) {
-    if (!confirm('¿Descartar esta venta pendiente? Se eliminará de la cola local y NO se registrará.')) return;
+    const ok = await confirmar({
+        titulo: 'Descartar venta pendiente',
+        mensaje: '¿Descartar esta venta pendiente? Se eliminará de la cola local y NO se registrará.',
+        textoConfirmar: 'Sí, descartar',
+        tono: 'danger',
+    });
+    if (!ok) return;
     await LocalDB.borrarPendiente(id);
     mensaje.value = 'Venta descartada de la cola.';
     await cargar();
 }
 
 onMounted(cargar);
+
+const columnas = [
+    { key: 'guardada', label: 'Guardada' }, { key: 'metodo', label: 'Método' },
+    { key: 'items', label: 'Ítems', align: 'right' }, { key: 'cliente', label: 'Cliente' },
+    { key: 'total', label: 'Total aprox.', align: 'right' }, { key: 'error', label: 'Error de sincronización' },
+    { key: 'acciones', label: 'Acciones', align: 'right' },
+];
 </script>
 
 <template>
     <div>
-        <div class="mb-5 rounded-2xl bg-gradient-to-r from-blue-800 via-blue-600 to-blue-500 p-5 text-white">
-            <h1 class="text-xl font-bold uppercase tracking-wide">Cola Offline</h1>
-            <p class="text-sm text-blue-100">Ventas guardadas sin conexión en este equipo, pendientes de sincronización</p>
-        </div>
+        <PageHeader
+            title="Cola offline"
+            subtitle="Ventas guardadas sin conexión en este equipo, pendientes de sincronización"
+            :icon="CloudUpload"
+        >
+            <template #actions>
+                <AppButton variant="success" :icon="CloudUpload" @click="sincronizar">Sincronizar ahora</AppButton>
+                <AppButton variant="secondary" :icon="RefreshCw" @click="cargar">Actualizar</AppButton>
+            </template>
+        </PageHeader>
 
-        <div class="mb-4 flex flex-wrap items-center gap-2">
-            <button type="button" class="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white" @click="sincronizar">↥ Sincronizar Ahora</button>
-            <button type="button" class="rounded-xl border border-slate-600 px-4 py-2.5 text-sm font-bold" @click="cargar">⟳ Actualizar</button>
-            <span v-if="mensaje" class="text-sm text-slate-300">{{ mensaje }}</span>
-        </div>
+        <p v-if="mensaje" class="mensaje">{{ mensaje }}</p>
 
-        <div class="overflow-x-auto rounded-2xl border border-slate-700 bg-white/15">
-            <table class="w-full text-left text-sm">
-                <thead>
-                    <tr class="border-b border-slate-700 text-xs uppercase text-slate-400">
-                        <th class="px-3 py-2">Guardada</th><th class="px-3 py-2">Método</th><th class="px-3 py-2">Ítems</th>
-                        <th class="px-3 py-2">Cliente</th><th class="px-3 py-2">Total aprox.</th><th class="px-3 py-2">Error de sincronización</th><th class="px-3 py-2">Acciones</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="reg in pendientes" :key="reg.id" class="border-b border-slate-700">
-                        <td class="px-3 py-2">{{ new Date(reg.creado).toLocaleString('es-BO') }}<br><span class="text-xs text-slate-400">{{ reg.payload?.client_uuid || '' }}</span></td>
-                        <td class="px-3 py-2">{{ reg.payload?.metodo_pago || '—' }}</td>
-                        <td class="px-3 py-2">{{ reg.payload?.items?.length ?? 0 }}</td>
-                        <td class="px-3 py-2">{{ reg.payload?.cliente_id ? ('#' + reg.payload.cliente_id) : 'Público General' }}</td>
-                        <td class="px-3 py-2 font-bold">{{ money(totalPayload(reg.payload)) }}</td>
-                        <td class="px-3 py-2 text-red-400">{{ reg.error || '—' }}</td>
-                        <td class="whitespace-nowrap px-3 py-2">
-                            <button type="button" class="rounded-lg bg-red-600 px-2 py-1 text-xs font-bold text-white" @click="descartar(reg.id)">Descartar</button>
-                        </td>
-                    </tr>
-                    <tr v-if="!pendientes.length"><td colspan="7" class="px-3 py-8 text-center text-slate-400">No hay ventas pendientes en este equipo ✔</td></tr>
-                </tbody>
-            </table>
-        </div>
+        <section class="card">
+            <AppTable :columns="columnas" :rows="pendientes" empty-title="No hay ventas pendientes en este equipo">
+                <template #cell-guardada="{ row }">
+                    {{ new Date(row.creado).toLocaleString('es-BO') }}<br>
+                    <span class="muted text-xs">{{ row.payload?.client_uuid || '' }}</span>
+                </template>
+                <template #cell-metodo="{ row }">{{ row.payload?.metodo_pago || '—' }}</template>
+                <template #cell-items="{ row }"><span class="num">{{ row.payload?.items?.length ?? 0 }}</span></template>
+                <template #cell-cliente="{ row }">{{ row.payload?.cliente_id ? ('#' + row.payload.cliente_id) : 'Público General' }}</template>
+                <template #cell-total="{ row }"><b class="num">{{ money(totalPayload(row.payload)) }}</b></template>
+                <template #cell-error="{ row }">
+                    <AppBadge v-if="row.error" tone="danger">{{ row.error }}</AppBadge>
+                    <span v-else class="muted">—</span>
+                </template>
+                <template #cell-acciones="{ row }">
+                    <AppButton variant="danger" size="sm" :icon="Trash2" @click="descartar(row.id)">Descartar</AppButton>
+                </template>
+            </AppTable>
+        </section>
 
-        <p class="mt-3 max-w-3xl text-xs text-slate-400">
-            Nota: la cola vive en el navegador de cada caja (IndexedDB). Esta vista revisa la cola de **este** equipo.
+        <p class="nota">
+            Nota: la cola vive en el navegador de cada caja (IndexedDB). Esta vista revisa la cola de <b>este</b> equipo.
             Si una venta falla al sincronizar (p. ej. por stock), queda aquí con el motivo para que la revises o descartes.
         </p>
     </div>
 </template>
+
+<style scoped>
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 14px; box-shadow: var(--shadow-sm); }
+.mensaje { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: var(--info-soft); color: var(--info); font-size: 13px; font-weight: 600; }
+.nota { margin-top: 12px; max-width: 780px; font-size: 12.5px; color: var(--muted); }
+.muted { color: var(--muted); }
+.text-xs { font-size: 12px; }
+.num { font-variant-numeric: tabular-nums; }
+</style>
