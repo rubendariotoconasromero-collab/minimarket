@@ -4,7 +4,11 @@ export default { layout: AppLayout };
 </script>
 
 <script setup>
-import { Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { Link, useForm, usePage } from '@inertiajs/vue3';
+import {
+    CloudUpload, FileText, Lock, MonitorSmartphone, Printer, RefreshCw, ScanLine,
+    Search, ShoppingCart, Store, Trash2, UserRound, Wallet, X,
+} from 'lucide-vue-next';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import CantidadModal from '../../Components/pos/CantidadModal.vue';
 import CartTable from '../../Components/pos/CartTable.vue';
@@ -12,7 +16,18 @@ import ClienteRapidoModal from '../../Components/pos/ClienteRapidoModal.vue';
 import CobrarModal from '../../Components/pos/CobrarModal.vue';
 import PricePickerModal from '../../Components/pos/PricePickerModal.vue';
 import ScannerModal from '../../Components/pos/ScannerModal.vue';
+import AppBadge from '../../Components/ui/AppBadge.vue';
+import AppButton from '../../Components/ui/AppButton.vue';
+import AppCheckbox from '../../Components/ui/AppCheckbox.vue';
+import AppField from '../../Components/ui/AppField.vue';
+import AppInput from '../../Components/ui/AppInput.vue';
+import AppModal from '../../Components/ui/AppModal.vue';
+import AppSelect from '../../Components/ui/AppSelect.vue';
+import AppTable from '../../Components/ui/AppTable.vue';
+import PageHeader from '../../Components/ui/PageHeader.vue';
+import StatusBadge from '../../Components/ui/StatusBadge.vue';
 import { apiGet, apiPost, buscarClientes, buscarProductos, money } from '../../lib/api';
+import { useConfirm } from '../../lib/useConfirm';
 import { usePosStore } from '../../stores/pos';
 import { useUiStore } from '../../stores/ui';
 
@@ -25,11 +40,9 @@ const props = defineProps({
 
 const page = usePage();
 const pos = usePosStore();
-const inputCls = 'w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 text-slate-100 outline-none focus:border-blue-500';
-const lblCls = 'mb-1 block text-xs font-bold uppercase tracking-wide text-slate-400';
-
-// Toast único del sistema (store ui); misma firma de uso que antes
 const ui = useUiStore();
+const { confirmar } = useConfirm();
+
 function mostrarToast(msg, tipo = 'success') {
     if (tipo === 'error') ui.error(msg);
     else if (tipo === 'warning') ui.warning(msg);
@@ -73,6 +86,11 @@ async function onEnterProducto(e) {
         mostrarResultados.value = false;
     }
 }
+function elegirProducto(p) {
+    pos.seleccionarProducto(p);
+    qProducto.value = '';
+    mostrarResultados.value = false;
+}
 
 // Asignar cliente
 const mostrarAsignar = ref(false);
@@ -91,6 +109,12 @@ function onEscribirCliente() {
 // Gasto rápido
 const mostrarGasto = ref(false);
 const gastoForm = useForm({ categoria_id: '', concepto: '', monto: '', afecta_caja: true });
+function guardarGasto() {
+    gastoForm.post('/gastos', {
+        preserveScroll: true,
+        onSuccess: () => { mostrarGasto.value = false; gastoForm.reset(); },
+    });
+}
 
 // Ventas del día
 const ventasHoy = ref([]);
@@ -228,6 +252,16 @@ async function elegirCotizacion(id) {
     }
 }
 
+async function vaciarTicketConfirmado() {
+    const ok = await confirmar({
+        titulo: 'Vaciar ticket',
+        mensaje: '¿Eliminar todos los productos del ticket actual?',
+        textoConfirmar: 'Sí, vaciar',
+        tono: 'danger',
+    });
+    if (ok) pos.vaciarTicket();
+}
+
 function reimprimirUltimo() {
     const id = localStorage.getItem('mm_ultimo_ticket');
     if (id) verDetalle(Number(id));
@@ -256,122 +290,152 @@ onMounted(() => {
     setTimeout(() => document.getElementById('buscarProducto')?.focus(), 300);
 });
 onBeforeUnmount(() => document.removeEventListener('keydown', onF12));
+
+const columnasVentas = [
+    { key: 'ticket', label: 'Ticket' },
+    { key: 'fecha', label: 'Fecha' },
+    { key: 'cliente', label: 'Cliente' },
+    { key: 'estado', label: 'Estado' },
+    { key: 'total', label: 'Total', align: 'right' },
+    { key: 'acciones', label: 'Acciones', align: 'right' },
+];
+const columnasDetalle = [
+    { key: 'cantidad', label: 'Cant.', align: 'right' },
+    { key: 'descripcion', label: 'Producto' },
+    { key: 'precio', label: 'Precio', align: 'right' },
+    { key: 'importe', label: 'Importe', align: 'right' },
+    { key: 'devuelto', label: 'Devuelto', align: 'right' },
+    { key: 'acciones', label: '', align: 'right' },
+];
 </script>
 
 <template>
     <div>
-        <div class="mb-4 flex flex-wrap items-center gap-3 rounded-2xl bg-gradient-to-r from-blue-800 via-blue-600 to-blue-500 p-5 text-white">
-            <div>
-                <h1 class="text-xl font-bold uppercase tracking-wide">Ventas</h1>
-                <p class="text-sm text-blue-100">{{ props.posConfig.nombre_negocio }} · Enter agrega · F12 cobrar · lector USB compatible</p>
-            </div>
-            <div class="ml-auto flex flex-wrap items-center gap-2">
-                <button type="button" class="rounded-lg bg-white/15 px-3 py-2 text-sm font-bold hover:bg-white/25" @click="mostrarScanner = true">📷 Escanear</button>
-                <button type="button" class="rounded-lg bg-white/15 px-3 py-2 text-sm font-bold hover:bg-white/25" @click="pos.refrescarCache().then((n) => mostrarToast(`Catálogo actualizado (${n} productos)`)).catch(() => mostrarToast('Sin conexión: se usa la caché local', 'warning'))">⟳ Actualizar Catálogo</button>
-                <button v-if="pos.pendientesCount" type="button" class="rounded-lg bg-orange-600 px-3 py-2 text-sm font-bold" @click="sincronizarAhora">↥ Sincronizar Ahora ({{ pos.pendientesCount }})</button>
-                <span v-if="props.turnoAbierto" class="rounded-full bg-emerald-500 px-3 py-1.5 text-xs font-bold">CAJA ABIERTA</span>
-                <span v-else class="rounded-full bg-amber-500 px-3 py-1.5 text-xs font-bold text-slate-900">CAJA CERRADA</span>
-                <Link href="/cierre-caja" class="rounded-lg bg-white/15 px-3 py-2 text-sm font-bold hover:bg-white/25">Cerrar Caja</Link>
-            </div>
-        </div>
+        <PageHeader
+            title="Ventas"
+            :subtitle="`${props.posConfig.nombre_negocio} · Enter agrega · F12 cobrar · lector USB compatible`"
+            :icon="ShoppingCart"
+        >
+            <template #actions>
+                <AppButton variant="secondary" size="sm" :icon="ScanLine" @click="mostrarScanner = true">Escanear</AppButton>
+                <AppButton
+                    variant="secondary" size="sm" :icon="RefreshCw"
+                    @click="pos.refrescarCache().then((n) => mostrarToast(`Catálogo actualizado (${n} productos)`)).catch(() => mostrarToast('Sin conexión: se usa la caché local', 'warning'))"
+                >Actualizar catálogo</AppButton>
+                <AppButton v-if="pos.pendientesCount" variant="danger" size="sm" :icon="CloudUpload" @click="sincronizarAhora">
+                    Sincronizar ({{ pos.pendientesCount }})
+                </AppButton>
+                <StatusBadge v-if="props.turnoAbierto" status="abierta" label="CAJA ABIERTA" />
+                <AppBadge v-else tone="warning">CAJA CERRADA</AppBadge>
+                <AppButton as="link" href="/cierre-caja" variant="secondary" size="sm" :icon="Lock">Cerrar caja</AppButton>
+            </template>
+        </PageHeader>
 
-        <div class="mb-3 flex flex-wrap gap-2">
+        <div class="ticket-tabs" role="tablist" aria-label="Tickets abiertos">
             <button
-                v-for="(t, i) in pos.tickets" :key="t.id" type="button"
-                class="rounded-xl border px-3 py-1.5 text-sm font-bold"
-                :class="i === pos.activoIdx ? 'border-blue-500 bg-blue-600 text-white' : 'border-slate-600 text-slate-300'"
+                v-for="(t, i) in pos.tickets" :key="t.id" type="button" role="tab"
+                class="ticket-tab" :class="{ 'ticket-tab--active': i === pos.activoIdx }"
+                :aria-selected="i === pos.activoIdx"
                 @click="pos.activarTicket(i)"
             >{{ t.label }}{{ t.items.length ? ' · ' + t.items.length : '' }}</button>
-            <button type="button" class="rounded-xl bg-emerald-600 px-3 py-1.5 text-sm font-bold text-white" @click="pos.nuevoTicket()">+ Nuevo</button>
+            <AppButton variant="success" size="sm" @click="pos.nuevoTicket()">+ Nuevo ticket</AppButton>
         </div>
 
-        <div class="grid items-start gap-4 xl:grid-cols-[1fr_360px]">
-            <div class="space-y-4">
-                <div class="rounded-2xl border border-slate-700 bg-slate-800 p-4">
-                    <div class="relative">
-                        <input
-                            id="buscarProducto" v-model="qProducto" type="text" autocomplete="off"
+        <div class="ventas-grid">
+            <div class="ventas-main">
+                <section class="card">
+                    <div class="search-wrap">
+                        <AppInput
+                            id="buscarProducto" v-model="qProducto" type="text" size="lg" autocomplete="off"
                             placeholder="Escanear código o buscar producto…"
-                            class="w-full rounded-xl border border-slate-600 bg-slate-900 px-4 py-3 text-slate-100 outline-none focus:border-blue-500"
                             @input="onEscribirProducto" @keydown.enter="onEnterProducto" @focus="buscar"
                         >
-                        <div v-if="mostrarResultados && resultados.length" class="absolute left-0 right-0 top-full z-30 mt-1 max-h-80 overflow-auto rounded-xl border border-slate-600 bg-slate-900 shadow-2xl">
-                            <div v-for="p in resultados" :key="p.id" class="flex cursor-pointer items-center justify-between border-b border-slate-700 px-3 py-2 hover:bg-blue-500/10" @click="pos.seleccionarProducto(p); qProducto = ''; mostrarResultados = false;">
-                                <span><b>{{ p.descripcion }}</b><br><span class="text-xs text-slate-400">{{ p.codigo_barras || '' }}{{ p.tipo_venta === 'granel' ? ' · x kg' : '' }}</span></span>
-                                <span class="font-bold text-emerald-400">{{ money(p.precio_venta) }}</span>
-                            </div>
+                            <template #prefix><Search :size="18" /></template>
+                        </AppInput>
+                        <div v-if="mostrarResultados && resultados.length" class="search-results">
+                            <button
+                                v-for="p in resultados" :key="p.id" type="button" class="search-item"
+                                @click="elegirProducto(p)"
+                            >
+                                <span class="search-item__info">
+                                    <b>{{ p.descripcion }}</b>
+                                    <span class="search-item__meta">{{ p.codigo_barras || '' }}{{ p.tipo_venta === 'granel' ? ' · x kg' : '' }}</span>
+                                </span>
+                                <b class="num text-success-text">{{ money(p.precio_venta) }}</b>
+                            </button>
                         </div>
                     </div>
-                </div>
+                </section>
 
-                <div class="rounded-2xl border border-slate-700 bg-slate-800 p-4">
-                    <div class="mb-2 flex items-center justify-between">
-                        <h3 class="font-semibold">Ticket actual</h3>
-                        <button type="button" class="text-sm font-bold text-red-400 hover:underline" @click="confirm('¿Eliminar todos los productos del ticket?') && pos.vaciarTicket()">🗑 Eliminar Todo</button>
+                <section class="card">
+                    <div class="card-head">
+                        <h2 class="card-title">Ticket actual</h2>
+                        <AppButton variant="ghost" size="sm" :icon="Trash2" class="danger-ghost" @click="vaciarTicketConfirmado">Eliminar todo</AppButton>
                     </div>
                     <CartTable />
-                </div>
+                </section>
 
-                <div class="rounded-2xl border border-slate-700 bg-slate-800 p-4">
-                    <div class="mb-2 flex items-center gap-2">
-                        <h3 class="font-semibold">Ventas del día y Devoluciones</h3>
-                        <span class="flex-1"></span>
-                        <button type="button" class="rounded-lg border border-slate-600 px-3 py-1.5 text-xs font-bold" @click="cargarVentasHoy">⟳ Actualizar</button>
+                <section class="card">
+                    <div class="card-head">
+                        <h2 class="card-title">Ventas del día y devoluciones</h2>
+                        <AppButton variant="secondary" size="sm" :icon="RefreshCw" @click="cargarVentasHoy">Actualizar</AppButton>
                     </div>
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left text-sm">
-                            <thead><tr class="border-b border-slate-700 text-xs uppercase text-slate-400"><th class="px-2 py-2">Ticket</th><th class="px-2 py-2">Fecha</th><th class="px-2 py-2">Cliente</th><th class="px-2 py-2">Estado</th><th class="px-2 py-2">Total</th><th class="px-2 py-2">Acciones</th></tr></thead>
-                            <tbody>
-                                <tr v-for="v in ventasHoy" :key="v.id" class="border-b border-slate-700">
-                                    <td class="px-2 py-2 font-bold">#{{ v.id }} <span class="text-xs text-slate-400">{{ v.folio || '' }}</span></td>
-                                    <td class="px-2 py-2">{{ new Date(v.created_at).toLocaleString('es-BO') }}</td>
-                                    <td class="px-2 py-2">{{ v.cliente_nombre || 'Público General' }}</td>
-                                    <td class="px-2 py-2"><span class="rounded-full px-2 py-0.5 text-xs font-bold text-white" :class="v.estado === 'completada' ? 'bg-emerald-600' : 'bg-red-600'">{{ v.estado }}</span></td>
-                                    <td class="px-2 py-2 font-bold">{{ money(v.total) }}</td>
-                                    <td class="px-2 py-2 whitespace-nowrap">
-                                        <button type="button" class="rounded-lg border border-slate-600 px-2 py-1 text-xs font-bold" @click="verDetalle(v.id)">Detalle</button>
-                                    </td>
-                                </tr>
-                                <tr v-if="!ventasHoy.length"><td colspan="6" class="px-2 py-6 text-center text-slate-400">Sin ventas hoy en esta sucursal</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
+                    <AppTable :columns="columnasVentas" :rows="ventasHoy" dense empty-title="Sin ventas hoy en esta sucursal">
+                        <template #cell-ticket="{ row }">
+                            <b>#{{ row.id }}</b> <span class="text-xs text-muted">{{ row.folio || '' }}</span>
+                        </template>
+                        <template #cell-fecha="{ row }">{{ new Date(row.created_at).toLocaleString('es-BO') }}</template>
+                        <template #cell-cliente="{ row }">{{ row.cliente_nombre || 'Público General' }}</template>
+                        <template #cell-estado="{ row }"><StatusBadge :status="row.estado" /></template>
+                        <template #cell-total="{ row }"><b class="num">{{ money(row.total) }}</b></template>
+                        <template #cell-acciones="{ row }">
+                            <AppButton variant="secondary" size="sm" @click="verDetalle(row.id)">Detalle</AppButton>
+                        </template>
+                    </AppTable>
+                </section>
             </div>
 
-            <div class="rounded-2xl border border-slate-700 bg-slate-800 p-4 xl:sticky xl:top-20">
-                <button type="button" class="flex w-full items-center justify-between rounded-xl border border-slate-600 px-3 py-2.5 font-semibold hover:bg-slate-700" @click="mostrarAsignar = true">
-                    <span>👤 {{ pos.ticket.cliente?.nombre ?? 'Público General' }}</span><span class="text-xs text-slate-400">[F4]</span>
-                </button>
-                <button v-if="pos.ticket.cliente" type="button" class="mt-2 w-full rounded-lg border border-slate-600 px-3 py-1.5 text-xs font-bold" @click="pos.asignarCliente(null)">✕ Quitar cliente</button>
+            <aside class="resumen-panel">
+                <AppButton variant="secondary" block class="cliente-btn" :icon="UserRound" @click="mostrarAsignar = true">
+                    <span class="cliente-btn__txt">{{ pos.ticket.cliente?.nombre ?? 'Público General' }}</span>
+                </AppButton>
+                <AppButton v-if="pos.ticket.cliente" variant="ghost" size="sm" block @click="pos.asignarCliente(null)">
+                    <X :size="14" /> Quitar cliente
+                </AppButton>
 
-                <div class="mt-3 flex gap-2">
-                    <button type="button" class="flex-1 rounded-lg border px-3 py-2 text-sm font-bold" :class="pos.modoMayoreo ? 'border-amber-500 bg-amber-500 text-slate-900' : 'border-slate-600'" @click="pos.modoMayoreo = !pos.modoMayoreo">M. Mayoreo</button>
-                    <label class="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border border-slate-600 px-3 py-2 text-sm font-bold">
-                        <input v-model="pos.agregarIva" type="checkbox" class="h-4 w-4 accent-blue-500"> Agregar IVA
-                    </label>
+                <div class="modos">
+                    <button type="button" class="modo" :class="{ 'modo--activo': pos.modoMayoreo }" @click="pos.modoMayoreo = !pos.modoMayoreo">
+                        Precio mayoreo
+                    </button>
+                    <AppCheckbox v-model="pos.agregarIva" label="Agregar IVA" class="modo-check" />
                 </div>
 
-                <div class="mt-3 border-t border-dashed border-slate-600 pt-3">
-                    <div class="flex justify-between py-0.5 text-slate-400"><span>Subtotal</span><span>{{ money(pos.totales.subtotal) }}</span></div>
-                    <div class="my-2"><label :class="lblCls">Desc. Ticket (Bs)</label>
-                        <input type="number" step="any" min="0" :value="pos.ticket.descuento || 0" :class="inputCls" @change="pos.setDescuentoTicket($event.target.value)"></div>
-                    <div class="flex justify-between py-0.5 text-slate-400"><span>Descuento</span><span>- {{ money(pos.totales.descuento) }}</span></div>
-                    <div class="flex justify-between py-1 text-lg font-bold"><span>Total:</span><span>{{ money(pos.totales.total) }}</span></div>
-                    <p class="text-xs text-slate-400">{{ pos.totales.n }} producto(s) en la venta actual</p>
+                <div class="totales">
+                    <div class="totales__row"><span>Subtotal</span><span class="num">{{ money(pos.totales.subtotal) }}</span></div>
+                    <AppField label="Descuento del ticket (Bs)" class="mt-2">
+                        <AppInput
+                            type="number" step="any" min="0" inputmode="decimal"
+                            :model-value="pos.ticket.descuento || 0"
+                            @change="pos.setDescuentoTicket($event.target.value)"
+                        />
+                    </AppField>
+                    <div class="totales__row"><span>Descuento</span><span class="num">- {{ money(pos.totales.descuento) }}</span></div>
+                    <div class="totales__total"><span>Total</span><span class="num">{{ money(pos.totales.total) }}</span></div>
+                    <p class="totales__hint">{{ pos.totales.n }} producto(s) en la venta actual</p>
                 </div>
 
-                <button type="button" class="mt-3 w-full rounded-xl bg-emerald-600 py-3 font-bold text-white hover:brightness-110 disabled:opacity-50" :disabled="!pos.ticket.items.length" @click="mostrarCobrar = true">F12 - Cobrar</button>
-                <button type="button" class="mt-2 w-full rounded-lg border border-slate-600 px-3 py-2 text-sm font-bold" @click="pos.abrirPantallaCliente()">🖥 MONITOR CLIENTE</button>
-                <button type="button" class="mt-2 w-full rounded-lg border border-slate-600 px-3 py-2 text-sm font-bold" @click="reimprimirUltimo">🖨 Reimprimir Último Ticket</button>
-
-                <div class="mt-3 flex flex-col gap-2">
-                    <button type="button" class="rounded-lg border border-slate-600 px-3 py-2 text-sm font-bold" @click="abrirCotizaciones">📄 Cargar Cotización</button>
-                    <button type="button" class="rounded-lg border border-slate-600 px-3 py-2 text-sm font-bold" @click="mostrarGasto = true">💸 Registrar Gasto</button>
-                    <Link href="/cierre-caja" class="rounded-lg border border-slate-600 px-3 py-2 text-center text-sm font-bold">🔒 Cierre de Caja</Link>
-                    <Link href="/pos" class="rounded-lg border border-slate-600 px-3 py-2 text-center text-sm font-bold">🧾 Abrir POS Visual (F11)</Link>
+                <AppButton variant="success" size="xl" block :disabled="!pos.ticket.items.length" @click="mostrarCobrar = true">
+                    Cobrar (F12)
+                </AppButton>
+                <div class="acciones-secundarias">
+                    <AppButton variant="secondary" size="sm" block :icon="MonitorSmartphone" @click="pos.abrirPantallaCliente()">Monitor cliente</AppButton>
+                    <AppButton variant="secondary" size="sm" block :icon="Printer" @click="reimprimirUltimo">Reimprimir último</AppButton>
+                    <AppButton variant="secondary" size="sm" block :icon="FileText" @click="abrirCotizaciones">Cargar cotización</AppButton>
+                    <AppButton variant="secondary" size="sm" block :icon="Wallet" @click="mostrarGasto = true">Registrar gasto</AppButton>
+                    <AppButton as="link" href="/cierre-caja" variant="secondary" size="sm" block :icon="Lock">Cierre de caja</AppButton>
+                    <AppButton as="link" href="/pos" variant="secondary" size="sm" block :icon="Store">Abrir POS Visual (F11)</AppButton>
                 </div>
-            </div>
+            </aside>
         </div>
 
         <!-- Modales POS -->
@@ -381,116 +445,203 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onF12));
         <CobrarModal v-model="mostrarCobrar" :config="props.posConfig" :error-msg="errorCobro" :procesando="procesandoCobro" @confirmar="confirmarCobro" />
         <ClienteRapidoModal v-model="mostrarNuevoCliente" @creado="(c) => pos.asignarCliente(c)" />
 
-        <!-- Asignar cliente -->
-        <div v-if="mostrarAsignar" class="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/70 p-4" @click.self="mostrarAsignar = false">
-            <div class="mt-16 w-full max-w-md rounded-2xl border border-slate-700 bg-slate-800 p-6 text-slate-100">
-                <h3 class="mb-3 text-lg font-semibold">Asignar Venta a Cliente</h3>
-                <input v-model="qCliente" type="text" placeholder="Buscar cliente por nombre, NIT o celular…" :class="inputCls" @input="onEscribirCliente">
-                <div class="mt-2 max-h-72 overflow-auto rounded-xl border border-slate-600">
-                    <div v-for="c in resultadosClientes" :key="c.id" class="flex cursor-pointer items-center justify-between border-b border-slate-700 px-3 py-2 hover:bg-blue-500/10" @click="pos.asignarCliente(c); mostrarAsignar = false;">
-                        <span><b>{{ c.nombre }}</b><br><span class="text-xs text-slate-400">{{ c.telefono || '' }} · {{ c.rfc || '' }}</span></span>
-                        <span class="text-xs text-slate-400">Saldo {{ money(c.saldo_actual) }}</span>
-                    </div>
-                    <div v-if="!resultadosClientes.length" class="px-3 py-3 text-slate-400">Sin resultados. Usa “Nuevo Cliente”.</div>
-                </div>
-                <div class="mt-4 flex justify-end gap-2">
-                    <button type="button" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold text-white" @click="mostrarAsignar = false; mostrarNuevoCliente = true">+ Nuevo Cliente</button>
-                    <button type="button" class="rounded-lg border border-slate-600 px-4 py-2 text-sm font-bold" @click="mostrarAsignar = false">Cerrar</button>
-                </div>
-            </div>
-        </div>
-
-        <!-- Gasto rápido -->
-        <div v-if="mostrarGasto" class="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/70 p-4" @click.self="mostrarGasto = false">
-            <div class="mt-16 w-full max-w-md rounded-2xl border border-slate-700 bg-slate-800 p-6 text-slate-100">
-                <h3 class="mb-3 text-lg font-semibold">Registrar Gasto</h3>
-                <form @submit.prevent="gastoForm.post('/gastos', { preserveScroll: true, onSuccess: () => { mostrarGasto = false; gastoForm.reset(); } })">
-                    <div class="mb-3"><label :class="lblCls">Categoría</label>
-                        <select v-model="gastoForm.categoria_id" :class="inputCls"><option value="">General</option><option v-for="c in props.categoriasGasto" :key="c.id" :value="c.id">{{ c.nombre }}</option></select></div>
-                    <div class="mb-3"><label :class="lblCls">Concepto</label><input v-model="gastoForm.concepto" type="text" required placeholder="Descripción del gasto" :class="inputCls"></div>
-                    <div class="mb-3"><label :class="lblCls">Monto</label><input v-model="gastoForm.monto" type="number" step="any" min="0" required placeholder="0.00" :class="inputCls"></div>
-                    <label class="flex items-center gap-2 text-sm"><input v-model="gastoForm.afecta_caja" type="checkbox" class="h-4 w-4 accent-orange-500"> Descontar de caja</label>
-                    <div class="mt-4 flex justify-end gap-2">
-                        <button type="button" class="rounded-lg border border-slate-600 px-4 py-2 text-sm font-bold" @click="mostrarGasto = false">Cancelar</button>
-                        <button type="submit" :disabled="gastoForm.processing" class="rounded-lg bg-orange-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-60">Registrar Gasto</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-
-        <!-- Cargar cotización -->
-        <div v-if="mostrarCotizaciones" class="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/70 p-4" @click.self="mostrarCotizaciones = false">
-            <div class="mt-16 w-full max-w-md rounded-2xl border border-slate-700 bg-slate-800 p-6 text-slate-100">
-                <h3 class="mb-3 text-lg font-semibold">Cargar Cotización</h3>
-                <button v-for="c in listaCotizaciones" :key="c.id" type="button" class="mb-2 flex w-full items-center justify-between rounded-xl border border-slate-600 px-3 py-2.5 font-semibold hover:bg-slate-700" @click="elegirCotizacion(c.id)">
-                    <span>{{ c.folio || ('COT-' + c.id) }} · {{ c.cliente_nombre || 'Sin cliente' }}</span><b>{{ money(c.total) }}</b>
+        <AppModal v-model="mostrarAsignar" title="Asignar venta a cliente" size="sm">
+            <AppField label="Buscar cliente">
+                <AppInput v-model="qCliente" type="text" placeholder="Nombre, NIT o celular…" @input="onEscribirCliente">
+                    <template #prefix><Search :size="16" /></template>
+                </AppInput>
+            </AppField>
+            <div class="lista-resultados">
+                <button v-for="c in resultadosClientes" :key="c.id" type="button" class="lista-item" @click="pos.asignarCliente(c); mostrarAsignar = false;">
+                    <span class="lista-item__info">
+                        <b>{{ c.nombre }}</b>
+                        <span class="lista-item__meta">{{ c.telefono || '' }} · {{ c.rfc || '' }}</span>
+                    </span>
+                    <span class="lista-item__meta">Saldo {{ money(c.saldo_actual) }}</span>
                 </button>
-                <p v-if="!listaCotizaciones.length" class="py-4 text-center text-slate-400">No hay cotizaciones pendientes</p>
-                <div class="mt-3 flex justify-end"><button type="button" class="rounded-lg border border-slate-600 px-4 py-2 text-sm font-bold" @click="mostrarCotizaciones = false">Cerrar</button></div>
+                <p v-if="!resultadosClientes.length" class="lista-vacia">Sin resultados. Usa “Nuevo cliente”.</p>
             </div>
-        </div>
+            <template #footer>
+                <AppButton variant="secondary" @click="mostrarAsignar = false; mostrarNuevoCliente = true">+ Nuevo cliente</AppButton>
+                <AppButton variant="ghost" @click="mostrarAsignar = false">Cerrar</AppButton>
+            </template>
+        </AppModal>
 
-        <!-- Detalle de venta -->
-        <div v-if="mostrarDetalle && detalle" class="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-slate-950/70 p-4" @click.self="mostrarDetalle = false">
-            <div class="my-6 w-full max-w-3xl rounded-2xl border border-slate-700 bg-slate-800 p-6 text-slate-100">
-                <h3 class="mb-2 text-lg font-semibold">Detalle de Ticket #{{ detalle.id }}</h3>
-                <p class="text-sm text-slate-300">Cajero: {{ detalle.cajero_nombre || '' }} · Cliente: {{ detalle.cliente_nombre || 'Público General' }} · {{ detalle.created_at }}</p>
-                <p class="mb-3 text-sm text-slate-300">Método: <b>{{ detalle.metodo_pago }}</b> · Estado: <b>{{ detalle.estado }}</b>{{ detalle.nota ? ' · Nota: ' + detalle.nota : '' }}</p>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm">
-                        <thead><tr class="border-b border-slate-700 text-xs uppercase text-slate-400"><th class="px-2 py-2">Cant.</th><th class="px-2 py-2">Producto</th><th class="px-2 py-2">Precio</th><th class="px-2 py-2">Importe</th><th class="px-2 py-2">Devuelto</th><th class="px-2 py-2"></th></tr></thead>
-                        <tbody>
-                            <tr v-for="i in detalle.items" :key="i.id" class="border-b border-slate-700">
-                                <td class="px-2 py-2">{{ i.cantidad }}</td><td class="px-2 py-2">{{ i.descripcion }}</td>
-                                <td class="px-2 py-2">{{ money(i.precio_unitario) }}</td><td class="px-2 py-2">{{ money(i.importe) }}</td>
-                                <td class="px-2 py-2">{{ i.devuelto || 0 }}</td>
-                                <td class="px-2 py-2">
-                                    <button v-if="detalle.estado === 'completada' && Number(i.cantidad) > Number(i.devuelto || 0)" type="button" class="rounded-lg bg-orange-600 px-2 py-1 text-xs font-bold text-white" @click="abrirDevolucion(i)">Devolver</button>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-                <div class="mt-3 border-t border-dashed border-slate-600 pt-2 text-sm">
-                    <div class="flex justify-between"><span>Subtotal:</span><span>{{ money(detalle.subtotal) }}</span></div>
-                    <div class="flex justify-between"><span>Descuento:</span><span>- {{ money(detalle.descuento) }}</span></div>
-                    <div class="flex justify-between"><span>Devoluciones:</span><span class="text-red-400">- {{ money(detalle.total_devoluciones) }}</span></div>
-                    <div class="flex justify-between text-base font-bold"><span>TOTAL NETO:</span><span>{{ money(detalle.total_neto) }}</span></div>
-                </div>
-                <div class="mt-4 flex flex-wrap justify-end gap-2">
-                    <button v-if="detalle.estado === 'completada'" type="button" class="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white" @click="abrirCancelar">Cancelar venta completa</button>
-                    <button type="button" class="rounded-lg border border-slate-600 px-4 py-2 text-sm font-bold" @click="mostrarDetalle = false">Cerrar</button>
-                </div>
-            </div>
-        </div>
+        <AppModal v-model="mostrarGasto" title="Registrar gasto" size="sm">
+            <form id="gasto-rapido-form" @submit.prevent="guardarGasto">
+                <AppField label="Categoría" class="mb-3">
+                    <AppSelect v-model="gastoForm.categoria_id">
+                        <option value="">General</option>
+                        <option v-for="c in props.categoriasGasto" :key="c.id" :value="c.id">{{ c.nombre }}</option>
+                    </AppSelect>
+                </AppField>
+                <AppField label="Concepto" class="mb-3">
+                    <AppInput v-model="gastoForm.concepto" type="text" required placeholder="Descripción del gasto" />
+                </AppField>
+                <AppField label="Monto (Bs)" class="mb-3">
+                    <AppInput v-model="gastoForm.monto" type="number" step="any" min="0" required placeholder="0.00" />
+                </AppField>
+                <AppCheckbox v-model="gastoForm.afecta_caja" label="Descontar de caja" />
+            </form>
+            <template #footer>
+                <AppButton variant="ghost" @click="mostrarGasto = false">Cancelar</AppButton>
+                <AppButton type="submit" form="gasto-rapido-form" variant="danger" :loading="gastoForm.processing">Registrar gasto</AppButton>
+            </template>
+        </AppModal>
 
-        <!-- Devolución -->
-        <div v-if="mostrarDevolucion" class="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/70 p-4" @click.self="mostrarDevolucion = false">
-            <div class="mt-16 w-full max-w-md rounded-2xl border border-slate-700 bg-slate-800 p-6 text-slate-100">
-                <h3 class="mb-3 text-lg font-semibold">Registrar Devolución</h3>
-                <p v-if="errorAccion" class="mb-2 rounded-lg bg-red-500/10 p-2 text-sm font-semibold text-red-400">{{ errorAccion }}</p>
-                <p class="mb-2 text-sm text-slate-400">Cantidad máxima a devolver: <b>{{ devMax }}</b></p>
-                <label :class="lblCls">Cantidad</label><input v-model="devCantidad" type="number" step="any" min="0" :max="devMax" :class="inputCls">
-                <label class="mb-1 mt-3 block text-xs font-bold uppercase text-slate-400">Motivo</label><input v-model="devMotivo" type="text" placeholder="Motivo de la devolución" :class="inputCls">
-                <div class="mt-4 flex justify-end gap-2">
-                    <button type="button" class="rounded-lg border border-slate-600 px-4 py-2 text-sm font-bold" @click="mostrarDevolucion = false">Cancelar</button>
-                    <button type="button" class="rounded-lg bg-orange-600 px-4 py-2 text-sm font-bold text-white" @click="confirmarDevolucion">Confirmar Devolución</button>
-                </div>
+        <AppModal v-model="mostrarCotizaciones" title="Cargar cotización" size="sm">
+            <div class="lista-resultados">
+                <button v-for="c in listaCotizaciones" :key="c.id" type="button" class="lista-item" @click="elegirCotizacion(c.id)">
+                    <span class="lista-item__info">
+                        <b>{{ c.folio || ('COT-' + c.id) }}</b>
+                        <span class="lista-item__meta">{{ c.cliente_nombre || 'Sin cliente' }}</span>
+                    </span>
+                    <b class="num">{{ money(c.total) }}</b>
+                </button>
+                <p v-if="!listaCotizaciones.length" class="lista-vacia">No hay cotizaciones pendientes.</p>
             </div>
-        </div>
+            <template #footer>
+                <AppButton variant="ghost" @click="mostrarCotizaciones = false">Cerrar</AppButton>
+            </template>
+        </AppModal>
 
-        <!-- Cancelar venta -->
-        <div v-if="mostrarCancelar" class="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/70 p-4" @click.self="mostrarCancelar = false">
-            <div class="mt-16 w-full max-w-md rounded-2xl border border-slate-700 bg-slate-800 p-6 text-slate-100">
-                <h3 class="mb-2 text-lg font-semibold">Cancelar Venta Completa</h3>
-                <p class="mb-3 text-sm text-slate-400">Se repondrá el stock y se revertirán puntos/saldo. Los administradores no necesitan PIN (déjalo vacío).</p>
-                <p v-if="errorAccion" class="mb-2 rounded-lg bg-red-500/10 p-2 text-sm font-semibold text-red-400">{{ errorAccion }}</p>
-                <label :class="lblCls">PIN administrativo</label><input v-model="cancelPin" type="password" placeholder="PIN (si no eres Admin)" :class="inputCls">
-                <div class="mt-4 flex justify-end gap-2">
-                    <button type="button" class="rounded-lg border border-slate-600 px-4 py-2 text-sm font-bold" @click="mostrarCancelar = false">Cancelar</button>
-                    <button type="button" class="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white" @click="confirmarCancelacion">Sí, cancelar venta</button>
+        <AppModal v-model="mostrarDetalle" :title="detalle ? `Detalle de ticket #${detalle.id}` : 'Detalle de ticket'" size="lg">
+            <template v-if="detalle">
+                <p class="detalle-meta">Cajero: {{ detalle.cajero_nombre || '' }} · Cliente: {{ detalle.cliente_nombre || 'Público General' }} · {{ detalle.created_at }}</p>
+                <p class="detalle-meta">Método: <b>{{ detalle.metodo_pago }}</b> · Estado: <b>{{ detalle.estado }}</b>{{ detalle.nota ? ' · Nota: ' + detalle.nota : '' }}</p>
+                <AppTable :columns="columnasDetalle" :rows="detalle.items" dense>
+                    <template #cell-cantidad="{ row }"><span class="num">{{ row.cantidad }}</span></template>
+                    <template #cell-descripcion="{ row }">{{ row.descripcion }}</template>
+                    <template #cell-precio="{ row }"><span class="num">{{ money(row.precio_unitario) }}</span></template>
+                    <template #cell-importe="{ row }"><span class="num">{{ money(row.importe) }}</span></template>
+                    <template #cell-devuelto="{ row }"><span class="num">{{ row.devuelto || 0 }}</span></template>
+                    <template #cell-acciones="{ row }">
+                        <AppButton
+                            v-if="detalle.estado === 'completada' && Number(row.cantidad) > Number(row.devuelto || 0)"
+                            variant="danger" size="sm" @click="abrirDevolucion(row)"
+                        >Devolver</AppButton>
+                    </template>
+                </AppTable>
+                <div class="detalle-totales">
+                    <div class="totales__row"><span>Subtotal</span><span class="num">{{ money(detalle.subtotal) }}</span></div>
+                    <div class="totales__row"><span>Descuento</span><span class="num">- {{ money(detalle.descuento) }}</span></div>
+                    <div class="totales__row"><span>Devoluciones</span><span class="num text-danger-text">- {{ money(detalle.total_devoluciones) }}</span></div>
+                    <div class="totales__total"><span>Total neto</span><span class="num">{{ money(detalle.total_neto) }}</span></div>
                 </div>
-            </div>
-        </div>
+            </template>
+            <template #footer>
+                <AppButton v-if="detalle?.estado === 'completada'" variant="danger" @click="abrirCancelar">Cancelar venta completa</AppButton>
+                <AppButton variant="secondary" @click="mostrarDetalle = false">Cerrar</AppButton>
+            </template>
+        </AppModal>
+
+        <AppModal v-model="mostrarDevolucion" title="Registrar devolución" size="sm">
+            <p v-if="errorAccion" class="error-box">{{ errorAccion }}</p>
+            <p class="detalle-meta">Cantidad máxima a devolver: <b>{{ devMax }}</b></p>
+            <AppField label="Cantidad" class="mb-3">
+                <AppInput v-model="devCantidad" type="number" step="any" min="0" :max="devMax" />
+            </AppField>
+            <AppField label="Motivo">
+                <AppInput v-model="devMotivo" type="text" placeholder="Motivo de la devolución" />
+            </AppField>
+            <template #footer>
+                <AppButton variant="ghost" @click="mostrarDevolucion = false">Cancelar</AppButton>
+                <AppButton variant="danger" @click="confirmarDevolucion">Confirmar devolución</AppButton>
+            </template>
+        </AppModal>
+
+        <AppModal v-model="mostrarCancelar" title="Cancelar venta completa" size="sm">
+            <p class="detalle-meta">Se repondrá el stock y se revertirán puntos/saldo. Los administradores no necesitan PIN (déjalo vacío).</p>
+            <p v-if="errorAccion" class="error-box">{{ errorAccion }}</p>
+            <AppField label="PIN administrativo">
+                <AppInput v-model="cancelPin" type="password" placeholder="PIN (si no eres Admin)" />
+            </AppField>
+            <template #footer>
+                <AppButton variant="ghost" @click="mostrarCancelar = false">Cancelar</AppButton>
+                <AppButton variant="danger" @click="confirmarCancelacion">Sí, cancelar venta</AppButton>
+            </template>
+        </AppModal>
     </div>
 </template>
+
+<style scoped>
+.ticket-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
+.ticket-tab {
+    border: 1px solid var(--line-strong); background: var(--surface); color: var(--fg-2);
+    border-radius: 10px; padding: 8px 12px; font: inherit; font-size: 13px; font-weight: 700;
+    cursor: pointer; min-height: 38px;
+}
+.ticket-tab:hover { background: var(--surface-2); }
+.ticket-tab:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--ring); }
+.ticket-tab--active { background: var(--brand-solid); border-color: var(--brand-solid); color: var(--brand-fg); }
+
+.ventas-grid { display: grid; align-items: start; gap: 16px; }
+@media (min-width: 1280px) { .ventas-grid { grid-template-columns: minmax(0, 1fr) 370px; } }
+.ventas-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 16px; box-shadow: var(--shadow-sm); }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+.card-title { margin: 0; font-size: 15px; font-weight: 700; color: var(--fg); }
+.danger-ghost { color: var(--danger-text); }
+.danger-ghost:hover { background: var(--danger-soft); color: var(--danger-text); }
+
+.search-wrap { position: relative; }
+.search-results {
+    position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 30;
+    max-height: 320px; overflow-y: auto;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+    box-shadow: var(--shadow-lg); padding: 6px;
+}
+.search-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    width: 100%; text-align: left; padding: 9px 10px; border: 0; border-radius: 10px;
+    background: transparent; color: var(--fg); font: inherit; font-size: 13.5px; cursor: pointer;
+}
+.search-item:hover { background: var(--surface-2); }
+.search-item:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--ring); }
+.search-item__info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.search-item__meta { font-size: 11.5px; color: var(--muted); }
+
+.resumen-panel {
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg);
+    padding: 16px; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; gap: 8px;
+}
+@media (min-width: 1280px) { .resumen-panel { position: sticky; top: 82px; } }
+.cliente-btn { justify-content: flex-start; min-height: 44px; }
+.cliente-btn__txt { overflow: hidden; text-overflow: ellipsis; }
+.modos { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.modo {
+    flex: 1 1 130px; min-height: 40px; border-radius: 10px;
+    border: 1px solid var(--line-strong); background: var(--surface); color: var(--fg);
+    font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
+}
+.modo:hover { background: var(--surface-2); }
+.modo:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--ring); }
+.modo--activo { border-color: var(--warning); background: var(--warning-soft); color: var(--warning-fg); }
+.modo-check { flex: 1 1 130px; }
+.totales { border-top: 1px dashed var(--line); padding-top: 10px; }
+.totales__row { display: flex; justify-content: space-between; padding: 3px 0; color: var(--muted); font-size: 13.5px; }
+.totales__total { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 0 2px; font-size: 32px; font-weight: 800; letter-spacing: -0.02em; color: var(--fg); }
+.totales__hint { margin: 0; font-size: 12px; color: var(--muted); }
+.acciones-secundarias { display: flex; flex-direction: column; gap: 6px; }
+.lista-resultados { max-height: 280px; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; margin-top: 8px; }
+.lista-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%;
+    padding: 10px 12px; border: 0; border-bottom: 1px solid var(--line); background: transparent;
+    color: var(--fg); font: inherit; font-size: 13px; text-align: left; cursor: pointer;
+}
+.lista-item:last-child { border-bottom: 0; }
+.lista-item:hover { background: var(--surface-2); }
+.lista-item:focus-visible { outline: none; box-shadow: inset 0 0 0 3px var(--ring); }
+.lista-item__info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lista-item__meta { font-size: 11.5px; color: var(--muted); }
+.lista-vacia { margin: 0; padding: 14px; text-align: center; color: var(--muted); font-size: 13px; }
+.detalle-meta { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+.detalle-totales { margin-top: 12px; border-top: 1px dashed var(--line); padding-top: 10px; }
+.detalle-totales .totales__total { font-size: 18px; }
+.error-box {
+    margin: 0 0 10px; padding: 10px 12px; border-radius: 10px;
+    background: var(--danger-soft); color: var(--danger-text);
+    border: 1px solid var(--danger); font-size: 13px; font-weight: 700;
+}
+.num { font-variant-numeric: tabular-nums; }
+</style>
