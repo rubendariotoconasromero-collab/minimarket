@@ -85,7 +85,12 @@ class InventarioController extends Controller
             ->get(['id', 'producto_id', 'fecha_vencimiento', 'cantidad'])
             ->groupBy('producto_id');
 
-        $bajos = (clone $base)->where('p.usa_inventario', true)->whereColumn('ps.stock', '<=', 'ps.minimo')->where('ps.minimo', '>', 0)->count();
+        $bajos = (clone $base)
+            ->where('p.usa_inventario', true)
+            ->where('p.tipo_venta', '<>', 'paquete')
+            ->whereColumn('ps.stock', '<=', 'ps.minimo')
+            ->where('ps.minimo', '>', 0)
+            ->count();
 
         return Inertia::render('Inventario/Index', [
             'existencias' => $filas,
@@ -264,7 +269,10 @@ class InventarioController extends Controller
             $query->where('p.proveedor_id', $prov);
         }
         if ($filtro === 'low_stock') {
-            $query->where('p.usa_inventario', true)->whereColumn('ps.stock', '<=', 'ps.minimo')->where('ps.minimo', '>', 0);
+            $query->where('p.usa_inventario', true)
+                ->where('p.tipo_venta', '<>', 'paquete')
+                ->whereColumn('ps.stock', '<=', 'ps.minimo')
+                ->where('ps.minimo', '>', 0);
         } elseif ($filtro === 'expiring') {
             $meses = max(1, (int) ($this->configuracion->get('alerta_vencimiento_meses', '1', $sucursalId) ?: 1));
             $limite = now()->addMonths($meses)->toDateString();

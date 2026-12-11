@@ -88,6 +88,7 @@ class HandleInertiaRequests extends Middleware
                 ->where('ps.sucursal_id', $sucursalId)
                 ->where('p.activo', true)
                 ->where('p.usa_inventario', true)
+                ->where('p.tipo_venta', '<>', 'paquete')
                 ->whereColumn('ps.stock', '<=', 'ps.minimo')
                 ->where('ps.minimo', '>', 0)
                 ->count();

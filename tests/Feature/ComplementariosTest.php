@@ -10,6 +10,7 @@ use App\Models\Sucursal;
 use App\Models\User;
 use App\Models\Venta;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -174,6 +175,27 @@ class ComplementariosTest extends TestCase
         ])->assertRedirect(route('compras.index', ['tab' => 'ordenes']));
 
         $this->assertDatabaseHas('ordenes_compra', ['proveedor_id' => $prov->id, 'sucursal_id' => $this->sucursal->id]);
+    }
+
+    public function test_paquete_con_stock_cero_no_aparece_en_sugeridas_ni_alertas(): void
+    {
+        $paquete = $this->producto([
+            'descripcion' => 'Paquete Bajo ' . Str::random(5),
+            'tipo_venta' => 'paquete',
+        ]);
+        $this->stock->asegurarProductoSucursal($paquete->id, $this->sucursal->id);
+        DB::table('producto_sucursal')
+            ->where('producto_id', $paquete->id)->where('sucursal_id', $this->sucursal->id)
+            ->update(['minimo' => 1, 'maximo' => 10]);
+
+        $this->comoAdmin()->get('/compras')->assertInertia(fn (Assert $page) => $page
+            ->where('sugeridas', fn ($rows) => collect($rows)->pluck('id')->doesntContain($paquete->id)));
+
+        $this->comoAdmin()->get('/dashboard')->assertInertia(fn (Assert $page) => $page
+            ->where('alertas.stock_bajo', 0));
+
+        $this->comoAdmin()->get('/inventario?filter=low_stock')->assertInertia(fn (Assert $page) => $page
+            ->where('existencias.data', fn ($rows) => collect($rows)->pluck('id')->doesntContain($paquete->id)));
     }
 
     public function test_traslado_enviar_recibir_con_perdida_y_lotes(): void
