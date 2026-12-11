@@ -44,6 +44,42 @@ describe('AppInput', () => {
 });
 
 describe('AppCombobox', () => {
+    it('aplica el id solo al input (inheritAttrs:false)', async () => {
+        montar(AppCombobox, { id: 'buscarProducto', options: [] });
+        await nextTick();
+        const inputs = document.querySelectorAll('#buscarProducto');
+        expect(inputs.length).toBe(1);
+        expect(inputs[0].tagName).toBe('INPUT');
+    });
+
+    it('en modo remoto, Enter sin marcar opción emite submit-query; con ↓/Enter elige', async () => {
+        const enviados = [];
+        const elegidos = [];
+        montar(AppCombobox, {
+            options: [{ value: 'viejo', label: 'Resultado viejo' }],
+            filter: false,
+            'onSubmit-query': (q) => enviados.push(q),
+            onSelect: (op) => elegidos.push(op.value),
+        });
+        await nextTick();
+
+        const input = document.querySelector('input');
+        input.value = '2000123012507';
+        input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+        await nextTick();
+
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        await nextTick();
+        expect(elegidos).toEqual([]);
+        expect(enviados).toEqual(['2000123012507']);
+
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+        await nextTick();
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        await nextTick();
+        expect(elegidos).toEqual(['viejo']);
+    });
+
     it('se cierra al perder el foco', async () => {
         vi.useFakeTimers();
         montar(AppCombobox, {
@@ -99,6 +135,29 @@ describe('AppModal', () => {
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         await nextTick();
         expect(emisiones).toContain(false);
+    });
+
+    it('restaura el scroll con cierres en orden inverso (A y luego B)', async () => {
+        const crear = (titulo) => {
+            const contenedor = document.createElement('div');
+            document.body.appendChild(contenedor);
+            const app = createApp({ render: () => h(AppModal, { modelValue: true, title: titulo }) });
+            app.mount(contenedor);
+            return app;
+        };
+        const a = crear('A');
+        const b = crear('B');
+        await nextTick();
+        await nextTick();
+        expect(document.body.style.overflow).toBe('hidden');
+
+        a.unmount();
+        await nextTick();
+        expect(document.body.style.overflow).toBe('hidden');
+
+        b.unmount();
+        await nextTick();
+        expect(document.body.style.overflow).toBe('');
     });
 
     it('con dos modales abiertos, Escape cierra solo el de arriba', async () => {

@@ -1,7 +1,7 @@
 <script setup>
 import { X } from 'lucide-vue-next';
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
-import { pilaModales } from '../../lib/modalStack';
+import { pilaModales, registrarApertura, registrarCierre } from '../../lib/modalStack';
 
 const props = defineProps({
     modelValue: { type: Boolean, default: false },
@@ -17,9 +17,7 @@ const emit = defineEmits(['update:modelValue']);
 const instancia = Symbol('ui-modal');
 
 const panelRef = ref(null);
-const bloqueoOverflow = ref(false);
 let elementoPrevio = null;
-let overflowPrevio = '';
 
 function cerrar() { if (props.closable) emit('update:modelValue', false); }
 function cerrarForzado() { emit('update:modelValue', false); }
@@ -48,14 +46,7 @@ function onKeydown(e) {
 
 function alAbrir() {
     elementoPrevio = document.activeElement;
-    pilaModales.push(instancia);
-    if (pilaModales.length === 1) {
-        overflowPrevio = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-        bloqueoOverflow.value = true;
-    } else {
-        bloqueoOverflow.value = false;
-    }
+    registrarApertura(instancia);
     document.addEventListener('keydown', onKeydown);
     nextTick(() => {
         const objetivo = panelRef.value?.querySelector('input:not([type=hidden]), select, textarea') ?? enfocables()[0] ?? panelRef.value;
@@ -65,13 +56,7 @@ function alAbrir() {
 
 function alCerrar() {
     document.removeEventListener('keydown', onKeydown);
-    const idx = pilaModales.indexOf(instancia);
-    if (idx >= 0) pilaModales.splice(idx, 1);
-    // Liberar el scroll solo si este modal lo bloqueó y ya no queda ninguno abierto
-    if (bloqueoOverflow.value && pilaModales.length === 0) {
-        document.body.style.overflow = overflowPrevio;
-    }
-    bloqueoOverflow.value = false;
+    registrarCierre(instancia);
     if (elementoPrevio && typeof elementoPrevio.focus === 'function') elementoPrevio.focus();
 }
 
@@ -82,9 +67,8 @@ watch(() => props.modelValue, (open) => {
 
 onBeforeUnmount(() => {
     document.removeEventListener('keydown', onKeydown);
-    const idx = pilaModales.indexOf(instancia);
-    if (idx >= 0) pilaModales.splice(idx, 1);
     if (props.modelValue) alCerrar();
+    else registrarCierre(instancia);
 });
 </script>
 

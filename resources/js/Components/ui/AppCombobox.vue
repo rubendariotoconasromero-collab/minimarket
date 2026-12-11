@@ -1,6 +1,9 @@
 <script setup>
 import { Loader2 } from 'lucide-vue-next';
-import { computed, onBeforeUnmount, ref, useId, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, useAttrs, useId, watch } from 'vue';
+
+// class/style al contenedor; el resto (id, name, aria-*, listeners) solo al <input>.
+defineOptions({ inheritAttrs: false });
 
 const props = defineProps({
     options: { type: Array, default: () => [] }, // strings u objetos { value, label }
@@ -14,10 +17,19 @@ const props = defineProps({
 const emit = defineEmits(['select', 'submit-query', 'search', 'update:query']);
 const model = defineModel({ type: [String, Number], default: '' });
 
+const attrs = useAttrs();
 const abierto = ref(false);
 const consulta = ref('');
 const activo = ref(0);
+const elegidoManualmente = ref(false);
 const inputEl = ref(null);
+
+const claseContenedor = computed(() => attrs.class);
+const estiloContenedor = computed(() => attrs.style);
+const attrsControl = computed(() => {
+    const { class: _class, style: _style, ...resto } = attrs;
+    return resto;
+});
 const idBase = useId();
 const idLista = computed(() => `ui-cb-${String(idBase).replace(/[^a-zA-Z0-9_-]/g, '')}`);
 let timerBlur = null;
@@ -53,6 +65,9 @@ function elegir(op) {
 function alEscribir() {
     abierto.value = true;
     activo.value = 0;
+    // Tras una nueva búsqueda no hay opción "marcada": un Enter (p. ej. escaneo)
+    // no debe elegir un resultado viejo.
+    elegidoManualmente.value = false;
     emit('update:query', consulta.value);
     emit('search', consulta.value);
 }
@@ -61,6 +76,12 @@ function alEnfocar() {
     clearTimeout(timerBlur);
     abierto.value = true;
     activo.value = 0;
+    elegidoManualmente.value = false;
+}
+
+function marcarActivo(i) {
+    activo.value = i;
+    elegidoManualmente.value = true;
 }
 
 function alPerderFoco() {
@@ -72,13 +93,18 @@ function onKeydown(e) {
     if (e.key === 'ArrowDown') {
         e.preventDefault();
         abierto.value = true;
-        activo.value = Math.min(activo.value + 1, filtradas.value.length - 1);
+        marcarActivo(Math.min(activo.value + 1, filtradas.value.length - 1));
     } else if (e.key === 'ArrowUp') {
         e.preventDefault();
-        activo.value = Math.max(activo.value - 1, 0);
+        marcarActivo(Math.max(activo.value - 1, 0));
     } else if (e.key === 'Enter') {
         e.preventDefault();
-        if (abierto.value && filtradas.value[activo.value]) elegir(filtradas.value[activo.value]);
+        // Local: Enter toma la opción marcada (o la primera). Remoto (filter=false):
+        // solo elige si el usuario la marcó con ↑/↓ o el mouse tras la última búsqueda.
+        const puedeElegir = props.filter
+            ? abierto.value && !!filtradas.value[activo.value]
+            : elegidoManualmente.value && abierto.value && !!filtradas.value[activo.value];
+        if (puedeElegir) elegir(filtradas.value[activo.value]);
         else emit('submit-query', consulta.value);
     } else if (e.key === 'Escape') {
         abierto.value = false;
@@ -91,12 +117,13 @@ defineExpose({ focus: () => inputEl.value?.focus(), inputEl });
 </script>
 
 <template>
-    <div class="ui-combobox">
+    <div class="ui-combobox" :class="claseContenedor" :style="estiloContenedor">
         <span v-if="$slots.prefix" class="ui-combobox__prefix"><slot name="prefix" /></span>
         <input
             ref="inputEl"
             v-model="consulta"
             type="text"
+            v-bind="attrsControl"
             role="combobox"
             aria-autocomplete="list"
             aria-haspopup="listbox"
@@ -122,7 +149,7 @@ defineExpose({ focus: () => inputEl.value?.focus(), inputEl });
                 role="option" :aria-selected="i === activo"
                 class="ui-combobox__option" :class="{ 'ui-combobox__option--active': i === activo }"
                 @mousedown.prevent="elegir(op)"
-                @mouseenter="activo = i"
+                @mouseenter="marcarActivo(i)"
             >
                 <slot name="option" :option="op" :active="i === activo">{{ op.label }}</slot>
             </button>
