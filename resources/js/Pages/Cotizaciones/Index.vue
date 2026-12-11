@@ -5,9 +5,22 @@ export default { layout: AppLayout };
 
 <script setup>
 import { Link, router, useForm } from '@inertiajs/vue3';
+import { FileText, Minus, Plus, Printer, Search, Trash2, UserPlus } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import ClienteRapidoModal from '../../Components/pos/ClienteRapidoModal.vue';
+import AppBadge from '../../Components/ui/AppBadge.vue';
+import AppButton from '../../Components/ui/AppButton.vue';
+import AppField from '../../Components/ui/AppField.vue';
+import AppInput from '../../Components/ui/AppInput.vue';
+import AppPagination from '../../Components/ui/AppPagination.vue';
+import AppSelect from '../../Components/ui/AppSelect.vue';
+import AppTable from '../../Components/ui/AppTable.vue';
+import AppTabs from '../../Components/ui/AppTabs.vue';
+import AppTextarea from '../../Components/ui/AppTextarea.vue';
+import FilterBar from '../../Components/ui/FilterBar.vue';
+import PageHeader from '../../Components/ui/PageHeader.vue';
 import { buscarClientes, buscarProductos, money } from '../../lib/api';
+import { useConfirm } from '../../lib/useConfirm';
 
 const props = defineProps({
     tab: { type: String, default: 'nueva' },
@@ -19,8 +32,7 @@ const props = defineProps({
     ticketPie: { type: String, default: '¡Gracias por su compra!' },
 });
 
-const inputCls = 'w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 text-slate-100 outline-none focus:border-blue-500';
-const lblCls = 'mb-1 block text-xs font-bold uppercase tracking-wide text-slate-400';
+const { confirmar } = useConfirm();
 
 const q = ref(props.filtros.q ?? '');
 const limit = ref(props.filtros.limit ?? 10);
@@ -29,6 +41,10 @@ function filtrar() {
 }
 function pageUrl(n) {
     return '/cotizaciones?' + new URLSearchParams({ tab: 'historial', q: props.filtros.q ?? '', limit: props.filtros.limit ?? 10, page: n }).toString();
+}
+
+function imprimir() {
+    window.print();
 }
 
 // Constructor
@@ -89,8 +105,9 @@ function toggleMayoreo(idx, checked) {
     if (checked) { it.precio_anterior = it.precio; it.precio = it.precio_mayoreo; it.tipo_precio = 'mayoreo'; }
     else { it.tipo_precio = 'normal'; }
 }
-function cancelarEdicion() {
-    if (!confirm('¿Cancelar la edición de esta cotización?')) return;
+async function cancelarEdicion() {
+    const ok = await confirmar({ titulo: 'Cancelar edición', mensaje: '¿Cancelar la edición de esta cotización?', textoConfirmar: 'Sí, cancelar', tono: 'danger' });
+    if (!ok) return;
     items.value = [];
     clienteId.value = 0;
     clienteNombre.value = '';
@@ -105,16 +122,51 @@ function guardar() {
     })));
     form.post('/cotizaciones', { onSuccess: () => { items.value = []; } });
 }
+async function eliminarCotizacion(id) {
+    const ok = await confirmar({ titulo: 'Eliminar cotización', mensaje: '¿Eliminar esta cotización?', textoConfirmar: 'Sí, eliminar', tono: 'danger' });
+    if (ok) router.delete(`/cotizaciones/${id}`);
+}
+
+const tabs = [
+    { value: 'nueva', label: 'Nueva cotización', href: '/cotizaciones?tab=nueva' },
+    { value: 'historial', label: 'Historial', href: '/cotizaciones?tab=historial' },
+];
+const columnasHistorial = [
+    { key: 'folio', label: 'Folio' }, { key: 'fecha', label: 'Fecha' },
+    { key: 'cliente', label: 'Cliente' }, { key: 'total', label: 'Total', align: 'right' },
+    { key: 'vence', label: 'Vence' }, { key: 'estado', label: 'Estado' },
+    { key: 'acciones', label: 'Acciones', align: 'right' },
+];
+const columnasItems = [
+    { key: 'descripcion', label: 'Descripción' },
+    { key: 'precio', label: 'Precio unit. (editable)' },
+    { key: 'cantidad', label: 'Cantidad' },
+    { key: 'descuento', label: 'Descuento Bs' },
+    { key: 'importe', label: 'Importe', align: 'right' },
+    { key: 'acciones', label: '', align: 'right' },
+];
+const links = computed(() => {
+    const l = [];
+    if (props.historial.prev_page_url) l.push({ url: pageUrl(props.historial.current_page - 1), label: 'Anterior' });
+    l.push({ url: null, label: String(props.historial.current_page ?? 1), active: true });
+    if (props.historial.next_page_url) l.push({ url: pageUrl(props.historial.current_page + 1), label: 'Siguiente' });
+    return l;
+});
+
+function tonoEstado(estado) {
+    if (estado === 'pendiente') return 'warning';
+    if (estado === 'vendida') return 'success';
+    return 'gray';
+}
 </script>
 
 <template>
     <div>
-        <div v-if="props.cotVer" class="mb-4 rounded-2xl border border-slate-700 bg-slate-800 p-4">
-            <div class="flex flex-wrap items-center gap-2">
-                <h3 class="font-semibold">Cotización {{ props.cotVer.folio || ('COT-' + props.cotVer.id) }}</h3>
-                <span class="flex-1"></span>
-                <button type="button" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white" @click="window.print()">🖨 Guardar e Imprimir</button>
-                <Link href="/cotizaciones?tab=historial" class="rounded-lg border border-slate-600 px-3 py-1.5 text-xs font-bold">← Historial</Link>
+        <div v-if="props.cotVer" class="print-card">
+            <div class="print-card__head">
+                <h3 class="print-card__title">Cotización {{ props.cotVer.folio || ('COT-' + props.cotVer.id) }}</h3>
+                <AppButton variant="success" size="sm" :icon="Printer" @click="imprimir">Guardar e imprimir</AppButton>
+                <AppButton as="link" href="/cotizaciones?tab=historial" variant="secondary" size="sm">← Historial</AppButton>
             </div>
             <div id="ticketPrint" class="mx-auto mt-4 w-[80mm] bg-white p-3 text-xs text-slate-900">
                 <div class="text-center text-sm font-extrabold">{{ props.nombreNegocio }}</div>
@@ -140,146 +192,185 @@ function guardar() {
             </div>
         </div>
 
-        <div class="mb-5 rounded-2xl bg-gradient-to-r from-blue-800 via-blue-600 to-blue-500 p-5 text-white">
-            <h1 class="text-xl font-bold uppercase tracking-wide">Cotizaciones</h1>
-            <p class="text-sm text-blue-100">Genera cotizaciones para tus clientes y conviértelas en ventas fácilmente</p>
-        </div>
+        <PageHeader title="Cotizaciones" subtitle="Genera cotizaciones para tus clientes y conviértelas en ventas" :icon="FileText" />
 
-        <div class="mb-4 flex gap-2">
-            <Link href="/cotizaciones?tab=nueva" class="rounded-xl border border-slate-600 px-4 py-2 text-sm font-bold" :class="props.tab === 'nueva' ? 'bg-blue-600 text-white' : 'text-slate-300'">+ Nueva Cotización</Link>
-            <Link href="/cotizaciones?tab=historial" class="rounded-xl border border-slate-600 px-4 py-2 text-sm font-bold" :class="props.tab === 'historial' ? 'bg-blue-600 text-white' : 'text-slate-300'">Historial</Link>
-        </div>
+        <AppTabs mode="url" :model-value="props.tab" :tabs="tabs" />
 
         <template v-if="props.tab === 'historial'">
-            <form class="mb-4 flex flex-wrap items-center gap-2" @submit.prevent="filtrar">
-                <input v-model="q" type="text" placeholder="Buscar por folio o cliente…" class="min-w-[220px] max-w-sm flex-1 rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 text-slate-100 outline-none focus:border-blue-500">
-                <select v-model="limit" :class="inputCls" style="width:auto" @change="filtrar">
+            <FilterBar as-form @submit="filtrar">
+                <AppInput v-model="q" type="text" placeholder="Buscar por folio o cliente…" class="filtro-q" />
+                <AppSelect v-model="limit" class="filtro-mini" @change="filtrar">
                     <option :value="10">10</option><option :value="25">25</option><option :value="50">50</option><option :value="100">100</option>
-                </select>
-                <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2.5 font-bold text-white">Buscar</button>
-            </form>
+                </AppSelect>
+                <AppButton type="submit">Buscar</AppButton>
+            </FilterBar>
 
-            <div class="overflow-x-auto rounded-2xl border border-slate-700 bg-white/15">
-                <table class="w-full text-left text-sm">
-                    <thead><tr class="border-b border-slate-700 text-xs uppercase text-slate-400"><th class="px-3 py-2">Folio</th><th class="px-3 py-2">Fecha</th><th class="px-3 py-2">Cliente</th><th class="px-3 py-2">Total</th><th class="px-3 py-2">Vence</th><th class="px-3 py-2">Estado</th><th class="px-3 py-2">Acciones</th></tr></thead>
-                    <tbody>
-                        <tr v-for="c in props.historial.data" :key="c.id" class="border-b border-slate-700 hover:bg-blue-500/5">
-                            <td class="px-3 py-2 font-bold">{{ c.folio || ('COT-' + c.id) }}</td>
-                            <td class="px-3 py-2">{{ new Date(c.created_at).toLocaleDateString('es-BO') }}</td>
-                            <td class="px-3 py-2">{{ c.cliente_nombre || 'Sin cliente' }}</td>
-                            <td class="px-3 py-2 font-bold">{{ money(c.total) }}</td>
-                            <td class="px-3 py-2">{{ c.vence_at || '—' }}</td>
-                            <td class="px-3 py-2"><span class="rounded-full px-2 py-0.5 text-xs font-bold text-white" :class="c.estado === 'pendiente' ? 'bg-amber-500 text-slate-900' : c.estado === 'vendida' ? 'bg-emerald-600' : 'bg-slate-500'">{{ c.estado }}</span></td>
-                            <td class="whitespace-nowrap px-3 py-2">
-                                <Link :href="`/cotizaciones?tab=historial&id=${c.id}`" class="rounded-lg border border-slate-600 px-2 py-1 text-xs font-bold">Ver/Imprimir</Link>
-                                <template v-if="c.estado === 'pendiente'">
-                                    <Link :href="`/cotizaciones/${c.id}/vender`" method="post" as="button" class="ml-1 rounded-lg bg-emerald-600 px-2 py-1 text-xs font-bold text-white">Vender →</Link>
-                                    <Link :href="`/cotizaciones/${c.id}`" method="delete" as="button" class="ml-1 rounded-lg bg-red-600 px-2 py-1 text-xs font-bold text-white" @click="confirm('¿Eliminar esta cotización?') || $event.preventDefault()">✕</Link>
-                                </template>
-                            </td>
-                        </tr>
-                        <tr v-if="!props.historial.data?.length"><td colspan="7" class="px-3 py-8 text-center text-slate-400">No se encontraron cotizaciones.</td></tr>
-                    </tbody>
-                </table>
-                <div class="flex items-center justify-end gap-2 px-4 py-3 text-sm text-slate-400">
-                    <span>Mostrando {{ props.historial.current_page }} de {{ props.historial.last_page }} · Total {{ props.historial.total }}</span>
-                    <Link v-if="props.historial.prev_page_url" :href="pageUrl(props.historial.current_page - 1)" class="rounded-lg border border-slate-600 px-3 py-1.5 font-bold">Anterior</Link>
-                    <Link v-if="props.historial.next_page_url" :href="pageUrl(props.historial.current_page + 1)" class="rounded-lg border border-slate-600 px-3 py-1.5 font-bold">Siguiente</Link>
-                </div>
-            </div>
+            <section class="card">
+                <AppTable :columns="columnasHistorial" :rows="props.historial.data" dense empty-title="No se encontraron cotizaciones">
+                    <template #cell-folio="{ row }"><b>{{ row.folio || ('COT-' + row.id) }}</b></template>
+                    <template #cell-fecha="{ row }">{{ new Date(row.created_at).toLocaleDateString('es-BO') }}</template>
+                    <template #cell-cliente="{ row }">{{ row.cliente_nombre || 'Sin cliente' }}</template>
+                    <template #cell-total="{ row }"><b class="num">{{ money(row.total) }}</b></template>
+                    <template #cell-vence="{ row }">{{ row.vence_at || '—' }}</template>
+                    <template #cell-estado="{ row }"><AppBadge :tone="tonoEstado(row.estado)">{{ row.estado }}</AppBadge></template>
+                    <template #cell-acciones="{ row }">
+                        <span class="acciones">
+                            <AppButton as="link" :href="`/cotizaciones?tab=historial&id=${row.id}`" variant="secondary" size="sm">Ver / imprimir</AppButton>
+                            <template v-if="row.estado === 'pendiente'">
+                                <AppButton as="link" :href="`/cotizaciones/${row.id}/vender`" method="post" variant="success" size="sm">Vender →</AppButton>
+                                <AppButton variant="danger" size="sm" icon-only :icon="Trash2" aria-label="Eliminar cotización" @click="eliminarCotizacion(row.id)" />
+                            </template>
+                        </span>
+                    </template>
+                </AppTable>
+                <AppPagination :links="links" :from="props.historial.from ?? 0" :to="props.historial.to ?? 0" :total="props.historial.total ?? 0" />
+            </section>
         </template>
 
         <template v-else>
             <form @submit.prevent="guardar">
-                <div class="rounded-2xl border border-slate-700 bg-slate-800 p-5">
-                    <div class="relative mb-4 max-w-xl">
-                        <label :class="lblCls">Buscar Producto</label>
-                        <input v-model="buscar" type="text" placeholder="Buscar producto…" :class="inputCls" autocomplete="off" @input="onEscribir">
-                        <div v-if="mostrarResultados" class="absolute left-0 right-0 top-full z-30 mt-1 max-h-72 overflow-auto rounded-xl border border-slate-600 bg-slate-900 shadow-2xl">
-                            <div v-for="p in resultados" :key="p.id" class="flex cursor-pointer items-center justify-between border-b border-slate-700 px-3 py-2 hover:bg-blue-500/10" @click="agregarProducto(p)">
-                                <span><b>{{ p.descripcion }}</b><br><span class="text-xs text-slate-400">{{ p.codigo_barras || '' }}</span></span>
-                                <span class="font-bold text-emerald-400">{{ money(p.precio_venta) }}</span>
-                            </div>
-                            <div v-if="!resultados.length" class="px-3 py-3 text-slate-400">Sin resultados</div>
+                <section class="card">
+                    <div class="buscador">
+                        <AppField label="Buscar producto">
+                            <AppInput v-model="buscar" type="text" placeholder="Buscar producto…" autocomplete="off" @input="onEscribir">
+                                <template #prefix><Search :size="16" /></template>
+                            </AppInput>
+                        </AppField>
+                        <div v-if="mostrarResultados" class="resultados">
+                            <button v-for="p in resultados" :key="p.id" type="button" class="resultado" @click="agregarProducto(p)">
+                                <span class="resultado__info">
+                                    <b>{{ p.descripcion }}</b>
+                                    <span class="muted text-xs">{{ p.codigo_barras || '' }}</span>
+                                </span>
+                                <b class="num text-success-text">{{ money(p.precio_venta) }}</b>
+                            </button>
+                            <p v-if="!resultados.length" class="vacio">Sin resultados</p>
                         </div>
                     </div>
 
-                    <h3 class="mb-2 font-semibold">Productos Cotizados</h3>
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left text-sm">
-                            <thead><tr class="border-b border-slate-700 text-xs uppercase text-slate-400"><th class="px-2 py-2">Descripción</th><th class="px-2 py-2">Precio Unit. (Editable)</th><th class="px-2 py-2">Cantidad</th><th class="px-2 py-2">Descuento Bs</th><th class="px-2 py-2">Importe</th><th class="px-2 py-2"></th></tr></thead>
-                            <tbody>
-                                <tr v-for="(it, i) in items" :key="i" class="border-b border-slate-700">
-                                    <td class="px-2 py-2"><b>{{ it.descripcion }}</b> <span v-if="it.tipo_precio === 'mayoreo'" class="rounded bg-cyan-600 px-1.5 py-0.5 text-[10px] font-bold text-white">Por Mayor</span><br><span class="text-xs text-slate-400">{{ it.codigo_barras || '' }}</span></td>
-                                    <td class="px-2 py-2 whitespace-nowrap">
-                                        <input v-model="it.precio" type="number" step="any" min="0" class="w-28 rounded-lg border border-slate-600 bg-slate-900 px-2 py-1.5">
-                                        <label v-if="Number(it.precio_mayoreo) > 0" class="ml-2 text-xs"><input type="checkbox" :checked="it.tipo_precio === 'mayoreo'" class="accent-blue-500" @change="toggleMayoreo(i, $event.target.checked)"> Mayoreo ({{ money(it.precio_mayoreo) }})</label>
-                                    </td>
-                                    <td class="px-2 py-2 whitespace-nowrap">
-                                        <span class="inline-flex items-center gap-1">
-                                            <button type="button" class="rounded-lg border border-slate-600 px-2 py-1 font-bold" @click="cambiarCant(i, -1)">−</button>
-                                            <input v-model="it.cantidad" type="number" step="any" min="0" class="w-16 rounded-lg border border-slate-600 bg-slate-900 px-1 py-1 text-center">
-                                            <button type="button" class="rounded-lg border border-slate-600 px-2 py-1 font-bold" @click="cambiarCant(i, 1)">+</button>
-                                        </span>
-                                    </td>
-                                    <td class="px-2 py-2"><input v-model="it.descuento" type="number" step="any" min="0" class="w-24 rounded-lg border border-slate-600 bg-slate-900 px-2 py-1.5"></td>
-                                    <td class="px-2 py-2 font-bold">{{ money(it.cantidad * it.precio - (it.descuento || 0)) }}</td>
-                                    <td class="px-2 py-2"><button type="button" class="rounded-lg bg-red-600 px-2 py-1 text-xs font-bold text-white" @click="items.splice(i, 1)">✕ Quitar</button></td>
-                                </tr>
-                                <tr v-if="!items.length"><td colspan="6" class="px-2 py-8 text-center text-slate-400">No hay productos agregados a la cotización.</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
+                    <h3 class="card-title mt-4">Productos cotizados</h3>
+                    <AppTable :columns="columnasItems" :rows="items" dense empty-title="No hay productos agregados a la cotización">
+                        <template #cell-descripcion="{ row }">
+                            <b>{{ row.descripcion }}</b>
+                            <AppBadge v-if="row.tipo_precio === 'mayoreo'" tone="info">Por mayor</AppBadge>
+                            <br><span class="muted text-xs">{{ row.codigo_barras || '' }}</span>
+                        </template>
+                        <template #cell-precio="{ row }">
+                            <span class="precio-cell">
+                                <AppInput v-model="row.precio" type="number" step="any" min="0" class="w-28" :aria-label="`Precio de ${row.descripcion}`" />
+                                <label v-if="Number(row.precio_mayoreo) > 0" class="check-inline">
+                                    <input type="checkbox" :checked="row.tipo_precio === 'mayoreo'" class="check" @change="toggleMayoreo(items.indexOf(row), $event.target.checked)">
+                                    Mayoreo ({{ money(row.precio_mayoreo) }})
+                                </label>
+                            </span>
+                        </template>
+                        <template #cell-cantidad="{ row }">
+                            <span class="qty">
+                                <AppButton variant="secondary" size="sm" icon-only :icon="Minus" aria-label="Disminuir cantidad" @click="cambiarCant(items.indexOf(row), -1)" />
+                                <AppInput v-model="row.cantidad" type="number" step="any" min="0" class="w-16" :aria-label="`Cantidad de ${row.descripcion}`" />
+                                <AppButton variant="secondary" size="sm" icon-only :icon="Plus" aria-label="Aumentar cantidad" @click="cambiarCant(items.indexOf(row), 1)" />
+                            </span>
+                        </template>
+                        <template #cell-descuento="{ row }"><AppInput v-model="row.descuento" type="number" step="any" min="0" class="w-24" :aria-label="`Descuento de ${row.descripcion}`" /></template>
+                        <template #cell-importe="{ row }"><b class="num">{{ money(row.cantidad * row.precio - (row.descuento || 0)) }}</b></template>
+                        <template #cell-acciones="{ row }">
+                            <AppButton variant="danger" size="sm" icon-only :icon="Trash2" aria-label="Quitar producto" @click="items.splice(items.indexOf(row), 1)" />
+                        </template>
+                    </AppTable>
+                </section>
 
-                <div class="mt-4 grid gap-4 lg:grid-cols-2">
-                    <div class="rounded-2xl border border-slate-700 bg-slate-800 p-5">
-                        <h3 class="mb-3 font-semibold">Cliente</h3>
-                        <div class="relative mb-3">
-                            <label :class="lblCls">Buscar / Nombre del cliente</label>
-                            <input v-model="clienteNombre" type="text" placeholder="Buscar cliente o escribe el nombre…" :class="inputCls" autocomplete="off" @input="onEscribirCliente">
-                            <div v-if="mostrarResultadosClientes" class="absolute left-0 right-0 top-full z-30 mt-1 max-h-56 overflow-auto rounded-xl border border-slate-600 bg-slate-900 shadow-2xl">
-                                <div v-for="c in resultadosClientes" :key="c.id" class="cursor-pointer border-b border-slate-700 px-3 py-2 hover:bg-blue-500/10" @click="clienteId = c.id; clienteNombre = c.nombre; mostrarResultadosClientes = false;">
-                                    <b>{{ c.nombre }}</b> <span class="text-xs text-slate-400">{{ c.telefono || '' }} · {{ c.rfc || '' }}</span>
-                                </div>
-                                <div v-if="!resultadosClientes.length" class="px-3 py-3 text-slate-400">Sin cliente: queda como texto libre</div>
+                <div class="grid gap-4 lg:grid-cols-2 mt-4">
+                    <section class="card">
+                        <h3 class="card-title">Cliente</h3>
+                        <div class="buscador">
+                            <AppField label="Buscar / nombre del cliente">
+                                <AppInput v-model="clienteNombre" type="text" placeholder="Buscar cliente o escribe el nombre…" autocomplete="off" @input="onEscribirCliente">
+                                    <template #prefix><Search :size="16" /></template>
+                                </AppInput>
+                            </AppField>
+                            <div v-if="mostrarResultadosClientes" class="resultados">
+                                <button v-for="c in resultadosClientes" :key="c.id" type="button" class="resultado" @click="clienteId = c.id; clienteNombre = c.nombre; mostrarResultadosClientes = false;">
+                                    <b>{{ c.nombre }}</b>
+                                    <span class="muted text-xs">{{ c.telefono || '' }} · {{ c.rfc || '' }}</span>
+                                </button>
+                                <p v-if="!resultadosClientes.length" class="vacio">Sin cliente: queda como texto libre</p>
                             </div>
                         </div>
-                        <button type="button" class="mb-3 rounded-lg border border-slate-600 px-3 py-1.5 text-xs font-bold" @click="mostrarNuevoCliente = true">+ Nuevo Cliente</button>
-                        <div class="grid gap-3 sm:grid-cols-2">
-                            <div><label :class="lblCls">Vigencia (Días)</label><input v-model="form.vigencia_dias" type="number" min="1" :class="inputCls"></div>
-                            <div><label :class="lblCls">Descuento Global</label>
+                        <AppButton variant="secondary" size="sm" :icon="UserPlus" class="mt-2" @click="mostrarNuevoCliente = true">Nuevo cliente</AppButton>
+                        <div class="grid gap-3 sm:grid-cols-2 mt-3">
+                            <AppField label="Vigencia (días)"><AppInput v-model="form.vigencia_dias" type="number" min="1" /></AppField>
+                            <AppField label="Descuento global">
                                 <div class="flex gap-2">
-                                    <select v-model="form.descuento_tipo" class="w-24 rounded-xl border border-slate-600 bg-slate-900 px-2 py-2.5"><option value="monto">Bs</option><option value="porcentaje">%</option></select>
-                                    <input v-model="form.descuento_global" type="number" step="any" min="0" :class="inputCls">
-                                </div></div>
+                                    <AppSelect v-model="form.descuento_tipo" class="w-24">
+                                        <option value="monto">Bs</option><option value="porcentaje">%</option>
+                                    </AppSelect>
+                                    <AppInput v-model="form.descuento_global" type="number" step="any" min="0" />
+                                </div>
+                            </AppField>
                         </div>
-                        <div class="mt-3"><label :class="lblCls">Condiciones (Modificable)</label><textarea v-model="form.condiciones" rows="3" placeholder="Condiciones comerciales…" :class="inputCls"></textarea></div>
-                    </div>
+                        <AppField label="Condiciones (modificable)" class="mt-3">
+                            <AppTextarea v-model="form.condiciones" rows="3" placeholder="Condiciones comerciales…" />
+                        </AppField>
+                    </section>
 
-                    <div class="rounded-2xl border border-slate-700 bg-slate-800 p-5">
-                        <h3 class="mb-3 font-semibold">Resumen</h3>
-                        <div class="flex justify-between py-0.5 text-slate-300"><span>Subtotal:</span><span>{{ money(subtotal) }}</span></div>
-                        <div class="flex justify-between py-0.5 text-slate-300"><span>Descuento:</span><span>- {{ money(Math.min(descuentoCalc, Math.max(0, subtotal))) }}</span></div>
-                        <div class="flex justify-between border-t border-dashed border-slate-600 py-1 text-lg font-bold"><span>Total:</span><span class="text-emerald-400">{{ money(total) }}</span></div>
-                        <p v-if="form.errors.items_json" class="mt-2 text-sm text-red-400">{{ form.errors.items_json }}</p>
-                        <div class="mt-4 flex flex-wrap gap-2">
-                            <button type="submit" :disabled="form.processing || !items.length" class="rounded-xl bg-blue-600 px-5 py-2.5 font-bold text-white disabled:opacity-60">💾 Guardar e Imprimir</button>
-                            <button type="button" class="rounded-xl border border-slate-600 px-4 py-2.5 font-bold" @click="cancelarEdicion">Cancelar Edición</button>
+                    <section class="card">
+                        <h3 class="card-title">Resumen</h3>
+                        <div class="row"><span>Subtotal</span><span class="num">{{ money(subtotal) }}</span></div>
+                        <div class="row"><span>Descuento</span><span class="num">- {{ money(Math.min(descuentoCalc, Math.max(0, subtotal))) }}</span></div>
+                        <div class="row row--total"><span>Total</span><span class="num text-success-text">{{ money(total) }}</span></div>
+                        <p v-if="form.errors.items_json" class="error-text">{{ form.errors.items_json }}</p>
+                        <div class="flex flex-wrap gap-2 mt-4">
+                            <AppButton type="submit" :disabled="!items.length" :loading="form.processing">Guardar e imprimir</AppButton>
+                            <AppButton type="button" variant="secondary" @click="cancelarEdicion">Cancelar edición</AppButton>
                         </div>
-                    </div>
+                    </section>
                 </div>
             </form>
         </template>
 
         <ClienteRapidoModal v-model="mostrarNuevoCliente" @creado="(c) => { clienteId = c.id; clienteNombre = c.nombre; }" />
-
-        <style>
-            @media print {
-                body * { visibility: hidden; }
-                #ticketPrint, #ticketPrint * { visibility: visible; }
-                #ticketPrint { position: absolute; left: 0; top: 0; width: 80mm; }
-            }
-        </style>
     </div>
 </template>
+
+<style>
+@media print {
+    body:has(#ticketPrint) * { visibility: hidden; }
+    body:has(#ticketPrint) #ticketPrint,
+    body:has(#ticketPrint) #ticketPrint * { visibility: visible; }
+    body:has(#ticketPrint) #ticketPrint { position: absolute; left: 0; top: 0; width: 80mm; }
+}
+</style>
+
+<style scoped>
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 18px; box-shadow: var(--shadow-sm); min-width: 0; }
+.card-title { margin: 0 0 10px; font-size: 15px; font-weight: 700; }
+.print-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 16px; margin-bottom: 16px; box-shadow: var(--shadow-sm); }
+.print-card__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.print-card__title { margin: 0; font-size: 15px; font-weight: 700; flex: 1; }
+.filtro-q { min-width: 220px; flex: 1 1 240px; }
+.filtro-mini { width: 110px; }
+.buscador { position: relative; max-width: 560px; }
+.resultados {
+    position: absolute; left: 0; right: 0; top: 100%; z-index: 30; margin-top: 4px; max-height: 288px; overflow-y: auto;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-lg); padding: 6px;
+}
+.resultado {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%;
+    text-align: left; padding: 9px 10px; border: 0; border-radius: 8px;
+    background: transparent; color: var(--fg); font: inherit; font-size: 13px; cursor: pointer;
+}
+.resultado:hover { background: var(--surface-2); }
+.resultado__info { display: flex; flex-direction: column; gap: 2px; }
+.vacio { margin: 0; padding: 10px; color: var(--muted); font-size: 13px; }
+.acciones { display: inline-flex; gap: 4px; justify-content: flex-end; flex-wrap: wrap; }
+.precio-cell { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.check-inline { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--muted); }
+.check { width: 15px; height: 15px; accent-color: var(--brand); }
+.qty { display: inline-flex; align-items: center; gap: 4px; }
+.row { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; font-size: 13.5px; color: var(--muted); }
+.row--total { border-top: 1px dashed var(--line); margin-top: 6px; padding-top: 8px; font-size: 18px; font-weight: 800; color: var(--fg); }
+.muted { color: var(--muted); }
+.text-xs { font-size: 12px; }
+.num { font-variant-numeric: tabular-nums; }
+.error-text { color: var(--danger-text); font-size: 13px; font-weight: 700; }
+</style>
