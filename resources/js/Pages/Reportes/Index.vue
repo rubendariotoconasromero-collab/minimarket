@@ -9,9 +9,24 @@ import {
     ArcElement, BarElement, CategoryScale, Chart as ChartJS, Filler, Legend,
     LineElement, LinearScale, PointElement, Title, Tooltip,
 } from 'chart.js';
-import { computed, ref } from 'vue';
+import { BarChart3, Boxes, Download, Package, Printer, Receipt, TrendingUp, Wallet } from 'lucide-vue-next';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Bar, Doughnut, Line } from 'vue-chartjs';
+import AppButton from '../../Components/ui/AppButton.vue';
+import AppBadge from '../../Components/ui/AppBadge.vue';
+import AppField from '../../Components/ui/AppField.vue';
+import AppInput from '../../Components/ui/AppInput.vue';
+import AppModal from '../../Components/ui/AppModal.vue';
+import AppSelect from '../../Components/ui/AppSelect.vue';
+import AppTable from '../../Components/ui/AppTable.vue';
+import AppTabs from '../../Components/ui/AppTabs.vue';
+import FilterBar from '../../Components/ui/FilterBar.vue';
+import PageHeader from '../../Components/ui/PageHeader.vue';
+import StatCard from '../../Components/ui/StatCard.vue';
 import { apiGet, apiPost, money } from '../../lib/api';
+import { leerTokens } from '../../lib/chartTheme';
+import { useConfirm } from '../../lib/useConfirm';
+import { useUiStore } from '../../stores/ui';
 
 ChartJS.register(ArcElement, BarElement, CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler);
 
@@ -40,7 +55,9 @@ const props = defineProps({
     esAdmin: { type: Boolean, default: false },
 });
 
-const inputCls = 'rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 text-slate-100 outline-none focus:border-blue-600';
+const ui = useUiStore();
+const { confirmar } = useConfirm();
+
 const fPeriodo = ref(props.periodo);
 const fDesde = ref(props.desde);
 const fHasta = ref(props.hasta);
@@ -66,269 +83,391 @@ function urlExport(tipo) {
     }).toString();
 }
 
-const chartOpts = { responsive: true, plugins: { legend: { position: 'bottom' } } };
+// Tema reactivo: al cambiar html.light, los computed se recalculan y Chart.js repinta.
+const temaTick = ref(0);
+let observadorTema = null;
+onMounted(() => {
+    observadorTema = new MutationObserver(() => { temaTick.value += 1; });
+    observadorTema.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+});
+onBeforeUnmount(() => observadorTema?.disconnect());
+
+const tokens = computed(() => {
+    void temaTick.value;
+    return leerTokens();
+});
+
+function tooltipDinero(ctx) {
+    const valor = ctx.parsed?.y ?? ctx.parsed ?? ctx.raw ?? 0;
+    return `${ctx.label ?? ctx.dataset.label ?? ''}: ${money(valor)}`;
+}
+
+const chartOpts = computed(() => ({
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+        legend: { position: 'bottom', labels: { color: tokens.value.text2, boxWidth: 12, usePointStyle: true } },
+        tooltip: {
+            backgroundColor: tokens.value.text2, titleColor: '#fff', bodyColor: '#fff',
+            padding: 10, cornerRadius: 10, callbacks: { label: tooltipDinero },
+        },
+    },
+    scales: {
+        x: { ticks: { color: tokens.value.muted }, grid: { color: tokens.value.line }, border: { display: false } },
+        y: { ticks: { color: tokens.value.muted }, grid: { color: tokens.value.line }, border: { display: false } },
+    },
+}));
+
+const chartOptsDoughnut = computed(() => ({
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+        legend: { position: 'bottom', labels: { color: tokens.value.text2, boxWidth: 12, usePointStyle: true } },
+        tooltip: {
+            backgroundColor: tokens.value.text2, titleColor: '#fff', bodyColor: '#fff',
+            padding: 10, cornerRadius: 10, callbacks: { label: tooltipDinero },
+        },
+    },
+}));
+
 const chartMetodo = computed(() => ({
     labels: props.chart.metodoLabels,
-    datasets: [{ data: props.chart.metodoData, backgroundColor: ['#3b82f6', '#10b981', '#8b5cf6', '#f59e0b'] }],
+    datasets: [{ data: props.chart.metodoData, backgroundColor: [tokens.value.brand, tokens.value.success, tokens.value.violet, tokens.value.warning], borderWidth: 2, borderColor: tokens.value.surface }],
 }));
 const chartDepto = computed(() => ({
     labels: props.chart.deptoLabels,
-    datasets: [{ label: 'Ventas Bs', data: props.chart.deptoData, backgroundColor: '#3b82f6' }],
+    datasets: [{ label: 'Ventas Bs', data: props.chart.deptoData, backgroundColor: tokens.value.brand, borderRadius: 8 }],
 }));
 const chartGastos = computed(() => ({
     labels: props.chart.gastosLabels,
-    datasets: [{ data: props.chart.gastosData, backgroundColor: ['#ef4444', '#f59e0b', '#06b6d4', '#8b5cf6', '#10b981', '#64748b'] }],
+    datasets: [{ data: props.chart.gastosData, backgroundColor: [tokens.value.danger, tokens.value.warning, tokens.value.info, tokens.value.violet, tokens.value.success, tokens.value.muted], borderWidth: 2, borderColor: tokens.value.surface }],
 }));
 const chartHora = computed(() => ({
     labels: [...Array(24).keys()].map((h) => h + ':00'),
-    datasets: [{ label: 'Ventas Bs', data: props.chart.horaData, borderColor: '#3b82f6', backgroundColor: 'rgba(59,130,246,.18)', fill: true, tension: 0.35 }],
+    datasets: [{ label: 'Ventas Bs', data: props.chart.horaData, borderColor: tokens.value.brand, backgroundColor: tokens.value.brand + '2e', fill: true, tension: 0.35, pointRadius: 2 }],
 }));
 const chartComparativa = computed(() => ({
     labels: ['Ventas', 'Costo', 'Gastos', 'Ganancia', 'Devoluciones'],
-    datasets: [{ data: props.chart.comparativa, backgroundColor: ['#3b82f6', '#ef4444', '#f59e0b', '#10b981', '#8b5cf6'] }],
+    datasets: [{ data: props.chart.comparativa, backgroundColor: [tokens.value.brand, tokens.value.danger, tokens.value.warning, tokens.value.success, tokens.value.violet], borderRadius: 8 }],
 }));
 
-// Detalle de venta (pestaña Ventas): devolver/cancelar simples
+const tabs = [
+    { value: 'resumen', label: 'Resumen general', href: urlTab('resumen') },
+    { value: 'ventas', label: 'Reporte de ventas', href: urlTab('ventas') },
+    { value: 'vendidos', label: 'Productos vendidos', href: urlTab('vendidos') },
+    { value: 'qr', label: 'Pagos QR', href: urlTab('qr') },
+];
+
+// Detalle de venta y acciones
 const mostrarDetalle = ref(false);
 const detalle = ref(null);
 async function verDetalle(id) {
     mostrarDetalle.value = true;
     try { detalle.value = await apiGet(`/api/ventas/${id}`); } catch (_) { detalle.value = null; }
 }
-async function devolver(itemId, maximo) {
-    const cantTxt = prompt('Cantidad a devolver (máx ' + maximo + '):', String(maximo));
-    if (cantTxt === null) return;
-    const motivo = prompt('Motivo de la devolución:', '') || '';
+
+const mostrarDevolucion = ref(false);
+const devItemId = ref(null);
+const devMax = ref(0);
+const devCantidad = ref(0);
+const devMotivo = ref('');
+function abrirDevolucion(item) {
+    devItemId.value = item.id;
+    devMax.value = Number(item.cantidad) - Number(item.devuelto || 0);
+    devCantidad.value = devMax.value;
+    devMotivo.value = '';
+    mostrarDevolucion.value = true;
+}
+async function confirmarDevolucion() {
     try {
         const d = await apiPost(`/api/ventas/${detalle.value.id}/devoluciones`, {
-            venta_item_id: itemId, cantidad: parseFloat(cantTxt) || 0, motivo,
+            venta_item_id: devItemId.value, cantidad: parseFloat(devCantidad.value) || 0, motivo: devMotivo.value,
         });
-        alert('Devolución registrada: ' + money(d.monto));
+        ui.success('Devolución registrada: ' + money(d.monto));
+        mostrarDevolucion.value = false;
         mostrarDetalle.value = false;
         router.reload();
-    } catch (e) { alert(e.message); }
+    } catch (e) { ui.error(e.message); }
 }
-async function cancelarVenta(id) {
-    if (!confirm('¿Cancelar la venta completa?')) return;
-    const pin = prompt('PIN administrativo (vacío si eres Admin):', '') || '';
+
+const mostrarCancelar = ref(false);
+const cancelPin = ref('');
+async function abrirCancelar() {
+    const ok = await confirmar({ titulo: 'Cancelar venta', mensaje: '¿Cancelar la venta completa?', textoConfirmar: 'Sí, continuar', tono: 'danger' });
+    if (!ok) return;
+    cancelPin.value = '';
+    mostrarCancelar.value = true;
+}
+async function confirmarCancelacion() {
     try {
-        await apiPost(`/api/ventas/${id}/cancelar`, { pin: pin || null });
-        alert('Venta cancelada');
+        await apiPost(`/api/ventas/${detalle.value.id}/cancelar`, { pin: cancelPin.value || null });
+        ui.success('Venta cancelada');
+        mostrarCancelar.value = false;
         mostrarDetalle.value = false;
         router.reload();
-    } catch (e) { alert(e.message); }
+    } catch (e) { ui.error(e.message); }
 }
+
+const columnasVentas = [
+    { key: 'id', label: 'Ticket' }, { key: 'fecha', label: 'Fecha' },
+    { key: 'sucursal', label: 'Sucursal' }, { key: 'cajero', label: 'Cajero' },
+    { key: 'cliente', label: 'Cliente' }, { key: 'metodo', label: 'Método' },
+    { key: 'total', label: 'Total', align: 'right' }, { key: 'estado', label: 'Estado' },
+    { key: 'acciones', label: 'Acciones', align: 'right' },
+];
+const columnasVendidos = [
+    { key: 'codigo', label: 'Código' }, { key: 'producto', label: 'Producto' },
+    { key: 'cantidad', label: 'Cantidad', align: 'right' }, { key: 'costo', label: 'Costo', align: 'right' },
+    { key: 'ganancia', label: 'Ganancia', align: 'right' }, { key: 'total', label: 'Total', align: 'right' },
+];
+const columnasGanancia = [
+    { key: 'nombre', label: 'Departamento' }, { key: 'ganancia', label: 'Ganancia', align: 'right' },
+];
+const columnasRotacion = [
+    { key: 'nombre', label: 'Depto' }, { key: 'rotacion', label: 'Rotación', align: 'right' },
+];
+const columnasUsuario = [
+    { key: 'nombre', label: 'Usuario' }, { key: 'n', label: 'Ventas', align: 'right' },
+    { key: 'total', label: 'Total', align: 'right' },
+];
+const columnasMasVendidos = [
+    { key: 'pos', label: '#', align: 'right' }, { key: 'producto', label: 'Producto' },
+    { key: 'cantidad', label: 'Cantidad', align: 'right' }, { key: 'total', label: 'Total', align: 'right' },
+];
+const columnasQr = [
+    { key: 'qr_id', label: 'QR ID' }, { key: 'sucursal', label: 'Sucursal' },
+    { key: 'tipo', label: 'Tipo' }, { key: 'monto', label: 'Monto', align: 'right' },
+    { key: 'estado', label: 'Estado' }, { key: 'creado', label: 'Creado' },
+    { key: 'pagado', label: 'Pagado' },
+];
+const columnasDetalle = [
+    { key: 'cantidad', label: 'Cant.', align: 'right' }, { key: 'descripcion', label: 'Producto' },
+    { key: 'precio', label: 'Precio', align: 'right' }, { key: 'importe', label: 'Importe', align: 'right' },
+    { key: 'devuelto', label: 'Devuelto', align: 'right' }, { key: 'acciones', label: '', align: 'right' },
+];
 </script>
 
 <template>
     <div>
-        <div class="mb-5 rounded-2xl bg-gradient-to-r from-blue-800 via-blue-600 to-blue-500 p-5 text-white">
-            <h1 class="text-xl font-bold uppercase tracking-wide">Reportes</h1>
-            <p class="text-sm text-blue-100">Periodo: {{ props.desde }} → {{ props.hasta }}</p>
-        </div>
+        <PageHeader
+            title="Reportes"
+            :subtitle="`Periodo: ${props.desde} → ${props.hasta}`"
+            :icon="BarChart3"
+        />
 
-        <form class="mb-4 flex flex-wrap items-center gap-2" @submit.prevent="filtrar">
-            <select v-model="fPeriodo" :class="inputCls" style="width:auto" @change="filtrar">
+        <FilterBar as-form @submit="filtrar">
+            <AppSelect v-model="fPeriodo" class="filtro-sel" @change="filtrar">
                 <option value="hoy">Hoy</option><option value="semana">Semana</option>
-                <option value="mes">Mes</option><option value="custom">📅 Personalizado</option>
-            </select>
-            <input v-model="fDesde" type="date" :class="inputCls" style="width:auto">
-            <input v-model="fHasta" type="date" :class="inputCls" style="width:auto">
-            <select v-if="props.esAdmin" v-model="fSucursal" :class="inputCls" style="width:auto" @change="filtrar">
+                <option value="mes">Mes</option><option value="custom">Personalizado</option>
+            </AppSelect>
+            <AppInput v-model="fDesde" type="date" class="filtro-fecha" aria-label="Desde" />
+            <AppInput v-model="fHasta" type="date" class="filtro-fecha" aria-label="Hasta" />
+            <AppSelect v-if="props.esAdmin" v-model="fSucursal" class="filtro-sel" @change="filtrar">
                 <option :value="0">Todas las sucursales</option>
                 <option v-for="s in props.sucursales" :key="s.id" :value="s.id">{{ s.nombre }}</option>
-            </select>
-            <select v-model="fCajero" :class="inputCls" style="width:auto" @change="filtrar">
+            </AppSelect>
+            <AppSelect v-model="fCajero" class="filtro-sel" @change="filtrar">
                 <option :value="0">Todos los usuarios</option>
                 <option v-for="u in props.cajeros" :key="u.id" :value="u.id">{{ u.nombre }}</option>
-            </select>
-            <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2.5 font-bold text-white">Filtrar</button>
-        </form>
+            </AppSelect>
+            <AppButton type="submit">Filtrar</AppButton>
+        </FilterBar>
 
-        <div class="mb-4 flex flex-wrap gap-2">
-            <Link v-for="[k, label] in [['resumen', 'Resumen General'], ['ventas', 'Reporte de Ventas'], ['vendidos', 'Productos Vendidos'], ['qr', 'Pagos QR']]" :key="k"
-                :href="urlTab(k)" class="rounded-xl border border-slate-600 px-4 py-2 text-sm font-bold"
-                :class="props.tab === k ? 'border-blue-600 bg-blue-600 text-white' : 'text-slate-300 hover:bg-blue-500/5'">{{ label }}</Link>
-        </div>
+        <AppTabs mode="url" :model-value="props.tab" :tabs="tabs" />
 
         <template v-if="props.tab === 'resumen'">
-            <div class="mb-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <div class="rounded-2xl border border-slate-700 bg-slate-800 p-4"><div class="text-xs font-bold uppercase text-slate-400">Total Ventas</div><div class="mt-1 text-2xl font-bold">{{ money(props.kpis.total_ventas) }}</div><div class="text-xs text-slate-400">{{ props.kpis.n_ventas }} tickets en el periodo</div></div>
-                <div class="rounded-2xl border border-slate-700 bg-slate-800 p-4"><div class="text-xs font-bold uppercase text-slate-400">Costo de Productos</div><div class="mt-1 text-2xl font-bold text-red-400">{{ money(props.kpis.costo_vendido) }}</div><div class="text-xs text-slate-400">según costo actual</div></div>
-                <div class="rounded-2xl border border-slate-700 bg-slate-800 p-4"><div class="text-xs font-bold uppercase text-slate-400">Total Gastos</div><div class="mt-1 text-2xl font-bold text-red-400">{{ money(props.kpis.total_gastos) }}</div></div>
-                <div class="rounded-2xl border border-slate-700 bg-slate-800 p-4"><div class="text-xs font-bold uppercase text-slate-400">Ganancia Neta</div><div class="mt-1 text-2xl font-bold" :class="props.kpis.ganancia_neta >= 0 ? 'text-emerald-400' : 'text-red-400'">{{ money(props.kpis.ganancia_neta) }}</div><div class="text-xs text-slate-400">Ventas − Costos − Gastos − Devoluciones</div></div>
-                <div class="rounded-2xl border border-slate-700 bg-slate-800 p-4"><div class="text-xs font-bold uppercase text-slate-400">Valor Inventario (Costo)</div><div class="mt-1 text-2xl font-bold">{{ money(props.kpis.valor_inventario_costo) }}</div></div>
-                <div class="rounded-2xl border border-slate-700 bg-slate-800 p-4"><div class="text-xs font-bold uppercase text-slate-400">Valor Inventario (Venta)</div><div class="mt-1 text-2xl font-bold">{{ money(props.kpis.valor_inventario_venta) }}</div><div class="text-xs text-slate-400">Margen Potencial {{ money(props.kpis.margen_potencial) }}</div></div>
+            <div class="kpi-grid">
+                <StatCard label="Total ventas" :value="money(props.kpis.total_ventas)" :hint="`${props.kpis.n_ventas} tickets en el periodo`" :icon="TrendingUp" tone="brand" />
+                <StatCard label="Costo de productos" :value="money(props.kpis.costo_vendido)" hint="Según costo histórico congelado" :icon="Package" tone="danger" />
+                <StatCard label="Total gastos" :value="money(props.kpis.total_gastos)" :icon="Wallet" tone="danger" />
+                <StatCard label="Ganancia neta" :value="money(props.kpis.ganancia_neta)" hint="Ventas − costos − gastos − devoluciones" :icon="TrendingUp" :tone="props.kpis.ganancia_neta >= 0 ? 'success' : 'danger'" />
+                <StatCard label="Inventario (costo)" :value="money(props.kpis.valor_inventario_costo)" :icon="Boxes" />
+                <StatCard label="Inventario (venta)" :value="money(props.kpis.valor_inventario_venta)" :hint="`Margen potencial ${money(props.kpis.margen_potencial)}`" :icon="Receipt" />
             </div>
 
             <div class="grid gap-4 lg:grid-cols-2">
-                <div class="rounded-2xl border border-slate-700 bg-slate-800 p-5 shadow-sm"><h3 class="mb-3 font-semibold">Ventas por Método de Pago</h3><Doughnut :data="chartMetodo" :options="chartOpts" /></div>
-                <div class="rounded-2xl border border-slate-700 bg-slate-800 p-5 shadow-sm"><h3 class="mb-3 font-semibold">Ventas por Departamento</h3><Bar :data="chartDepto" :options="chartOpts" /></div>
-                <div class="rounded-2xl border border-slate-700 bg-slate-800 p-5">
-                    <h3 class="mb-3 font-semibold">Ganancia por Departamento</h3>
-                    <table class="w-full text-left text-sm">
-                        <thead><tr class="border-b border-slate-700 text-xs uppercase text-slate-400"><th class="py-2">Departamento</th><th class="py-2">Ganancia</th></tr></thead>
-                        <tbody>
-                            <tr v-for="r in props.gananciaDepto" :key="r.nombre" class="border-b border-slate-700"><td class="py-2">{{ r.nombre }}</td><td class="py-2 font-bold" :class="Number(r.t) < 0 ? 'text-red-400' : 'text-emerald-400'">{{ money(r.t) }}</td></tr>
-                            <tr v-if="!props.gananciaDepto.length"><td colspan="2" class="py-4 text-center text-slate-400">Sin datos</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-                <div class="rounded-2xl border border-slate-700 bg-slate-800 p-5 shadow-sm"><h3 class="mb-3 font-semibold">Gastos por Categoría</h3><Doughnut :data="chartGastos" :options="chartOpts" /></div>
-                <div class="rounded-2xl border border-slate-700 bg-slate-800 p-5">
-                    <h3 class="mb-2 font-semibold">Rotación de Inventarios (por Depto)</h3>
-                    <p class="mb-2 text-xs text-slate-400">Rotación = Costo Ventas / Valor Stock. &gt; 1: alta rotación. &lt; 1: rotación lenta.</p>
-                    <table class="w-full text-left text-sm">
-                        <thead><tr class="border-b border-slate-700 text-xs uppercase text-slate-400"><th class="py-2">Depto</th><th class="py-2">Rotación</th></tr></thead>
-                        <tbody>
-                            <tr v-for="r in props.rotacion" :key="r.nombre" class="border-b border-slate-700"><td class="py-2">{{ r.nombre }}</td><td class="py-2 font-bold">{{ r.rotacion }}</td></tr>
-                            <tr v-if="!props.rotacion.length"><td colspan="2" class="py-4 text-center text-slate-400">Sin datos</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-                <div class="rounded-2xl border border-slate-700 bg-slate-800 p-5 shadow-sm"><h3 class="mb-3 font-semibold">Ventas por Hora (Pico de Tráfico)</h3><Line :data="chartHora" :options="chartOpts" /></div>
-                <div class="rounded-2xl border border-slate-700 bg-slate-800 p-5">
-                    <h3 class="mb-1 font-semibold">Ticket Promedio</h3>
-                    <div class="text-2xl font-bold">{{ money(props.kpis.ticket_promedio) }}</div>
-                    <p class="text-xs text-slate-400">Promedio por venta · sobre {{ props.kpis.n_ventas }} ventas</p>
-                    <h3 class="mb-2 mt-4 font-semibold">Comparativa Financiera</h3>
-                    <Bar :data="chartComparativa" :options="chartOpts" />
-                </div>
-                <div class="rounded-2xl border border-slate-700 bg-slate-800 p-5">
-                    <h3 class="mb-3 font-semibold">Ventas por Usuario</h3>
-                    <table class="w-full text-left text-sm">
-                        <thead><tr class="border-b border-slate-700 text-xs uppercase text-slate-400"><th class="py-2">Usuario</th><th class="py-2">Ventas</th><th class="py-2">Total</th></tr></thead>
-                        <tbody>
-                            <tr v-for="r in props.porUsuario" :key="r.nombre" class="border-b border-slate-700"><td class="py-2 font-semibold">{{ r.nombre }}</td><td class="py-2">{{ r.n }}</td><td class="py-2">{{ money(r.t) }}</td></tr>
-                            <tr v-if="!props.porUsuario.length"><td colspan="3" class="py-4 text-center text-slate-400">Sin datos</td></tr>
-                        </tbody>
-                    </table>
-                    <h3 class="mb-1 mt-4 font-semibold">Tendencias y Proyección Mensual</h3>
-                    <p class="text-sm">Proyección: <b>{{ money(props.kpis.proyeccion_mensual) }}</b> / mes<br><span class="text-xs text-slate-400">* Promedio diario del periodo: {{ money(props.kpis.promedio_diario) }}/día ({{ props.kpis.dias_periodo }} días).</span></p>
-                </div>
-                <div class="rounded-2xl border border-slate-700 bg-slate-800 p-5">
-                    <h3 class="mb-3 font-semibold">Productos más vendidos</h3>
-                    <table class="w-full text-left text-sm">
-                        <thead><tr class="border-b border-slate-700 text-xs uppercase text-slate-400"><th class="py-2">#</th><th class="py-2">Producto</th><th class="py-2">Cantidad</th><th class="py-2">Total</th></tr></thead>
-                        <tbody>
-                            <tr v-for="(r, i) in props.masVendidos" :key="r.descripcion" class="border-b border-slate-700"><td class="py-2">{{ i + 1 }}</td><td class="py-2">{{ r.descripcion }}</td><td class="py-2 font-bold">{{ r.cant }}</td><td class="py-2">{{ money(r.t) }}</td></tr>
-                            <tr v-if="!props.masVendidos.length"><td colspan="4" class="py-4 text-center text-slate-400">Sin ventas en el periodo</td></tr>
-                        </tbody>
-                    </table>
-                </div>
+                <section class="card">
+                    <h3 class="card-title">Ventas por método de pago</h3>
+                    <div class="chart-box"><Doughnut :data="chartMetodo" :options="chartOptsDoughnut" /></div>
+                </section>
+                <section class="card">
+                    <h3 class="card-title">Ventas por departamento</h3>
+                    <div class="chart-box"><Bar :data="chartDepto" :options="chartOpts" /></div>
+                </section>
+                <section class="card">
+                    <h3 class="card-title">Ganancia por departamento</h3>
+                    <AppTable :columns="columnasGanancia" :rows="props.gananciaDepto" dense empty-title="Sin datos">
+                        <template #cell-ganancia="{ row }"><b class="num" :class="Number(row.t) < 0 ? 'text-danger-text' : 'text-success-text'">{{ money(row.t) }}</b></template>
+                    </AppTable>
+                </section>
+                <section class="card">
+                    <h3 class="card-title">Gastos por categoría</h3>
+                    <div class="chart-box"><Doughnut :data="chartGastos" :options="chartOptsDoughnut" /></div>
+                </section>
+                <section class="card">
+                    <h3 class="card-title">Rotación de inventarios (por depto)</h3>
+                    <p class="muted text-xs mb-2">Rotación = costo ventas / valor stock. &gt; 1: alta rotación. &lt; 1: rotación lenta.</p>
+                    <AppTable :columns="columnasRotacion" :rows="props.rotacion" dense empty-title="Sin datos">
+                        <template #cell-rotacion="{ row }"><b class="num">{{ row.rotacion }}</b></template>
+                    </AppTable>
+                </section>
+                <section class="card">
+                    <h3 class="card-title">Ventas por hora (pico de tráfico)</h3>
+                    <div class="chart-box"><Line :data="chartHora" :options="chartOpts" /></div>
+                </section>
+                <section class="card">
+                    <h3 class="card-title">Ticket promedio</h3>
+                    <div class="ticket-promedio num">{{ money(props.kpis.ticket_promedio) }}</div>
+                    <p class="muted text-xs">Promedio por venta · sobre {{ props.kpis.n_ventas }} ventas</p>
+                    <h3 class="card-title mt-4">Comparativa financiera</h3>
+                    <div class="chart-box chart-box--sm"><Bar :data="chartComparativa" :options="chartOpts" /></div>
+                </section>
+                <section class="card">
+                    <h3 class="card-title">Ventas por usuario</h3>
+                    <AppTable :columns="columnasUsuario" :rows="props.porUsuario" dense empty-title="Sin datos">
+                        <template #cell-nombre="{ row }"><b>{{ row.nombre }}</b></template>
+                        <template #cell-n="{ row }"><span class="num">{{ row.n }}</span></template>
+                        <template #cell-total="{ row }"><span class="num">{{ money(row.t) }}</span></template>
+                    </AppTable>
+                    <h3 class="card-title mt-4">Tendencias y proyección mensual</h3>
+                    <p class="text-sm">Proyección: <b>{{ money(props.kpis.proyeccion_mensual) }}</b> / mes</p>
+                    <p class="muted text-xs">Promedio diario del periodo: {{ money(props.kpis.promedio_diario) }}/día ({{ props.kpis.dias_periodo }} días).</p>
+                </section>
+                <section class="card">
+                    <h3 class="card-title">Productos más vendidos</h3>
+                    <AppTable :columns="columnasMasVendidos" :rows="props.masVendidos" dense empty-title="Sin ventas en el periodo">
+                        <template #cell-pos="{ row }"><span class="num">{{ props.masVendidos.indexOf(row) + 1 }}</span></template>
+                        <template #cell-producto="{ row }">{{ row.descripcion }}</template>
+                        <template #cell-cantidad="{ row }"><b class="num">{{ row.cant }}</b></template>
+                        <template #cell-total="{ row }"><span class="num">{{ money(row.t) }}</span></template>
+                    </AppTable>
+                </section>
             </div>
         </template>
 
         <template v-else-if="props.tab === 'ventas'">
-            <div class="rounded-2xl border border-slate-700 bg-slate-800 p-5">
-                <div class="mb-3 flex flex-wrap items-center gap-2">
-                    <h3 class="font-semibold">Reporte de Ventas</h3>
-                    <span class="flex-1"></span>
-                    <span class="text-xs text-slate-300">Ef: <b>{{ money(props.sumMetodo.efectivo) }}</b> · QR: {{ money(props.sumMetodo.qr) }} · Tarj: {{ money(props.sumMetodo.tarjeta) }} · Créd: {{ money(props.sumMetodo.credito) }} · <span class="text-red-400">Devoluciones: -{{ money(props.kpis.total_devoluciones) }}</span></span>
-                    <a :href="urlExport('exportar-ventas')" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white">⬇ Exportar CSV</a>
+            <section class="card">
+                <div class="card-head">
+                    <h3 class="card-title">Reporte de ventas</h3>
+                    <span class="muted text-xs">Ef: <b>{{ money(props.sumMetodo.efectivo) }}</b> · QR: {{ money(props.sumMetodo.qr) }} · Tarj: {{ money(props.sumMetodo.tarjeta) }} · Créd: {{ money(props.sumMetodo.credito) }} · <span class="text-danger-text">Devoluciones: -{{ money(props.kpis.total_devoluciones) }}</span></span>
+                    <AppButton as="a" :href="urlExport('exportar-ventas')" variant="success" size="sm" :icon="Download">Exportar CSV</AppButton>
                 </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm">
-                        <thead><tr class="border-b border-slate-700 text-xs uppercase text-slate-400"><th class="px-2 py-2">Ticket</th><th class="px-2 py-2">Fecha</th><th class="px-2 py-2">Sucursal</th><th class="px-2 py-2">Cajero</th><th class="px-2 py-2">Cliente</th><th class="px-2 py-2">Método</th><th class="px-2 py-2">Total</th><th class="px-2 py-2">Estado</th><th class="px-2 py-2">Acciones</th></tr></thead>
-                        <tbody>
-                            <tr v-for="v in props.ventasDetalle" :key="v.id" class="border-b border-slate-700 hover:bg-blue-500/5">
-                                <td class="px-2 py-2 font-bold">#{{ v.id }}</td>
-                                <td class="px-2 py-2">{{ new Date(v.created_at).toLocaleString('es-BO') }}</td>
-                                <td class="px-2 py-2">{{ v.sucursal }}</td><td class="px-2 py-2">{{ v.cajero }}</td>
-                                <td class="px-2 py-2">{{ v.cliente || 'Público General' }}</td>
-                                <td class="px-2 py-2"><span class="rounded bg-blue-600 px-2 py-0.5 text-xs font-bold text-white">{{ v.metodo_pago }}</span></td>
-                                <td class="px-2 py-2 font-bold">{{ money(v.total) }}</td>
-                                <td class="px-2 py-2"><span class="rounded-full px-2 py-0.5 text-xs font-bold text-white" :class="v.estado === 'completada' ? 'bg-emerald-600' : 'bg-red-600'">{{ v.estado }}</span></td>
-                                <td class="whitespace-nowrap px-2 py-2">
-                                    <button type="button" class="rounded-lg border border-slate-600 px-2 py-1 text-xs font-bold" @click="verDetalle(v.id)">Detalle</button>
-                                    <Link :href="`/facturas?ticket_print=${v.id}`" target="_blank" class="ml-1 rounded-lg border border-slate-600 px-2 py-1 text-xs font-bold">🖨</Link>
-                                </td>
-                            </tr>
-                            <tr v-if="!props.ventasDetalle.length"><td colspan="9" class="px-2 py-8 text-center text-slate-400">Sin ventas en el periodo</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+                <AppTable :columns="columnasVentas" :rows="props.ventasDetalle" dense empty-title="Sin ventas en el periodo">
+                    <template #cell-id="{ row }"><b>#{{ row.id }}</b></template>
+                    <template #cell-fecha="{ row }">{{ new Date(row.created_at).toLocaleString('es-BO') }}</template>
+                    <template #cell-sucursal="{ row }">{{ row.sucursal }}</template>
+                    <template #cell-cajero="{ row }">{{ row.cajero }}</template>
+                    <template #cell-cliente="{ row }">{{ row.cliente || 'Público General' }}</template>
+                    <template #cell-metodo="{ row }"><AppBadge tone="brand">{{ row.metodo_pago }}</AppBadge></template>
+                    <template #cell-total="{ row }"><b class="num">{{ money(row.total) }}</b></template>
+                    <template #cell-estado="{ row }"><AppBadge :tone="row.estado === 'completada' ? 'success' : 'danger'">{{ row.estado }}</AppBadge></template>
+                    <template #cell-acciones="{ row }">
+                        <span class="acciones">
+                            <AppButton variant="secondary" size="sm" @click="verDetalle(row.id)">Detalle</AppButton>
+                            <AppButton as="link" :href="`/facturas?ticket_print=${row.id}`" target="_blank" variant="secondary" size="sm" icon-only :icon="Printer" aria-label="Imprimir ticket" />
+                        </span>
+                    </template>
+                </AppTable>
+            </section>
         </template>
 
         <template v-else-if="props.tab === 'vendidos'">
-            <div class="rounded-2xl border border-slate-700 bg-slate-800 p-5">
-                <div class="mb-3 flex items-center gap-2">
-                    <h3 class="font-semibold">Productos Vendidos</h3>
-                    <span class="flex-1"></span>
-                    <a :href="urlExport('exportar-vendidos')" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white">⬇ Exportar</a>
+            <section class="card">
+                <div class="card-head">
+                    <h3 class="card-title">Productos vendidos</h3>
+                    <AppButton as="a" :href="urlExport('exportar-vendidos')" variant="success" size="sm" :icon="Download">Exportar</AppButton>
                 </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm">
-                        <thead><tr class="border-b border-slate-700 text-xs uppercase text-slate-400"><th class="px-2 py-2">Código</th><th class="px-2 py-2">Producto</th><th class="px-2 py-2">Cantidad</th><th class="px-2 py-2">Costo</th><th class="px-2 py-2">Ganancia</th><th class="px-2 py-2">Total</th></tr></thead>
-                        <tbody>
-                            <tr v-for="r in props.vendidosDetalle" :key="r.descripcion" class="border-b border-slate-700">
-                                <td class="px-2 py-2">{{ r.codigo_barras || '—' }}</td>
-                                <td class="px-2 py-2 font-semibold">{{ r.descripcion }}</td>
-                                <td class="px-2 py-2 font-bold">{{ r.cant }}</td>
-                                <td class="px-2 py-2">{{ money(r.costo) }}</td>
-                                <td class="px-2 py-2 font-bold" :class="Number(r.importe) - Number(r.costo) < 0 ? 'text-red-400' : 'text-emerald-400'">{{ money(Number(r.importe) - Number(r.costo)) }}</td>
-                                <td class="px-2 py-2 font-bold">{{ money(r.importe) }}</td>
-                            </tr>
-                            <tr v-if="!props.vendidosDetalle.length"><td colspan="6" class="px-2 py-8 text-center text-slate-400">Sin productos vendidos en el periodo</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+                <AppTable :columns="columnasVendidos" :rows="props.vendidosDetalle" dense empty-title="Sin productos vendidos en el periodo">
+                    <template #cell-codigo="{ row }">{{ row.codigo_barras || '—' }}</template>
+                    <template #cell-producto="{ row }"><b>{{ row.descripcion }}</b></template>
+                    <template #cell-cantidad="{ row }"><b class="num">{{ row.cant }}</b></template>
+                    <template #cell-costo="{ row }"><span class="num">{{ money(row.costo) }}</span></template>
+                    <template #cell-ganancia="{ row }">
+                        <b class="num" :class="Number(row.importe) - Number(row.costo) < 0 ? 'text-danger-text' : 'text-success-text'">{{ money(Number(row.importe) - Number(row.costo)) }}</b>
+                    </template>
+                    <template #cell-total="{ row }"><b class="num">{{ money(row.importe) }}</b></template>
+                </AppTable>
+            </section>
         </template>
 
         <template v-else>
-            <div class="mb-4 grid gap-4 sm:grid-cols-3">
-                <div v-for="s in props.qrStats" :key="s.estado" class="rounded-2xl border border-slate-700 bg-slate-800 p-4">
-                    <div class="text-xs font-bold uppercase text-slate-400">QR {{ s.estado }}</div>
-                    <div class="mt-1 text-2xl font-bold">{{ s.n }}</div>
-                    <div class="text-xs text-slate-400">{{ money(s.t) }}</div>
-                </div>
-                <div v-if="!props.qrStats.length" class="rounded-2xl border border-slate-700 bg-slate-800 p-4 text-slate-400">Sin movimientos QR en el periodo</div>
+            <div class="kpi-grid mb-4">
+                <StatCard v-for="s in props.qrStats" :key="s.estado" :label="`QR ${s.estado}`" :value="s.n" :hint="money(s.t)" :icon="Receipt" />
+                <StatCard v-if="!props.qrStats.length" label="Sin movimientos QR" value="—" hint="No hay pagos QR en el periodo" :icon="Receipt" />
             </div>
-            <div class="overflow-x-auto rounded-2xl border border-slate-700 bg-slate-800 p-5">
-                <h3 class="mb-3 font-semibold">Pagos QR del periodo</h3>
-                <table class="w-full text-left text-sm">
-                    <thead><tr class="border-b border-slate-700 text-xs uppercase text-slate-400"><th class="px-2 py-2">QR ID</th><th class="px-2 py-2">Sucursal</th><th class="px-2 py-2">Tipo</th><th class="px-2 py-2">Monto</th><th class="px-2 py-2">Estado</th><th class="px-2 py-2">Creado</th><th class="px-2 py-2">Pagado</th></tr></thead>
-                    <tbody>
-                        <tr v-for="q in props.qrDetalle" :key="q.id" class="border-b border-slate-700">
-                            <td class="px-2 py-2 text-xs text-slate-400">{{ q.qr_id }}</td>
-                            <td class="px-2 py-2">{{ q.sucursal }}</td><td class="px-2 py-2">{{ q.tipo }}</td>
-                            <td class="px-2 py-2 font-bold">{{ money(q.monto) }}</td>
-                            <td class="px-2 py-2"><span class="rounded-full px-2 py-0.5 text-xs font-bold text-white" :class="q.estado === 'pagado' ? 'bg-emerald-600' : 'bg-amber-500 text-black'">{{ q.estado }}</span></td>
-                            <td class="px-2 py-2">{{ new Date(q.created_at).toLocaleString('es-BO') }}</td>
-                            <td class="px-2 py-2">{{ q.paid_at ? new Date(q.paid_at).toLocaleString('es-BO') : '—' }}</td>
-                        </tr>
-                        <tr v-if="!props.qrDetalle.length"><td colspan="7" class="px-2 py-8 text-center text-slate-400">Sin pagos QR en el periodo</td></tr>
-                    </tbody>
-                </table>
-            </div>
+            <section class="card">
+                <h3 class="card-title">Pagos QR del periodo</h3>
+                <AppTable :columns="columnasQr" :rows="props.qrDetalle" dense empty-title="Sin pagos QR en el periodo">
+                    <template #cell-qr_id="{ row }"><span class="muted text-xs">{{ row.qr_id }}</span></template>
+                    <template #cell-sucursal="{ row }">{{ row.sucursal }}</template>
+                    <template #cell-tipo="{ row }">{{ row.tipo }}</template>
+                    <template #cell-monto="{ row }"><b class="num">{{ money(row.monto) }}</b></template>
+                    <template #cell-estado="{ row }"><AppBadge :tone="row.estado === 'pagado' ? 'success' : 'warning'">{{ row.estado }}</AppBadge></template>
+                    <template #cell-creado="{ row }">{{ new Date(row.created_at).toLocaleString('es-BO') }}</template>
+                    <template #cell-pagado="{ row }">{{ row.paid_at ? new Date(row.paid_at).toLocaleString('es-BO') : '—' }}</template>
+                </AppTable>
+            </section>
         </template>
 
-        <div v-if="mostrarDetalle" class="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-slate-950/70 p-4" @click.self="mostrarDetalle = false">
-            <div class="my-6 w-full max-w-3xl rounded-2xl border border-slate-700 bg-slate-800 p-6 text-slate-100">
-                <template v-if="detalle">
-                    <h3 class="mb-2 text-lg font-semibold">Detalle de Ticket #{{ detalle.id }}</h3>
-                    <p class="mb-3 text-sm text-slate-300">{{ detalle.cliente_nombre || 'Público General' }} · {{ detalle.metodo_pago }} · <b>{{ detalle.estado }}</b></p>
-                    <table class="w-full text-left text-sm">
-                        <thead><tr class="border-b border-slate-700 text-xs uppercase text-slate-400"><th class="px-2 py-2">Cant.</th><th class="px-2 py-2">Producto</th><th class="px-2 py-2">Precio</th><th class="px-2 py-2">Importe</th><th class="px-2 py-2">Devuelto</th><th class="px-2 py-2"></th></tr></thead>
-                        <tbody>
-                            <tr v-for="i in detalle.items" :key="i.id" class="border-b border-slate-700">
-                                <td class="px-2 py-2">{{ i.cantidad }}</td><td class="px-2 py-2">{{ i.descripcion }}</td>
-                                <td class="px-2 py-2">{{ money(i.precio_unitario) }}</td><td class="px-2 py-2">{{ money(i.importe) }}</td>
-                                <td class="px-2 py-2">{{ i.devuelto || 0 }}</td>
-                                <td class="px-2 py-2"><button v-if="detalle.estado === 'completada' && Number(i.cantidad) > Number(i.devuelto || 0)" type="button" class="rounded-lg bg-orange-600 px-2 py-1 text-xs font-bold text-white" @click="devolver(i.id, Number(i.cantidad) - Number(i.devuelto || 0))">Devolver</button></td>
-                            </tr>
-                        </tbody>
-                    </table>
-                    <div class="mt-3 flex justify-between text-base font-bold"><span>TOTAL NETO:</span><span>{{ money(detalle.total_neto) }}</span></div>
-                    <div class="mt-4 flex justify-end gap-2">
-                        <button v-if="detalle.estado === 'completada'" type="button" class="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white" @click="cancelarVenta(detalle.id)">Cancelar Venta Completa</button>
-                        <button type="button" class="rounded-lg border border-slate-600 px-4 py-2 text-sm font-bold" @click="mostrarDetalle = false">Cerrar</button>
-                    </div>
-                </template>
-                <p v-else class="py-6 text-center text-slate-400">Cargando…</p>
-            </div>
-        </div>
+        <AppModal v-model="mostrarDetalle" :title="detalle ? `Detalle de ticket #${detalle.id}` : 'Detalle de ticket'" size="lg">
+            <template v-if="detalle">
+                <p class="muted text-sm">{{ detalle.cliente_nombre || 'Público General' }} · {{ detalle.metodo_pago }} · <b>{{ detalle.estado }}</b></p>
+                <AppTable :columns="columnasDetalle" :rows="detalle.items" dense>
+                    <template #cell-cantidad="{ row }"><span class="num">{{ row.cantidad }}</span></template>
+                    <template #cell-precio="{ row }"><span class="num">{{ money(row.precio_unitario) }}</span></template>
+                    <template #cell-importe="{ row }"><span class="num">{{ money(row.importe) }}</span></template>
+                    <template #cell-devuelto="{ row }"><span class="num">{{ row.devuelto || 0 }}</span></template>
+                    <template #cell-acciones="{ row }">
+                        <AppButton
+                            v-if="detalle.estado === 'completada' && Number(row.cantidad) > Number(row.devuelto || 0)"
+                            variant="danger" size="sm" @click="abrirDevolucion(row)"
+                        >Devolver</AppButton>
+                    </template>
+                </AppTable>
+                <div class="total-neto"><span>Total neto</span><span class="num">{{ money(detalle.total_neto) }}</span></div>
+            </template>
+            <p v-else class="muted py-6 text-center">Cargando…</p>
+            <template #footer>
+                <AppButton v-if="detalle?.estado === 'completada'" variant="danger" @click="abrirCancelar">Cancelar venta completa</AppButton>
+                <AppButton variant="secondary" @click="mostrarDetalle = false">Cerrar</AppButton>
+            </template>
+        </AppModal>
+
+        <AppModal v-model="mostrarDevolucion" title="Registrar devolución" size="sm">
+            <p class="muted text-sm">Cantidad máxima a devolver: <b>{{ devMax }}</b></p>
+            <AppField label="Cantidad" class="mb-3"><AppInput v-model="devCantidad" type="number" step="any" min="0" :max="devMax" /></AppField>
+            <AppField label="Motivo"><AppInput v-model="devMotivo" type="text" placeholder="Motivo de la devolución" /></AppField>
+            <template #footer>
+                <AppButton variant="ghost" @click="mostrarDevolucion = false">Cancelar</AppButton>
+                <AppButton variant="danger" @click="confirmarDevolucion">Confirmar devolución</AppButton>
+            </template>
+        </AppModal>
+
+        <AppModal v-model="mostrarCancelar" title="Cancelar venta completa" size="sm">
+            <p class="muted text-sm">Se repondrá el stock y se revertirán puntos/saldo. Los administradores no necesitan PIN.</p>
+            <AppField label="PIN administrativo"><AppInput v-model="cancelPin" type="password" placeholder="PIN (si no eres Admin)" /></AppField>
+            <template #footer>
+                <AppButton variant="ghost" @click="mostrarCancelar = false">Cancelar</AppButton>
+                <AppButton variant="danger" @click="confirmarCancelacion">Sí, cancelar venta</AppButton>
+            </template>
+        </AppModal>
     </div>
 </template>
+
+<style scoped>
+.kpi-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin-bottom: 16px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 16px; box-shadow: var(--shadow-sm); min-width: 0; }
+.card-title { margin: 0 0 10px; font-size: 15px; font-weight: 700; }
+.card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+.card-head .card-title { margin: 0; }
+.chart-box { position: relative; height: 280px; }
+.chart-box--sm { height: 220px; }
+.ticket-promedio { font-size: 26px; font-weight: 800; color: var(--fg); }
+.filtro-sel { width: 175px; }
+.filtro-fecha { width: 160px; }
+.acciones { display: inline-flex; gap: 4px; justify-content: flex-end; }
+.total-neto { display: flex; justify-content: space-between; margin-top: 12px; border-top: 1px dashed var(--line); padding-top: 10px; font-size: 18px; font-weight: 800; }
+.muted { color: var(--muted); }
+.text-xs { font-size: 12px; }
+.num { font-variant-numeric: tabular-nums; }
+</style>
