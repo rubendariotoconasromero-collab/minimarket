@@ -1,0 +1,53 @@
+{
+  "resultados": [
+    {
+      "id": "Paso5-login",
+      "descripcion": "Login de producción sin credenciales demo y con nombre del negocio",
+      "ok": true,
+      "fallos": []
+    },
+    {
+      "id": "Paso5-dashboard",
+      "descripcion": "Dashboard vacío y menú con nombre del negocio",
+      "ok": true,
+      "fallos": []
+    },
+    {
+      "id": "Paso5-qr",
+      "descripcion": "QR deshabilitado y sin simulación en el cobro",
+      "ok": true,
+      "fallos": []
+    },
+    {
+      "id": "Paso5-producto",
+      "descripcion": "Crear producto desde Productos",
+      "ok": true,
+      "fallos": []
+    },
+    {
+      "id": "Paso5-caja-venta",
+      "descripcion": "Abrir caja, vender en efectivo y verificar QR sin simulación",
+      "ok": true,
+      "fallos": []
+    },
+    {
+      "id": "Paso5-cierre",
+      "descripcion": "Cerrar caja con arqueo",
+      "ok": true,
+      "fallos": []
+    },
+    {
+      "id": "Paso5-importar",
+      "descripcion": "Importar 3 productos desde CSV",
+      "ok": true,
+      "fallos": []
+    }
+  ],
+  "datos": {
+    "productoId": 1,
+    "turnoId": 1,
+    "ventaId": 1
+  },
+  "consola": [],
+  "red": []
+}

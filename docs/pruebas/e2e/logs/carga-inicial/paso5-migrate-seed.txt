@@ -1,0 +1,30 @@
+
+   INFO  Preparing database.  
+
+  Creating migration table .............................................................................. 25.48ms DONE
+
+   INFO  Running migrations.  
+
+  0001_01_01_000000_create_users_table .................................................................. 65.29ms DONE
+  0001_01_01_000001_create_cache_table .................................................................. 22.81ms DONE
+  0001_01_01_000002_create_jobs_table ................................................................... 56.04ms DONE
+  2026_12_10_000000_import_v1_schema ................................................................... 791.98ms DONE
+  2026_12_10_000001_create_stock_lotes_table ........................................................... 278.48ms DONE
+  2026_12_10_000002_add_stock_lote_id_to_movimientos_kardex ............................................. 91.18ms DONE
+  2026_12_10_000003_add_client_uuid_to_ventas ........................................................... 52.02ms DONE
+  2026_12_10_000004_add_costo_unitario_to_venta_items ................................................... 14.48ms DONE
+
+
+   INFO  Seeding database.  
+
+Carga inicial: produccion
+Base de datos: minimarket_prueba_produccion
+  Database\Seeders\ProduccionSeeder .......................................................................... RUNNING  
+Sucursal: Sucursal Principal Prueba (creada)
+Admin: adminprueba (creado)
+Configuración agregada: 38 clave(s).
+Categorías agregadas: 5 · Departamento General: creado
+Borra ADMIN_PASSWORD y PIN_ADMINISTRATIVO del .env después de la instalación.
+Carga tus productos desde Productos → Importar.
+  Database\Seeders\ProduccionSeeder ...................................................................... 219 ms DONE  
+

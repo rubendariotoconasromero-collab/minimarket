@@ -1,0 +1,14 @@
+
+   INFO  Seeding database.  
+
+Carga inicial: produccion
+Base de datos: minimarket_prueba_produccion
+  Database\Seeders\ProduccionSeeder .......................................................................... RUNNING  
+Sucursal: Sucursal Principal Prueba (reutilizada)
+Admin: adminprueba (ya existía, sin cambios)
+Configuración agregada: 0 clave(s).
+Categorías agregadas: 0 · Departamento General: ya existía
+Borra ADMIN_PASSWORD y PIN_ADMINISTRATIVO del .env después de la instalación.
+Carga tus productos desde Productos → Importar.
+  Database\Seeders\ProduccionSeeder ....................................................................... 32 ms DONE  
+

@@ -1,0 +1,25 @@
+
+   INFO  Seeding database.  
+
+
+   InvalidArgumentException 
+
+  No se cargan datos de prueba (usuarios admin/admin, demo/demo) en un entorno de producción.
+
+  at app\Support\CargaInicial.php:41
+     37▕             $modo = self::ALIASES[$normalizado];
+     38▕         }
+     39▕ 
+     40▕         if ($modo === 'desarrollo' && $appEnv === 'production') {
+  ➜  41▕             throw new InvalidArgumentException(
+     42▕                 'No se cargan datos de prueba (usuarios admin/admin, demo/demo) en un entorno de producción.'
+     43▕             );
+     44▕         }
+     45▕
+
+  1   database\seeders\DatabaseSeeder.php:13
+      App\Support\CargaInicial::modo()
+
+  2   vendor\laravel\framework\src\Illuminate\Container\BoundMethod.php:36
+      Database\Seeders\DatabaseSeeder::run()
+
