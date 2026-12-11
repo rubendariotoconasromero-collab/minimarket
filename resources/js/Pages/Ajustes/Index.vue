@@ -16,7 +16,9 @@ import AppInput from '../../Components/ui/AppInput.vue';
 import AppTable from '../../Components/ui/AppTable.vue';
 import AppTabs from '../../Components/ui/AppTabs.vue';
 import PageHeader from '../../Components/ui/PageHeader.vue';
+import { crearColaSecuencial } from '../../lib/colaSecuencial';
 import { useConfirm } from '../../lib/useConfirm';
+import { useUiStore } from '../../stores/ui';
 
 const props = defineProps({
     tab: { type: String, default: 'conteo' },
@@ -28,6 +30,8 @@ const props = defineProps({
 // ---------- Conteo físico por lote ----------
 const filas = ref([]);
 const formConteo = useForm({ motivo: 'Conteo físico', items_json: '[]' });
+const ui = useUiStore();
+const encolarEnter = crearColaSecuencial();
 
 async function buscarProductosEnVivo(texto) {
     try {
@@ -64,9 +68,15 @@ function agregarProducto(p) {
     }
 }
 
-async function onEnterBuscar(texto) {
+function onEnterBuscar(texto) {
+    const valor = String(texto ?? '').trim();
+    encolarEnter(() => procesarEnter(valor));
+}
+
+async function procesarEnter(texto) {
     const rows = await buscarProductosEnVivo(texto);
     if (rows[0]) agregarProducto(rows[0]);
+    else ui.warning(`No se encontró: ${texto}`);
 }
 
 function agregarLoteNuevo(productoId) {
@@ -144,6 +154,7 @@ const columnasDetalle = [
                 <AppField label="Escanea o busca productos para agregarlos al conteo físico">
                     <AppCombobox
                         :search="buscarProductosEnVivo"
+                        clear-on-submit
                         aria-label="Buscar producto"
                         placeholder="Buscar producto o escanear código…"
                         @select="agregarProducto"

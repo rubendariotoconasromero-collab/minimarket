@@ -56,4 +56,33 @@ describe('fix lector rápido', () => {
         await vi.advanceTimersByTimeAsync(1000);
         expect(procesados).toEqual(['775000000001', '775000000003', '775000000016']);
     });
+
+    it('dos códigos seguidos en el patrón Compras/Ajustes se procesan en orden', async () => {
+        vi.useFakeTimers();
+        const procesados = [];
+        const encolar = crearColaSecuencial();
+        const onSubmit = (texto) => {
+            encolar(async () => {
+                await new Promise((resolve) => setTimeout(resolve, 300));
+                procesados.push(texto);
+            });
+        };
+        montar(AppCombobox, {
+            search: async () => [],
+            clearOnSubmit: true,
+            'onSubmit-query': onSubmit,
+        });
+        await nextTick();
+
+        const input = document.querySelector('input');
+        for (const codigo of ['775000000001', '775000000003']) {
+            escribir(input, codigo);
+            input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+            await nextTick();
+        }
+
+        expect(input.value).toBe('');
+        await vi.advanceTimersByTimeAsync(700);
+        expect(procesados).toEqual(['775000000001', '775000000003']);
+    });
 });

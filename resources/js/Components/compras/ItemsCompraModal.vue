@@ -3,6 +3,8 @@ import { router } from '@inertiajs/vue3';
 import { Search, Trash2 } from 'lucide-vue-next';
 import { ref, watch } from 'vue';
 import { buscarProductos, money } from '../../lib/api';
+import { crearColaSecuencial } from '../../lib/colaSecuencial';
+import { useUiStore } from '../../stores/ui';
 import AppButton from '../ui/AppButton.vue';
 import AppCombobox from '../ui/AppCombobox.vue';
 import AppField from '../ui/AppField.vue';
@@ -22,9 +24,11 @@ const props = defineProps({
 });
 const emit = defineEmits(['update:modelValue']);
 
+const ui = useUiStore();
 const proveedorId = ref('');
 const notas = ref('');
 const items = ref([]);
+const encolarEnter = crearColaSecuencial();
 
 watch(() => props.modelValue, (open) => {
     if (open) {
@@ -47,9 +51,15 @@ function agregar(p) {
     });
 }
 
-async function onEnterBuscar(texto) {
+function onEnterBuscar(texto) {
+    const valor = String(texto ?? '').trim();
+    encolarEnter(() => procesarEnter(valor));
+}
+
+async function procesarEnter(texto) {
     const rows = await buscarProductos(texto, { limit: 15 });
     if (rows[0]) agregar(rows[0]);
+    else ui.warning(`No se encontró: ${texto}`);
 }
 
 function total() {
@@ -90,6 +100,7 @@ function cerrar() { emit('update:modelValue', false); }
                 <AppField label="Buscar producto">
                     <AppCombobox
                         :search="buscarProductosEnVivo"
+                        clear-on-submit
                         placeholder="Buscar / escanear…"
                         @select="agregar"
                         @submit-query="onEnterBuscar"
