@@ -3,11 +3,12 @@ import QRCode from 'qrcode';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { apiGet, apiPost, money } from '../../lib/api';
 import { usePosStore } from '../../stores/pos';
-
-const inputCls = 'w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 text-slate-100 outline-none focus:border-blue-500';
-const lblCls = 'mb-1 block text-xs font-bold uppercase tracking-wide text-slate-400';
-const btnCls = 'rounded-lg bg-blue-600 px-3 py-2 text-sm font-bold text-white hover:bg-blue-500';
-const btn2Cls = 'rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm font-bold hover:bg-slate-700';
+import AppBadge from '../ui/AppBadge.vue';
+import AppButton from '../ui/AppButton.vue';
+import AppCheckbox from '../ui/AppCheckbox.vue';
+import AppField from '../ui/AppField.vue';
+import AppInput from '../ui/AppInput.vue';
+import AppModal from '../ui/AppModal.vue';
 
 const props = defineProps({
     modelValue: { type: Boolean, default: false },
@@ -193,109 +194,148 @@ const metodos = [
     { k: 'credito', label: 'Crédito' },
 ];
 </script>
+
 <template>
-    <div v-if="props.modelValue" class="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-slate-950/70 p-4" @click.self="emit('update:modelValue', false)">
-        <div class="my-6 w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-800 p-6 text-slate-100">
-            <h3 class="mb-3 text-lg font-semibold">Cobrar venta</h3>
+    <AppModal
+        :model-value="props.modelValue"
+        title="Cobrar venta"
+        size="lg"
+        :closable="false"
+        @update:model-value="(v) => emit('update:modelValue', v)"
+    >
+        <div class="resumen">
+            <div class="resumen__row"><span>Subtotal</span><span class="num">{{ money(totales.subtotal) }}</span></div>
+            <div class="resumen__row"><span>Descuento</span><span class="num">- {{ money(totales.descuento) }}</span></div>
+            <div v-if="pos.agregarIva" class="resumen__row"><span>IVA ({{ props.config.iva_porcentaje }}%)</span><span class="num">{{ money(totalConIva - totales.total) }}</span></div>
+            <div v-if="descuentoPuntos > 0" class="resumen__row"><span>Puntos</span><span class="num">- {{ money(descuentoPuntos) }}</span></div>
+            <div class="resumen__total"><span>Total a cobrar</span><span class="num">{{ money(totalFinal) }}</span></div>
+        </div>
 
-            <div class="mb-3 border-b border-dashed border-slate-600 pb-3">
-                <div class="flex justify-between py-0.5 text-sm text-slate-400"><span>Subtotal</span><span>{{ money(totales.subtotal) }}</span></div>
-                <div class="flex justify-between py-0.5 text-sm text-slate-400"><span>Descuento</span><span>- {{ money(totales.descuento) }}</span></div>
-                <div v-if="pos.agregarIva" class="flex justify-between py-0.5 text-sm text-slate-400"><span>IVA ({{ props.config.iva_porcentaje }}%)</span><span>{{ money(totalConIva - totales.total) }}</span></div>
-                <div v-if="descuentoPuntos > 0" class="flex justify-between py-0.5 text-sm text-slate-400"><span>Puntos</span><span>- {{ money(descuentoPuntos) }}</span></div>
-                <div class="flex justify-between py-1 text-lg font-extrabold"><span>Total a cobrar</span><span>{{ money(totalFinal) }}</span></div>
-            </div>
+        <div class="checks">
+            <AppCheckbox v-model="pos.agregarIva" :label="`Agregar IVA del ${props.config.iva_porcentaje}% configurado al total`" />
+            <AppCheckbox
+                v-if="cliente && props.config.puntos_habilitado"
+                v-model="usarPuntos"
+                :label="`Usar puntos del cliente (${cliente.puntos || 0} pts)`"
+            />
+        </div>
 
-            <label class="flex items-center gap-2 py-1 text-sm">
-                <input v-model="pos.agregarIva" type="checkbox" class="h-4 w-4 accent-blue-500">
-                Agregar IVA del {{ props.config.iva_porcentaje }}% configurado al total
-            </label>
-            <label v-if="cliente && props.config.puntos_habilitado" class="flex items-center gap-2 py-1 text-sm">
-                <input v-model="usarPuntos" type="checkbox" class="h-4 w-4 accent-blue-500">
-                Usar puntos del cliente ({{ cliente.puntos || 0 }} pts)
-            </label>
+        <div class="metodos">
+            <button
+                v-for="m in metodos" :key="m.k" type="button"
+                class="metodo" :class="{ 'metodo--activo': metodo === m.k }"
+                @click="metodo = m.k"
+            >{{ m.label }}</button>
+        </div>
 
-            <div class="my-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
-                <button
-                    v-for="m in metodos" :key="m.k" type="button"
-                    class="rounded-xl border-2 px-2 py-2.5 text-sm font-bold"
-                    :class="metodo === m.k ? 'border-emerald-500 bg-emerald-600/20' : 'border-slate-600 bg-slate-900 hover:border-slate-400'"
-                    @click="metodo = m.k"
-                >{{ m.label }}</button>
-            </div>
-
-            <div v-if="metodo === 'efectivo'">
-                <label class="block">
-                    <span :class="lblCls">Monto recibido (Bs)</span>
-                    <input v-model="montoRecibido" type="number" placeholder="0.00" :class="inputCls">
-                </label>
-                <div class="mt-1 flex justify-between text-sm text-slate-400"><span>Cambio a entregar</span><b class="text-emerald-400">{{ money(cambio) }}</b></div>
-            </div>
-
-            <div v-else-if="metodo === 'qr'">
-                <div v-if="props.config.qr_estatico_payload" class="mb-3 flex justify-center gap-2">
-                    <button type="button" :class="tipoQr === 'dinamico' ? btnCls : btn2Cls" @click="tipoQr = 'dinamico'">QR Dinámico</button>
-                    <button type="button" :class="tipoQr === 'estatico' ? btnCls : btn2Cls" @click="tipoQr = 'estatico'">QR Estático</button>
-                </div>
-
-                <div v-if="tipoQr === 'estatico'" class="mb-3 rounded-xl border border-slate-700 bg-slate-900 p-4 text-center">
-                    <div class="font-bold">Escanea para pagar (monto libre)</div>
-                    <img v-if="qrImgEstatico" :src="qrImgEstatico" class="mx-auto my-2 rounded-lg bg-white p-1.5" width="220" alt="QR estático">
-                    <div class="text-2xl font-extrabold">{{ money(totalFinal) }}</div>
-                    <p class="mt-1 text-xs text-slate-400">QR fijo de sucursal · el cliente ingresa el monto al pagar</p>
-                    <button v-if="props.config.qr_simulado && !qrEstaticoPagado" type="button" class="mt-3 rounded-lg bg-red-600 px-3 py-2 text-sm font-bold text-white hover:bg-red-500" @click="simularEstatico">Simular pago (demo local)</button>
-                    <p v-else-if="qrEstaticoPagado" class="mt-2 font-bold text-emerald-400">¡Pago Autorizado!</p>
-                    <p v-else class="mt-2 text-xs text-slate-400">Verifica la acreditación en tu banco y confirma el cobro.</p>
-                </div>
-
-                <div v-else class="mb-3 rounded-xl border border-slate-700 bg-slate-900 p-4 text-center">
-                    <template v-if="qr">
-                        <div class="font-bold">Escanea para pagar</div>
-                        <img v-if="qrImg" :src="qrImg" class="mx-auto my-2 rounded-lg bg-white p-1.5" width="220" alt="QR de pago">
-                        <div class="break-all text-[11px] text-slate-400">{{ qr.payload }}</div>
-                        <div class="text-2xl font-extrabold">{{ money(qr.monto) }}</div>
-                        <span v-if="qr.simulado" class="mt-2 inline-block rounded-full bg-amber-500 px-2 py-0.5 text-xs font-bold text-slate-900">MODO SIMULADO LOCAL</span>
-                    </template>
-                    <p v-else class="text-slate-400">Genera un QR dinámico por el monto exacto de la venta.</p>
-                </div>
-
-                <div v-if="tipoQr === 'dinamico'" class="flex flex-wrap justify-center gap-2">
-                    <button type="button" :class="btnCls" @click="generarQr">Generar QR</button>
-                    <button type="button" :class="btn2Cls" @click="verificarQr">Re-verificar pago</button>
-                    <button v-if="qr?.simulado" type="button" class="rounded-lg bg-red-600 px-3 py-2 text-sm font-bold text-white hover:bg-red-500" @click="simularQr">Simular pago (demo local)</button>
-                </div>
-                <p v-if="tipoQr === 'dinamico'" class="mt-2 text-center text-sm font-semibold" :class="qr?.pagado ? 'text-emerald-400' : 'text-slate-400'">{{ qrEstado }}</p>
-            </div>
-
-            <div v-else-if="metodo === 'mixto'">
-                <div class="grid grid-cols-2 gap-3">
-                    <label class="block"><span :class="lblCls">Efectivo</span><input v-model="mix.efectivo" type="number" placeholder="0.00" :class="inputCls"></label>
-                    <label class="block"><span :class="lblCls">QR</span><input v-model="mix.qr" type="number" placeholder="0.00" :class="inputCls"></label>
-                    <label class="block"><span :class="lblCls">Tarjeta</span><input v-model="mix.tarjeta" type="number" placeholder="0.00" :class="inputCls"></label>
-                    <label class="block"><span :class="lblCls">Crédito</span><input v-model="mix.credito" type="number" placeholder="0.00" :class="inputCls"></label>
-                </div>
-                <div class="mt-1 flex justify-between text-sm text-slate-400"><span>Suma</span><b class="text-slate-100">{{ money(sumaMixta) }}</b></div>
-            </div>
-
-            <div v-else-if="metodo === 'tarjeta'" class="text-sm text-slate-400">
-                Procese el cobro en la terminal de tarjeta (POS del banco) y luego confirma.
-            </div>
-
-            <div v-else-if="metodo === 'credito'">
-                <p v-if="cliente" class="text-sm"><b>{{ cliente.nombre }}</b> — Límite: {{ money(cliente.limite_credito) }} | Saldo: {{ money(cliente.saldo_actual) }}</p>
-                <p v-else class="text-sm font-bold text-red-400">Sin cliente asignado: asigna un cliente antes de cobrar a crédito.</p>
-            </div>
-
-            <label class="mt-3 block">
-                <span :class="lblCls">Nota de venta (opcional)</span>
-                <input v-model="nota" type="text" placeholder="Referencia, nota…" :class="inputCls">
-            </label>
-            <p v-if="props.errorMsg" class="mt-2 text-sm font-bold text-red-400">{{ props.errorMsg }}</p>
-
-            <div class="mt-4 flex justify-end gap-2">
-                <button type="button" class="rounded-lg border border-slate-600 px-4 py-2 text-sm font-bold" @click="emit('update:modelValue', false)">Cancelar</button>
-                <button type="button" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-500 disabled:opacity-50" :disabled="!puedeConfirmar || props.procesando" @click="confirmar">{{ props.procesando ? 'Procesando…' : 'Confirmar cobro' }}</button>
+        <div v-if="metodo === 'efectivo'">
+            <AppField label="Monto recibido (Bs)">
+                <AppInput v-model="montoRecibido" type="number" step="any" min="0" inputmode="decimal" placeholder="0.00" />
+            </AppField>
+            <div class="cambio-row">
+                <span>Cambio a entregar</span>
+                <b class="num cambio-valor">{{ money(cambio) }}</b>
             </div>
         </div>
-    </div>
+
+        <div v-else-if="metodo === 'qr'">
+            <div v-if="props.config.qr_estatico_payload" class="qr-toggle">
+                <AppButton size="sm" :variant="tipoQr === 'dinamico' ? 'primary' : 'secondary'" @click="tipoQr = 'dinamico'">QR Dinámico</AppButton>
+                <AppButton size="sm" :variant="tipoQr === 'estatico' ? 'primary' : 'secondary'" @click="tipoQr = 'estatico'">QR Estático</AppButton>
+            </div>
+
+            <div v-if="tipoQr === 'estatico'" class="qr-box">
+                <div class="qr-titulo">Escanea para pagar (monto libre)</div>
+                <img v-if="qrImgEstatico" :src="qrImgEstatico" class="qr-img" width="220" alt="QR estático">
+                <div class="qr-monto num">{{ money(totalFinal) }}</div>
+                <p class="qr-hint">QR fijo de sucursal · el cliente ingresa el monto al pagar</p>
+                <AppButton v-if="props.config.qr_simulado && !qrEstaticoPagado" variant="danger" size="sm" class="mt-3" @click="simularEstatico">Simular pago (demo local)</AppButton>
+                <p v-else-if="qrEstaticoPagado" class="qr-ok">¡Pago Autorizado!</p>
+                <p v-else class="qr-hint">Verifica la acreditación en tu banco y confirma el cobro.</p>
+            </div>
+
+            <div v-else class="qr-box">
+                <template v-if="qr">
+                    <div class="qr-titulo">Escanea para pagar</div>
+                    <img v-if="qrImg" :src="qrImg" class="qr-img" width="220" alt="QR de pago">
+                    <div class="qr-payload">{{ qr.payload }}</div>
+                    <div class="qr-monto num">{{ money(qr.monto) }}</div>
+                    <AppBadge v-if="qr.simulado" tone="warning" class="mt-2">MODO SIMULADO LOCAL</AppBadge>
+                </template>
+                <p v-else class="qr-hint">Genera un QR dinámico por el monto exacto de la venta.</p>
+            </div>
+
+            <div v-if="tipoQr === 'dinamico'" class="qr-acciones">
+                <AppButton size="sm" @click="generarQr">Generar QR</AppButton>
+                <AppButton size="sm" variant="secondary" @click="verificarQr">Re-verificar pago</AppButton>
+                <AppButton v-if="qr?.simulado" size="sm" variant="danger" @click="simularQr">Simular pago (demo local)</AppButton>
+            </div>
+            <p v-if="tipoQr === 'dinamico'" class="qr-estado" :class="{ 'qr-estado--ok': qr?.pagado }">{{ qrEstado }}</p>
+        </div>
+
+        <div v-else-if="metodo === 'mixto'">
+            <div class="grid grid-cols-2 gap-3">
+                <AppField label="Efectivo"><AppInput v-model="mix.efectivo" type="number" step="any" min="0" placeholder="0.00" /></AppField>
+                <AppField label="QR"><AppInput v-model="mix.qr" type="number" step="any" min="0" placeholder="0.00" /></AppField>
+                <AppField label="Tarjeta"><AppInput v-model="mix.tarjeta" type="number" step="any" min="0" placeholder="0.00" /></AppField>
+                <AppField label="Crédito"><AppInput v-model="mix.credito" type="number" step="any" min="0" placeholder="0.00" /></AppField>
+            </div>
+            <div class="cambio-row"><span>Suma</span><b class="num">{{ money(sumaMixta) }}</b></div>
+        </div>
+
+        <div v-else-if="metodo === 'tarjeta'" class="nota">
+            Procese el cobro en la terminal de tarjeta (POS del banco) y luego confirma.
+        </div>
+
+        <div v-else-if="metodo === 'credito'">
+            <p v-if="cliente" class="text-sm"><b>{{ cliente.nombre }}</b> — Límite: {{ money(cliente.limite_credito) }} | Saldo: {{ money(cliente.saldo_actual) }}</p>
+            <p v-else class="text-sm nota nota--peligro">Sin cliente asignado: asigna un cliente antes de cobrar a crédito.</p>
+        </div>
+
+        <AppField label="Nota de venta (opcional)" class="mt-3">
+            <AppInput v-model="nota" type="text" placeholder="Referencia, nota…" />
+        </AppField>
+        <p v-if="props.errorMsg" class="nota nota--peligro mt-2">{{ props.errorMsg }}</p>
+
+        <template #footer>
+            <AppButton variant="ghost" @click="emit('update:modelValue', false)">Cancelar</AppButton>
+            <AppButton variant="success" size="lg" :disabled="!puedeConfirmar" :loading="props.procesando" @click="confirmar">Confirmar cobro</AppButton>
+        </template>
+    </AppModal>
 </template>
+
+<style scoped>
+.resumen { border-bottom: 1px dashed var(--line); padding-bottom: 10px; margin-bottom: 12px; }
+.resumen__row { display: flex; justify-content: space-between; padding: 3px 0; color: var(--muted); font-size: 13.5px; }
+.resumen__total { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 0 2px; font-size: 22px; font-weight: 800; color: var(--fg); }
+.num { font-variant-numeric: tabular-nums; }
+.checks { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+.metodos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0; }
+@media (min-width: 640px) { .metodos { grid-template-columns: repeat(5, 1fr); } }
+.metodo {
+    min-height: 48px; border-radius: 12px; border: 2px solid var(--line-strong);
+    background: var(--surface); color: var(--fg); font: inherit; font-weight: 700; font-size: 13px;
+    cursor: pointer; transition: border-color .15s, background .15s;
+}
+.metodo:hover { border-color: var(--muted); }
+.metodo:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--ring); }
+.metodo--activo { border-color: var(--success); background: var(--success-soft); color: var(--success-text); }
+
+.cambio-row { display: flex; justify-content: space-between; align-items: baseline; padding-top: 6px; font-size: 14px; color: var(--muted); }
+.cambio-valor { font-size: 18px; color: var(--success-text); }
+
+.qr-toggle { display: flex; justify-content: center; gap: 8px; margin-bottom: 12px; }
+.qr-box { border: 1px solid var(--line); background: var(--surface-sunken); border-radius: 16px; padding: 18px; text-align: center; margin-bottom: 12px; }
+.qr-titulo { font-weight: 700; color: var(--fg); }
+.qr-img { margin: 10px auto; border-radius: 10px; background: #fff; padding: 6px; }
+.qr-payload { margin: 8px 0; word-break: break-all; font-size: 11px; color: var(--muted); }
+.qr-monto { font-size: 26px; font-weight: 800; color: var(--fg); }
+.qr-hint { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+.qr-ok { margin-top: 8px; font-weight: 700; color: var(--success-text); }
+.qr-acciones { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
+.qr-estado { margin-top: 8px; text-align: center; font-size: 13.5px; font-weight: 700; color: var(--muted); }
+.qr-estado--ok { color: var(--success-text); }
+
+.nota { font-size: 13.5px; color: var(--muted); }
+.nota--peligro { font-weight: 700; color: var(--danger-text); }
+</style>
