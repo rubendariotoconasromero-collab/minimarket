@@ -1,11 +1,18 @@
 <script setup>
 import { useForm, usePage } from '@inertiajs/vue3';
+import { Eye, EyeOff, ShoppingCart } from 'lucide-vue-next';
+import { ref } from 'vue';
+import AppButton from '../../Components/ui/AppButton.vue';
+import AppCard from '../../Components/ui/AppCard.vue';
+import AppField from '../../Components/ui/AppField.vue';
+import AppInput from '../../Components/ui/AppInput.vue';
 
 const page = usePage();
 const form = useForm({
     usuario: '',
     contrasena: '',
 });
+const mostrarContrasena = ref(false);
 
 function submit() {
     form.post('/login', {
@@ -15,20 +22,21 @@ function submit() {
 </script>
 
 <template>
-    <div class="login-wrap">
+    <div class="login-shell">
         <div class="login-box">
-            <div class="login-logo">
-                <div class="icon">🛒</div>
-                <h1 style="font-size:30px">Minimarket POS</h1>
-                <p class="muted" style="margin:4px 0 0">Sistema de Punto de Venta</p>
+            <div class="login-brand">
+                <span class="login-brand__icon"><ShoppingCart :size="30" /></span>
+                <h1 class="login-brand__title">Minimarket POS</h1>
+                <p class="login-brand__sub">Sistema de punto de venta</p>
             </div>
-            <div class="card" style="padding:26px">
-                <h2 style="font-size:19px;margin-bottom:16px">Iniciar Sesión</h2>
-                <p v-if="page.props.flash?.success" class="alert success">{{ page.props.flash.success }}</p>
+
+            <AppCard class="login-card" :padding="false">
+                <h2 class="login-card__title">Iniciar sesión</h2>
+                <p v-if="page.props.flash?.success" class="login-alert">{{ page.props.flash.success }}</p>
+
                 <form @submit.prevent="submit">
-                    <div class="field">
-                        <label class="lbl" for="usuario">Usuario</label>
-                        <input
+                    <AppField label="Usuario" for-id="usuario" :error="form.errors.usuario" class="mb-4">
+                        <AppInput
                             id="usuario"
                             v-model="form.usuario"
                             type="text"
@@ -36,54 +44,83 @@ function submit() {
                             autofocus
                             autocomplete="username"
                             placeholder="Ingresa tu usuario"
-                        >
-                        <p v-if="form.errors.usuario" class="err">{{ form.errors.usuario }}</p>
-                    </div>
-                    <div class="field">
-                        <label class="lbl" for="contrasena">Contraseña</label>
-                        <input
-                            id="contrasena"
-                            v-model="form.contrasena"
-                            type="password"
-                            required
-                            autocomplete="current-password"
-                            placeholder="Ingresa tu contraseña"
-                        >
-                        <p v-if="form.errors.contrasena" class="err">{{ form.errors.contrasena }}</p>
-                    </div>
-                    <button type="submit" class="btn primary btn-block lg" :disabled="form.processing">
-                        {{ form.processing ? 'Ingresando…' : 'Iniciar Sesión' }}
-                    </button>
+                            :invalid="!!form.errors.usuario"
+                        />
+                    </AppField>
+
+                    <AppField label="Contraseña" for-id="contrasena" :error="form.errors.contrasena" class="mb-5">
+                        <div class="pass-wrap">
+                            <AppInput
+                                id="contrasena"
+                                v-model="form.contrasena"
+                                :type="mostrarContrasena ? 'text' : 'password'"
+                                required
+                                autocomplete="current-password"
+                                placeholder="Ingresa tu contraseña"
+                                :invalid="!!form.errors.contrasena"
+                                class="pass-input"
+                            />
+                            <button
+                                type="button"
+                                class="pass-toggle"
+                                :aria-label="mostrarContrasena ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                                @click="mostrarContrasena = !mostrarContrasena"
+                            >
+                                <EyeOff v-if="mostrarContrasena" :size="18" />
+                                <Eye v-else :size="18" />
+                            </button>
+                        </div>
+                    </AppField>
+
+                    <AppButton type="submit" size="lg" block :loading="form.processing">Iniciar sesión</AppButton>
                 </form>
-                <p class="muted small" style="margin-top:14px;text-align:center">
+
+                <p v-if="page.props.app?.esLocal" class="login-demo">
                     Demo local: <b>demo/demo</b> · <b>admin/admin</b> · Cajeros: <b>elias/elias</b>, <b>roger/roger</b>
                 </p>
-            </div>
-            <p class="muted small" style="text-align:center;margin-top:18px">Minimarket POS v1.0 — Sistema local (Laragon)</p>
+            </AppCard>
+
+            <p class="login-foot">Minimarket POS v1.0 — Sistema local</p>
         </div>
     </div>
 </template>
 
 <style scoped>
-.login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; background: #0f172a; color: #f8fafc; }
-.login-box { width: 100%; max-width: 420px; }
-.login-logo { text-align: center; margin-bottom: 22px; }
-.login-logo .icon { width: 64px; height: 64px; border-radius: 18px; background: #3b82f6; margin: 0 auto 12px; display: flex; align-items: center; justify-content: center; font-size: 30px; box-shadow: 0 14px 34px rgba(59,130,246,.35); }
-.login-logo h1 { margin: 0; }
-.card { background: #1e293b; border: 1px solid #334155; border-radius: 16px; }
-.card h2 { margin: 0; }
-.muted { color: #94a3b8; } .small { font-size: 12px; }
-.alert { border-radius: 12px; padding: 11px 14px; margin-bottom: 14px; font-weight: 600; }
-.alert.success { background: rgba(16,185,129,.15); border: 1px solid #10b981; color: #34d399; }
-.field { margin-bottom: 12px; }
-.lbl { display: block; font-size: 12px; font-weight: 700; color: #94a3b8; margin-bottom: 5px; text-transform: uppercase; letter-spacing: .04em; }
-input { background: #0f172a; border: 1px solid #334155; color: #f8fafc; border-radius: 11px; padding: 9px 12px; font: inherit; font-size: 13px; width: 100%; }
-input:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,.18); }
-.err { margin: 5px 0 0; font-size: 12px; color: #f87171; }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid transparent; border-radius: 11px; padding: 9px 15px; font-weight: 700; font-size: 13px; cursor: pointer; font-family: inherit; }
-.btn.primary { background: #3b82f6; border-color: #3b82f6; color: #fff; box-shadow: 0 6px 18px rgba(59,130,246,.25); }
-.btn.primary:hover { filter: brightness(1.12); }
-.btn.lg { padding: 13px 20px; font-size: 15px; }
-.btn-block { width: 100%; }
-.btn:disabled { opacity: .5; cursor: not-allowed; }
+.login-shell {
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    padding: 24px 16px;
+    background:
+        radial-gradient(700px 420px at 15% -10%, var(--brand-soft), transparent 60%),
+        radial-gradient(700px 420px at 90% 110%, var(--success-soft), transparent 60%),
+        var(--bg);
+    color: var(--fg);
+}
+.login-box { width: 100%; max-width: 410px; }
+.login-brand { text-align: center; margin-bottom: 24px; }
+.login-brand__icon {
+    width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 18px;
+    background: var(--brand-solid); color: var(--brand-fg);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: var(--shadow-lg);
+}
+.login-brand__title { margin: 0; font-size: 28px; font-weight: 750; letter-spacing: -0.02em; }
+.login-brand__sub { margin: 5px 0 0; font-size: 13.5px; color: var(--muted); }
+.login-card { padding: 28px; }
+.login-card__title { margin: 0 0 18px; font-size: 18px; font-weight: 700; }
+.login-alert {
+    margin: 0 0 14px; padding: 10px 14px; border-radius: 12px;
+    background: var(--success-soft); border: 1px solid var(--success); color: var(--success-text);
+    font-size: 13px; font-weight: 600;
+}
+.pass-wrap { position: relative; }
+.pass-input :deep(.ui-input) { padding-right: 44px; }
+.pass-toggle {
+    position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+    border: 0; background: transparent; color: var(--muted);
+    padding: 6px; border-radius: 8px; cursor: pointer; display: inline-flex;
+}
+.pass-toggle:hover { color: var(--fg); background: var(--surface-2); }
+.pass-toggle:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--ring); }
+.login-demo { margin: 16px 0 0; text-align: center; font-size: 12px; color: var(--muted); }
+.login-foot { margin-top: 18px; text-align: center; font-size: 12px; color: var(--muted); }
 </style>

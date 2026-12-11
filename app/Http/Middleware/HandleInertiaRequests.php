@@ -39,6 +39,9 @@ class HandleInertiaRequests extends Middleware
         }
 
         return array_merge(parent::share($request), [
+            'app' => [
+                'esLocal' => app()->isLocal(),
+            ],
             'auth' => [
                 'user' => $usuario ? [
                     'id' => $usuario->id,
