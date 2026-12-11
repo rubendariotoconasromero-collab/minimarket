@@ -4,6 +4,7 @@ export default { layout: AppLayout };
 </script>
 
 <script setup>
+import { CloudUpload, MonitorSmartphone, Package, ScanLine, Search, Star, Store } from 'lucide-vue-next';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import CantidadModal from '../../Components/pos/CantidadModal.vue';
 import CartTable from '../../Components/pos/CartTable.vue';
@@ -11,6 +12,14 @@ import ClienteRapidoModal from '../../Components/pos/ClienteRapidoModal.vue';
 import CobrarModal from '../../Components/pos/CobrarModal.vue';
 import PricePickerModal from '../../Components/pos/PricePickerModal.vue';
 import ScannerModal from '../../Components/pos/ScannerModal.vue';
+import AppBadge from '../../Components/ui/AppBadge.vue';
+import AppButton from '../../Components/ui/AppButton.vue';
+import AppField from '../../Components/ui/AppField.vue';
+import AppInput from '../../Components/ui/AppInput.vue';
+import AppSkeleton from '../../Components/ui/AppSkeleton.vue';
+import EmptyState from '../../Components/ui/EmptyState.vue';
+import PageHeader from '../../Components/ui/PageHeader.vue';
+import StatusBadge from '../../Components/ui/StatusBadge.vue';
 import { buscarClientes, buscarProductos, money } from '../../lib/api';
 import { usePosStore } from '../../stores/pos';
 import { useUiStore } from '../../stores/ui';
@@ -25,8 +34,6 @@ const props = defineProps({
 
 const page = usePage();
 const pos = usePosStore();
-const inputCls = 'w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 text-slate-100 outline-none focus:border-blue-500';
-
 const ui = useUiStore();
 function mostrarToast(msg, tipo = 'success') {
     if (tipo === 'error') ui.error(msg);
@@ -121,6 +128,14 @@ function onF12(e) {
     }
 }
 
+function stockProducto(p) {
+    if (!p.usa_inventario) return null;
+    const existencia = Number(p.existencia ?? 0);
+    if (existencia <= 0) return { label: 'Agotado', tone: 'danger' };
+    if (Number(p.minimo ?? 0) > 0 && existencia <= Number(p.minimo)) return { label: `Bajo · ${existencia}`, tone: 'warning' };
+    return { label: `Stock ${existencia}`, tone: 'gray' };
+}
+
 onMounted(() => {
     pos.inicializar(props.posConfig, 'sess_cajero_' + (page.props.auth?.user?.id ?? 1));
     cargarGrid();
@@ -132,93 +147,111 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onF12));
 
 <template>
     <div>
-        <div class="mb-4 flex flex-wrap items-center gap-3 rounded-2xl bg-gradient-to-r from-blue-800 via-blue-600 to-blue-500 p-5 text-white">
-            <div>
-                <h1 class="text-xl font-bold uppercase tracking-wide">POS Visual - {{ props.posConfig.nombre_negocio }}</h1>
-                <p class="text-sm text-blue-100">{{ page.props.sucursal?.nombre }} · {{ page.props.auth?.user?.nombre }}</p>
-            </div>
-            <div class="ml-auto flex flex-wrap items-center gap-2">
-                <button type="button" class="rounded-lg bg-white/15 px-3 py-2 text-sm font-bold hover:bg-white/25" @click="mostrarScanner = true">📷 Escanear</button>
-                <button type="button" class="rounded-lg bg-white/15 px-3 py-2 text-sm font-bold hover:bg-white/25" @click="pos.abrirPantallaCliente()">🖥 Pantalla Cliente</button>
-                <Link href="/ventas" class="rounded-lg bg-white/15 px-3 py-2 text-sm font-bold hover:bg-white/25">Ventas Clásicas</Link>
-                <span v-if="props.turnoAbierto" class="rounded-full bg-emerald-500 px-3 py-1.5 text-xs font-bold">CAJA ABIERTA</span>
-                <span v-else class="rounded-full bg-amber-500 px-3 py-1.5 text-xs font-bold text-slate-900">CAJA CERRADA</span>
-            </div>
-        </div>
+        <PageHeader
+            title="POS Visual"
+            :subtitle="`${props.posConfig.nombre_negocio} · ${page.props.sucursal?.nombre ?? ''} · ${page.props.auth?.user?.nombre ?? ''}`"
+            :icon="Store"
+        >
+            <template #actions>
+                <AppButton variant="secondary" size="sm" :icon="ScanLine" @click="mostrarScanner = true">Escanear</AppButton>
+                <AppButton variant="secondary" size="sm" :icon="MonitorSmartphone" @click="pos.abrirPantallaCliente()">Pantalla cliente</AppButton>
+                <AppButton as="link" href="/ventas" variant="secondary" size="sm">Ventas clásicas</AppButton>
+                <StatusBadge v-if="props.turnoAbierto" status="abierta" label="CAJA ABIERTA" />
+                <AppBadge v-else tone="warning">CAJA CERRADA</AppBadge>
+            </template>
+        </PageHeader>
 
-        <div class="grid items-start gap-4 xl:grid-cols-[1fr_380px]">
-            <div>
+        <div class="pos-grid">
+            <div class="pos-catalogo">
+                <AppInput v-model="q" type="text" size="lg" placeholder="Buscar producto por nombre o código…" @input="onEscribir">
+                    <template #prefix><Search :size="18" /></template>
+                </AppInput>
 
-                <input v-model="q" type="text" placeholder="🔎 Buscar producto por nombre o código…" :class="inputCls" @input="onEscribir">
-
-                <div class="my-3 flex flex-wrap gap-2">
-                    <button type="button" class="rounded-full border px-3 py-1.5 text-xs font-bold" :class="!modoSugeridos && deptoActivo === 0 ? 'border-blue-500 bg-blue-600 text-white' : 'border-slate-600 text-slate-300'" @click="modoSugeridos = false; deptoActivo = 0; cargarGrid();">Todos</button>
-                    <button type="button" class="rounded-full border px-3 py-1.5 text-xs font-bold" :class="modoSugeridos ? 'border-amber-500 bg-amber-500 text-slate-900' : 'border-slate-600 text-slate-300'" @click="modoSugeridos = true; cargarGrid();">⭐ Sugeridos / Más vendidos</button>
+                <div class="chips">
+                    <button type="button" class="chip" :class="{ 'chip--activo': !modoSugeridos && deptoActivo === 0 }" @click="modoSugeridos = false; deptoActivo = 0; cargarGrid();">Todos</button>
+                    <button type="button" class="chip" :class="{ 'chip--sugeridos': modoSugeridos }" @click="modoSugeridos = true; cargarGrid();">
+                        <Star :size="14" aria-hidden="true" /> Sugeridos / Más vendidos
+                    </button>
                     <button
-                        v-for="d in props.departamentos" :key="d.id" type="button"
-                        class="rounded-full border px-3 py-1.5 text-xs font-bold"
-                        :class="!modoSugeridos && deptoActivo === d.id ? 'border-blue-500 bg-blue-600 text-white' : 'border-slate-600 text-slate-300'"
+                        v-for="d in props.departamentos" :key="d.id" type="button" class="chip"
+                        :class="{ 'chip--activo': !modoSugeridos && deptoActivo === d.id }"
                         @click="modoSugeridos = false; deptoActivo = d.id; cargarGrid();"
                     >{{ d.nombre }}</button>
                 </div>
 
-                <div v-if="cargando" class="py-10 text-center text-slate-400">Cargando productos…</div>
-                <div v-else-if="!productos.length" class="py-10 text-center text-slate-400">No se encontraron productos</div>
-                <div v-else class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                <div v-if="cargando" class="prod-grid" aria-label="Cargando productos">
+                    <div v-for="i in 8" :key="i" class="prod-card prod-card--skeleton">
+                        <AppSkeleton :lines="3" />
+                    </div>
+                </div>
+                <div v-else-if="!productos.length" class="pos-vacio">
+                    <EmptyState title="No se encontraron productos" hint="Prueba con otro nombre, código o departamento" />
+                </div>
+                <div v-else class="prod-grid">
                     <button
-                        v-for="p in productos" :key="p.id" type="button"
-                        class="rounded-2xl border border-slate-700 bg-slate-800 p-3 text-left hover:border-blue-500"
+                        v-for="p in productos" :key="p.id" type="button" class="prod-card"
                         @click="pos.seleccionarProducto(p)"
                     >
-                        <div class="mb-2 flex h-20 items-center justify-center overflow-hidden rounded-xl bg-slate-900 text-3xl">
-                            <img v-if="p.imagen" :src="p.imagen" class="h-full w-full object-cover" alt="" @error="$event.target.remove()">
-                            <span v-else>📦</span>
-                        </div>
-                        <div class="min-h-[2.2em] text-sm font-semibold">{{ p.descripcion }}</div>
-                        <div class="font-bold text-emerald-400">
+                        <span class="prod-thumb">
+                            <img v-if="p.imagen" :src="p.imagen" alt="" @error="$event.target.remove()">
+                            <Package v-else :size="34" aria-hidden="true" />
+                        </span>
+                        <span class="prod-nombre">{{ p.descripcion }}</span>
+                        <span class="prod-precio num">
                             {{ money(p.precio_venta) }}
-                            <span v-if="p.precios_adicionales?.length || p.tiene_componentes" class="text-blue-400">●</span>
-                        </div>
-                        <div class="text-xs text-slate-400">{{ p.usa_inventario ? 'Stock: ' + p.existencia : 'Sin control' }} · {{ p.codigo_barras || '' }}</div>
+                            <span v-if="p.precios_adicionales?.length || p.tiene_componentes" class="prod-extra" aria-hidden="true">●</span>
+                        </span>
+                        <span class="prod-stock">
+                            <template v-if="stockProducto(p)">
+                                <StatusBadge :tone="stockProducto(p).tone">{{ stockProducto(p).label }}</StatusBadge>
+                            </template>
+                            <span v-else class="prod-stock__txt">Sin control</span>
+                            <span class="prod-codigo">{{ p.codigo_barras || '' }}</span>
+                        </span>
                     </button>
                 </div>
             </div>
 
-            <aside class="rounded-2xl border border-slate-700 bg-slate-800 p-4 xl:sticky xl:top-20">
-                <div class="relative mb-2">
-                    <label class="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-400">Cliente</label>
-                    <input v-model="qCliente" type="text" placeholder="Buscar cliente…" :class="inputCls" autocomplete="off" @input="onEscribirCliente">
-                    <div v-if="mostrarResultadosCliente && resultadosClientes.length" class="absolute left-0 right-0 top-full z-30 mt-1 max-h-60 overflow-auto rounded-xl border border-slate-600 bg-slate-900 shadow-2xl">
-                        <div v-for="c in resultadosClientes" :key="c.id" class="cursor-pointer border-b border-slate-700 px-3 py-2 hover:bg-blue-500/10" @click="pos.asignarCliente(c); mostrarResultadosCliente = false; qCliente = '';">
-                            <b>{{ c.nombre }}</b> <span class="text-xs text-slate-400">{{ c.telefono || '' }}</span>
-                        </div>
+            <aside class="pos-panel">
+                <div class="pos-cliente">
+                    <AppField label="Cliente">
+                        <AppInput v-model="qCliente" type="text" placeholder="Buscar cliente…" autocomplete="off" @input="onEscribirCliente">
+                            <template #prefix><Search :size="16" /></template>
+                        </AppInput>
+                    </AppField>
+                    <div v-if="mostrarResultadosCliente && resultadosClientes.length" class="cliente-results">
+                        <button
+                            v-for="c in resultadosClientes" :key="c.id" type="button" class="cliente-item"
+                            @click="pos.asignarCliente(c); mostrarResultadosCliente = false; qCliente = '';"
+                        >
+                            <b>{{ c.nombre }}</b> <span class="cliente-item__meta">{{ c.telefono || '' }}</span>
+                        </button>
                     </div>
+                    <div class="pos-cliente-actual">
+                        <span class="pos-cliente-actual__nombre">{{ pos.ticket.cliente?.nombre ?? 'Público General' }}</span>
+                        <AppButton variant="secondary" size="sm" @click="mostrarNuevoCliente = true">+ Crear</AppButton>
+                    </div>
+                    <p class="pos-hint">¿No se halló el cliente? Presiona “+ Crear”.</p>
                 </div>
-                <div class="mb-1 flex items-center gap-2">
-                    <span class="text-sm font-semibold">{{ pos.ticket.cliente?.nombre ?? 'Cliente Genérico (Público General)' }}</span>
-                    <button type="button" class="ml-auto rounded-lg border border-slate-600 px-2 py-1 text-xs font-bold" @click="mostrarNuevoCliente = true">+ Crear</button>
-                </div>
-                <p class="mb-2 text-xs text-slate-400">¿No se halló el cliente? Presiona “+ Crear Nuevo”.</p>
 
-                <div class="max-h-[42vh] overflow-auto">
+                <div class="pos-carrito">
                     <CartTable compact />
-                </div>
-                <p class="mt-1 text-xs text-slate-400">{{ pos.totales.n }} artículo(s) en carrito</p>
-
-                <div class="mt-2">
-                    <label class="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-400">Descuento (Bs)</label>
-                    <input type="number" step="any" min="0" :value="pos.ticket.descuento || 0" :class="inputCls" @change="pos.setDescuentoTicket($event.target.value)">
+                    <p class="pos-hint">{{ pos.totales.n }} artículo(s) en carrito</p>
                 </div>
 
-                <div class="mt-2 flex justify-between border-t border-dashed border-slate-600 pt-2 text-lg font-bold">
-                    <span>TOTAL:</span><span>{{ money(pos.totales.total) }}</span>
+                <AppField label="Descuento (Bs)">
+                    <AppInput type="number" step="any" min="0" inputmode="decimal" :model-value="pos.ticket.descuento || 0" @change="pos.setDescuentoTicket($event.target.value)" />
+                </AppField>
+
+                <div class="pos-total">
+                    <span>TOTAL</span><span class="num">{{ money(pos.totales.total) }}</span>
                 </div>
-                <button type="button" class="mt-2 w-full rounded-xl bg-emerald-600 py-3 font-bold text-white hover:brightness-110 disabled:opacity-50" :disabled="!pos.ticket.items.length" @click="mostrarCobrar = true">
-                    Cobrar Venta (F12)
-                </button>
-                <button v-if="pos.pendientesCount" type="button" class="mt-2 w-full rounded-lg bg-orange-600 px-3 py-2 text-sm font-bold text-white" @click="sincronizarAhora">
-                    ↥ Sincronizar Ahora ({{ pos.pendientesCount }})
-                </button>
+                <AppButton variant="success" size="xl" block :disabled="!pos.ticket.items.length" @click="mostrarCobrar = true">
+                    Cobrar venta (F12)
+                </AppButton>
+                <AppButton v-if="pos.pendientesCount" variant="danger" size="sm" block :icon="CloudUpload" @click="sincronizarAhora">
+                    Sincronizar ahora ({{ pos.pendientesCount }})
+                </AppButton>
             </aside>
         </div>
 
@@ -229,3 +262,76 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onF12));
         <ClienteRapidoModal v-model="mostrarNuevoCliente" @creado="(c) => pos.asignarCliente(c)" />
     </div>
 </template>
+
+<style scoped>
+.pos-grid { display: grid; align-items: start; gap: 16px; }
+@media (min-width: 1280px) { .pos-grid { grid-template-columns: minmax(0, 1fr) 390px; } }
+.pos-catalogo { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 7px 13px; border-radius: 999px; border: 1px solid var(--line-strong);
+    background: var(--surface); color: var(--fg-2); font: inherit; font-size: 12.5px; font-weight: 700;
+    cursor: pointer; min-height: 34px;
+}
+.chip:hover { background: var(--surface-2); }
+.chip:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--ring); }
+.chip--activo { background: var(--brand-solid); border-color: var(--brand-solid); color: var(--brand-fg); }
+.chip--sugeridos { background: var(--warning-soft); border-color: var(--warning); color: var(--warning-fg); }
+
+.prod-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 12px; }
+.prod-card {
+    display: flex; flex-direction: column; align-items: stretch; gap: 4px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg);
+    padding: 12px; text-align: left; color: var(--fg); font: inherit; cursor: pointer;
+    transition: border-color .15s, transform .15s; min-height: 190px;
+}
+.prod-card:hover { border-color: var(--brand); }
+.prod-card:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--ring); }
+.prod-card:active { transform: scale(.99); }
+.prod-card--skeleton { cursor: default; }
+.prod-thumb {
+    height: 88px; border-radius: 11px; background: var(--surface-sunken);
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+    margin-bottom: 6px; color: var(--muted); flex: 0 0 auto;
+}
+.prod-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.prod-nombre { font-size: 13px; font-weight: 650; min-height: 2.6em; line-height: 1.3; }
+.prod-precio { font-size: 15px; font-weight: 800; color: var(--success-text); }
+.prod-extra { color: var(--brand-text); font-size: 9px; margin-left: 2px; }
+.prod-stock { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 2px; }
+.prod-stock__txt { font-size: 11.5px; color: var(--muted); }
+.prod-codigo { font-size: 10.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pos-vacio { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+
+.pos-panel {
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg);
+    padding: 16px; box-shadow: var(--shadow-sm);
+    display: flex; flex-direction: column; gap: 8px;
+}
+@media (min-width: 1280px) { .pos-panel { position: sticky; top: 82px; } }
+.pos-cliente { position: relative; }
+.cliente-results {
+    position: absolute; left: 0; right: 0; top: 100%; z-index: 30;
+    margin-top: 4px; max-height: 240px; overflow-y: auto;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: var(--shadow-lg); padding: 6px;
+}
+.cliente-item {
+    display: block; width: 100%; text-align: left; padding: 8px 10px;
+    border: 0; border-radius: 8px; background: transparent; color: var(--fg);
+    font: inherit; font-size: 13px; cursor: pointer;
+}
+.cliente-item:hover { background: var(--surface-2); }
+.cliente-item__meta { font-size: 11.5px; color: var(--muted); }
+.pos-cliente-actual { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.pos-cliente-actual__nombre { font-size: 13.5px; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pos-hint { margin: 0; font-size: 11.5px; color: var(--muted); }
+.pos-carrito { max-height: 40vh; overflow-y: auto; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 4px 0; }
+.pos-total {
+    display: flex; justify-content: space-between; align-items: baseline;
+    border-top: 1px dashed var(--line); padding-top: 8px;
+    font-size: 32px; font-weight: 800; letter-spacing: -0.02em; color: var(--fg);
+}
+.num { font-variant-numeric: tabular-nums; }
+</style>
