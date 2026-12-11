@@ -28,6 +28,7 @@ import AppTable from '../../Components/ui/AppTable.vue';
 import PageHeader from '../../Components/ui/PageHeader.vue';
 import StatusBadge from '../../Components/ui/StatusBadge.vue';
 import { apiGet, apiPost, buscarClientes, buscarProductos, money } from '../../lib/api';
+import { crearColaSecuencial } from '../../lib/colaSecuencial';
 import { useConfirm } from '../../lib/useConfirm';
 import { usePosStore } from '../../stores/pos';
 import { useUiStore } from '../../stores/ui';
@@ -58,18 +59,24 @@ function buscarProductosEnVivo(texto) {
     return buscarProductos(texto, { limit: 15 });
 }
 
-async function onEnterProducto(texto) {
+const encolarProducto = crearColaSecuencial();
+
+function onEnterProducto(texto) {
     const valor = String(texto ?? '').trim();
-    const bal = await pos.intentarBarcodeBalanza(valor);
+    encolarProducto(() => procesarCodigoProducto(valor));
+}
+
+async function procesarCodigoProducto(texto) {
+    const bal = await pos.intentarBarcodeBalanza(texto);
     if (bal.handled) {
         if (bal.error) mostrarToast(bal.error, 'warning');
-        comboProducto.value?.limpiar();
         return;
     }
-    const rows = await buscarProductos(valor, { limit: 5 });
+    const rows = await buscarProductos(texto, { limit: 5 });
     if (rows.length) {
         pos.seleccionarProducto(rows[0]);
-        comboProducto.value?.limpiar();
+    } else {
+        mostrarToast(`No se encontró: ${texto}`, 'warning');
     }
 }
 
@@ -333,6 +340,7 @@ const columnasDetalle = [
                         ref="comboProducto"
                         size="lg"
                         :search="buscarProductosEnVivo"
+                        clear-on-submit
                         aria-label="Buscar producto"
                         placeholder="Escanear código o buscar producto…"
                         @select="elegirProducto"

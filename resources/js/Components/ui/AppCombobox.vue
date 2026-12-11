@@ -20,6 +20,7 @@ const props = defineProps({
     minChars: { type: Number, default: 1 },
     keepFocus: { type: Boolean, default: true },
     clearOnSelect: { type: Boolean, default: true },
+    clearOnSubmit: { type: Boolean, default: false },
     allowFreeText: { type: Boolean, default: false },
 });
 const emit = defineEmits(['select', 'submit-query', 'search', 'update:query']);
@@ -194,7 +195,8 @@ function onKeydown(e) {
             const texto = consulta.value;
             // El debounce pendiente no debe ejecutarse después del Enter
             // (lector de códigos / balanza): la acción la hace el submit.
-            if (esRemoto.value) busqueda.cerrar();
+            if (props.clearOnSubmit) limpiar();
+            else if (esRemoto.value) busqueda.cerrar();
             emit('submit-query', texto);
         }
     } else if (e.key === 'Escape') {
