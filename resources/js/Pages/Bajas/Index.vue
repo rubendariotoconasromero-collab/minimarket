@@ -9,6 +9,7 @@ import { PackageX, Search, Trash2 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import AppBadge from '../../Components/ui/AppBadge.vue';
 import AppButton from '../../Components/ui/AppButton.vue';
+import AppCombobox from '../../Components/ui/AppCombobox.vue';
 import AppField from '../../Components/ui/AppField.vue';
 import AppInput from '../../Components/ui/AppInput.vue';
 import AppModal from '../../Components/ui/AppModal.vue';
@@ -54,24 +55,16 @@ async function darBajaVencido(lote) {
 }
 
 // Baja comercial
-const buscar = ref('');
-const resultados = ref([]);
-const mostrarResultados = ref(false);
 const seleccionado = ref(null);
 const formComercial = useForm({
     producto_id: '', cantidad: 1, basado_en: 'costo', motivo: '', tipo_baja: 'comercial',
 });
-let timer = null;
-async function buscarProducto() {
-    resultados.value = await buscarProductos(buscar.value, { limit: 15 });
-    mostrarResultados.value = true;
+function buscarProductosEnVivo(texto) {
+    return buscarProductos(texto, { limit: 15 });
 }
-function onEscribir() { clearTimeout(timer); timer = setTimeout(buscarProducto, 220); }
 function seleccionar(p) {
     seleccionado.value = p;
     formComercial.producto_id = p.id;
-    mostrarResultados.value = false;
-    buscar.value = p.descripcion;
 }
 const montoComercial = computed(() => {
     if (!seleccionado.value) return 0;
@@ -85,19 +78,10 @@ const sinStockSuficiente = computed(() =>
 // Modal baja genérica
 const mostrarModalBaja = ref(false);
 const formModal = useForm({ producto_id: '', cantidad: 1, motivo: '', tipo_baja: 'vencido', basado_en: 'costo' });
-const buscarModal = ref('');
-const resultadosModal = ref([]);
 const selModal = ref(null);
-let timerModal = null;
-async function buscarModalProducto() {
-    resultadosModal.value = await buscarProductos(buscarModal.value, { limit: 15 });
-}
-function onEscribirModal() { clearTimeout(timerModal); timerModal = setTimeout(buscarModalProducto, 220); }
 function seleccionarModal(p) {
     selModal.value = p;
     formModal.producto_id = p.id;
-    buscarModal.value = p.descripcion;
-    resultadosModal.value = [];
 }
 
 const columnasVencidos = [
@@ -148,19 +132,23 @@ const columnasHistorial = [
                 <StatCard label="Excedente disponible" :value="money(props.excedenteDisponible)" hint="Sobrantes de caja para respaldar bajas comerciales" :icon="PackageX" tone="success" />
                 <p class="muted text-xs mt-2">Excedente acumulado: {{ money(props.excedenteTotal) }} · Ya usado: {{ money(props.excedenteUsado) }}</p>
 
-                <div class="buscador mt-3">
+                <div class="mt-3">
                     <AppField label="Buscar producto (baja comercial)">
-                        <AppInput v-model="buscar" type="text" placeholder="Buscar producto…" autocomplete="off" @input="onEscribir">
+                        <AppCombobox
+                            :search="buscarProductosEnVivo"
+                            placeholder="Buscar producto…"
+                            :clear-on-select="false"
+                            @select="seleccionar"
+                        >
                             <template #prefix><Search :size="16" /></template>
-                        </AppInput>
+                            <template #option="{ option: p }">
+                                <span class="resultado__info">
+                                    <b>{{ p.descripcion }}</b>
+                                    <span class="muted text-xs">{{ p.codigo_barras || '' }} · Stock {{ p.existencia }}</span>
+                                </span>
+                            </template>
+                        </AppCombobox>
                     </AppField>
-                    <div v-if="mostrarResultados" class="resultados">
-                        <button v-for="p in resultados" :key="p.id" type="button" class="resultado" @click="seleccionar(p)">
-                            <b>{{ p.descripcion }}</b>
-                            <span class="muted text-xs">{{ p.codigo_barras || '' }} · Stock {{ p.existencia }}</span>
-                        </button>
-                        <p v-if="!resultados.length" class="vacio">Sin resultados</p>
-                    </div>
                 </div>
                 <p class="text-sm mt-2">Producto: <b>{{ seleccionado?.descripcion ?? '—' }}</b></p>
 
@@ -217,18 +205,23 @@ const columnasHistorial = [
 
         <AppModal v-model="mostrarModalBaja" title="Registrar nueva baja" size="sm">
             <form id="baja-form" @submit.prevent="formModal.post('/bajas', { preserveScroll: true, onSuccess: () => { mostrarModalBaja = false; } })">
-                <div class="buscador mb-3">
+                <div class="mb-3">
                     <AppField label="Buscar producto">
-                        <AppInput v-model="buscarModal" type="text" placeholder="Buscar producto…" autocomplete="off" @input="onEscribirModal">
+                        <AppCombobox
+                            :search="buscarProductosEnVivo"
+                            placeholder="Buscar producto…"
+                            :clear-on-select="false"
+                            @select="seleccionarModal"
+                        >
                             <template #prefix><Search :size="16" /></template>
-                        </AppInput>
+                            <template #option="{ option: p }">
+                                <span class="resultado__info">
+                                    <b>{{ p.descripcion }}</b>
+                                    <span class="muted text-xs">Stock {{ p.existencia }}</span>
+                                </span>
+                            </template>
+                        </AppCombobox>
                     </AppField>
-                    <div v-if="resultadosModal.length" class="resultados">
-                        <button v-for="p in resultadosModal" :key="p.id" type="button" class="resultado" @click="seleccionarModal(p)">
-                            <b>{{ p.descripcion }}</b>
-                            <span class="muted text-xs">Stock {{ p.existencia }}</span>
-                        </button>
-                    </div>
                 </div>
                 <p class="text-sm">Producto: <b>{{ selModal?.descripcion ?? '—' }}</b><br>
                     <span class="muted text-xs">Stock: {{ selModal?.existencia ?? '—' }} · Costo: {{ selModal ? money(selModal.precio_costo) : '—' }}</span>
@@ -252,18 +245,7 @@ const columnasHistorial = [
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 18px; box-shadow: var(--shadow-sm); min-width: 0; }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .card-title { margin: 0 0 10px; font-size: 15px; font-weight: 700; }
-.buscador { position: relative; }
-.resultados {
-    position: absolute; left: 0; right: 0; top: 100%; z-index: 30; margin-top: 4px; max-height: 240px; overflow-y: auto;
-    background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-lg); padding: 6px;
-}
-.resultado {
-    display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%;
-    text-align: left; padding: 9px 10px; border: 0; border-radius: 8px;
-    background: transparent; color: var(--fg); font: inherit; font-size: 13px; cursor: pointer;
-}
-.resultado:hover { background: var(--surface-2); }
-.vacio { margin: 0; padding: 10px; color: var(--muted); font-size: 13px; }
+.resultado__info { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
 .warn-box { margin-top: 12px; border: 1px solid var(--danger); background: var(--danger-soft); color: var(--danger-text); border-radius: 12px; padding: 10px 12px; font-size: 13px; font-weight: 700; }
 .filtro-fecha { width: 160px; }
 .filtro-sel { width: 200px; }
