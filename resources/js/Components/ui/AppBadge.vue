@@ -1,11 +1,12 @@
 <script setup>
 defineProps({
-    variant: { type: String, default: 'gray' }, // gray|brand|success|danger|warning
+    tone: { type: String, default: 'gray' }, // gray|brand|success|danger|warning|info
+    variant: { type: String, default: '' }, // legado: alias de tone
 });
 </script>
 
 <template>
-    <span class="ui-badge" :class="`ui-badge--${variant}`"><slot /></span>
+    <span class="ui-badge" :class="`ui-badge--${variant || tone}`"><slot /></span>
 </template>
 
 <style scoped>
@@ -14,9 +15,10 @@ defineProps({
     padding: 2px 9px; border-radius: 999px;
     font-size: 11px; font-weight: 700; line-height: 1.5; white-space: nowrap;
 }
-.ui-badge--gray { background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border); }
+.ui-badge--gray { background: var(--surface-2); color: var(--fg-2); border: 1px solid var(--line); }
 .ui-badge--brand { background: var(--brand-soft); color: var(--brand); }
-.ui-badge--success { background: rgba(16, 185, 129, .14); color: var(--success); }
-.ui-badge--danger { background: rgba(239, 68, 68, .14); color: var(--danger); }
-.ui-badge--warning { background: rgba(245, 158, 11, .16); color: var(--warning); }
+.ui-badge--success { background: var(--success-soft); color: var(--success); }
+.ui-badge--danger { background: var(--danger-soft); color: var(--danger); }
+.ui-badge--warning { background: var(--warning-soft); color: var(--warning-fg); }
+.ui-badge--info { background: var(--info-soft); color: var(--info); }
 </style>

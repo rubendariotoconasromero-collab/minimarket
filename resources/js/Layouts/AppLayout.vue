@@ -1,6 +1,9 @@
 <script setup>
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import ConfirmDialog from '../Components/ui/ConfirmDialog.vue';
+import ToastStack from '../Components/ui/ToastStack.vue';
+import { useUiStore } from '../stores/ui';
 
 const page = usePage();
 const user = computed(() => page.props.auth?.user);
@@ -54,15 +57,11 @@ function toggleTheme() {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isLight.value ? '#eef2f7' : '#0f172a');
 }
 
-// Toast flash del servidor (patrón inicial: mensaje superior derecho)
-const toast = ref(null);
-let toastTimer = null;
+// Flash del servidor -> toast único del sistema (store ui + ToastStack)
+const ui = useUiStore();
 watch(() => page.props.flash, (flash) => {
-    const msg = flash?.success || flash?.error;
-    if (!msg) return;
-    toast.value = { msg, tipo: flash.success ? 'success' : 'error' };
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { toast.value = null; }, 4200);
+    if (flash?.success) ui.success(flash.success);
+    if (flash?.error) ui.error(flash.error);
 }, { immediate: true });
 
 const clockTimer = setInterval(() => { now.value = new Date(); }, 1000);
@@ -106,7 +105,6 @@ onMounted(() => {
 onBeforeUnmount(() => {
     clearInterval(clockTimer);
     clearTimeout(inactivityTimer);
-    clearTimeout(toastTimer);
     actividades.forEach((ev) => window.removeEventListener(ev, resetInactivity));
     window.removeEventListener('online', onOnline);
     window.removeEventListener('offline', onOffline);
@@ -190,7 +188,8 @@ onBeforeUnmount(() => {
             </div>
         </div>
 
-        <div v-if="toast" class="toast" :class="toast.tipo">{{ toast.msg }}</div>
+        <ToastStack />
+        <ConfirmDialog />
     </div>
 </template>
 
@@ -224,9 +223,6 @@ onBeforeUnmount(() => {
 .avatar { width: 34px; height: 34px; border-radius: 50%; background: #3b82f6; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; }
 .user-panel { position: absolute; right: 0; top: calc(100% + 8px); min-width: 220px; z-index: 70; padding: 10px; }
 .content { padding: 20px; max-width: 1440px; margin: 0 auto; }
-.toast { position: fixed; top: 16px; right: 16px; z-index: 120; color: #fff; font-weight: 700; padding: 12px 16px; border-radius: 12px; box-shadow: 0 12px 30px rgba(0,0,0,.4); max-width: min(420px, 90vw); }
-.toast.success { background: #059669; }
-.toast.error { background: #dc2626; }
 .badge { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; color: #fff; }
 .badge.red { background: #ef4444; }
 .card { background: var(--mm-card); border: 1px solid var(--mm-border); border-radius: 16px; }

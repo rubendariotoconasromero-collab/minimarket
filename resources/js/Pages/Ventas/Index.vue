@@ -14,6 +14,7 @@ import PricePickerModal from '../../Components/pos/PricePickerModal.vue';
 import ScannerModal from '../../Components/pos/ScannerModal.vue';
 import { apiGet, apiPost, buscarClientes, buscarProductos, money } from '../../lib/api';
 import { usePosStore } from '../../stores/pos';
+import { useUiStore } from '../../stores/ui';
 
 const props = defineProps({
     posConfig: { type: Object, required: true },
@@ -27,13 +28,12 @@ const pos = usePosStore();
 const inputCls = 'w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 text-slate-100 outline-none focus:border-blue-500';
 const lblCls = 'mb-1 block text-xs font-bold uppercase tracking-wide text-slate-400';
 
-// Toast simple
-const toast = ref(null);
-let toastTimer = null;
+// Toast único del sistema (store ui); misma firma de uso que antes
+const ui = useUiStore();
 function mostrarToast(msg, tipo = 'success') {
-    toast.value = { msg, tipo };
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { toast.value = null; }, 4200);
+    if (tipo === 'error') ui.error(msg);
+    else if (tipo === 'warning') ui.warning(msg);
+    else ui.success(msg);
 }
 
 // Buscador de productos
@@ -260,9 +260,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onF12));
 
 <template>
     <div>
-        <div v-if="toast" class="fixed right-4 top-4 z-[90] max-w-sm rounded-xl px-4 py-3 font-bold text-white shadow-2xl"
-            :class="toast.tipo === 'error' ? 'bg-red-600' : toast.tipo === 'warning' ? 'bg-amber-600' : 'bg-emerald-600'">{{ toast.msg }}</div>
-
         <div class="mb-4 flex flex-wrap items-center gap-3 rounded-2xl bg-gradient-to-r from-blue-800 via-blue-600 to-blue-500 p-5 text-white">
             <div>
                 <h1 class="text-xl font-bold uppercase tracking-wide">Ventas</h1>

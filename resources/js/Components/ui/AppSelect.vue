@@ -1,4 +1,7 @@
 <script setup>
+import { ChevronDown } from 'lucide-vue-next';
+import { ref, useAttrs } from 'vue';
+
 defineProps({
     modelValue: { type: [String, Number], default: '' },
     disabled: { type: Boolean, default: false },
@@ -6,34 +9,49 @@ defineProps({
     invalid: { type: Boolean, default: false },
 });
 const emit = defineEmits(['update:modelValue']);
+const attrs = useAttrs();
+const selectEl = ref(null);
 
 function onChange(e) {
     emit('update:modelValue', e.target.value);
 }
+
+defineExpose({
+    focus: () => selectEl.value?.focus(),
+    selectEl,
+});
 </script>
 
 <template>
-    <select
-        :value="modelValue"
-        :disabled="disabled"
-        :required="required"
-        class="ui-select"
-        :class="{ 'ui-select--invalid': invalid }"
-        @change="onChange"
-    >
-        <slot />
-    </select>
+    <span class="ui-select-wrap">
+        <select
+            ref="selectEl"
+            :value="modelValue"
+            :disabled="disabled"
+            :required="required"
+            class="ui-select"
+            :class="{ 'ui-select--invalid': invalid }"
+            v-bind="attrs"
+            @change="onChange"
+        >
+            <slot />
+        </select>
+        <ChevronDown :size="16" class="ui-select-wrap__chevron" aria-hidden="true" />
+    </span>
 </template>
 
 <style scoped>
+.ui-select-wrap { position: relative; display: block; width: 100%; }
+.ui-select-wrap__chevron {
+    position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+    color: var(--muted); pointer-events: none;
+}
 .ui-select {
     width: 100%; min-height: 40px;
-    background: var(--surface); color: var(--text);
-    border: 1px solid var(--border-strong); border-radius: 12px;
+    background: var(--surface-sunken); color: var(--fg);
+    border: 1px solid var(--line-strong); border-radius: var(--radius-control);
     padding: 9px 32px 9px 12px; font: inherit; font-size: 14px;
     appearance: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23667085' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-    background-repeat: no-repeat; background-position: right 10px center;
     transition: border-color .15s, box-shadow .15s;
 }
 .ui-select:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--ring); }

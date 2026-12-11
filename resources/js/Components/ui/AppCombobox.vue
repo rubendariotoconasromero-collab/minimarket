@@ -1,0 +1,117 @@
+<script setup>
+import { computed, ref, watch } from 'vue';
+
+const props = defineProps({
+    options: { type: Array, default: () => [] }, // strings u objetos { value, label }
+    placeholder: { type: String, default: '' },
+    size: { type: String, default: 'md' },
+    disabled: { type: Boolean, default: false },
+    emptyLabel: { type: String, default: 'Sin resultados' },
+});
+const emit = defineEmits(['select', 'submit-query']);
+const model = defineModel({ type: [String, Number], default: '' });
+
+const abierto = ref(false);
+const consulta = ref('');
+const activo = ref(0);
+const inputEl = ref(null);
+
+const normalizar = (op) => (typeof op === 'string' ? { value: op, label: op } : op);
+const filtradas = computed(() => {
+    const q = consulta.value.trim().toLowerCase();
+    const lista = props.options.map(normalizar);
+    return q ? lista.filter((o) => String(o.label).toLowerCase().includes(q)) : lista;
+});
+
+function etiquetaDe(valor) {
+    const op = props.options.map(normalizar).find((o) => o.value === valor);
+    return op ? String(op.label) : '';
+}
+
+watch(() => model.value, (v) => { consulta.value = etiquetaDe(v) || consulta.value; }, { immediate: true });
+
+function elegir(op) {
+    model.value = op.value;
+    consulta.value = String(op.label);
+    abierto.value = false;
+    emit('select', op);
+}
+
+function onKeydown(e) {
+    if (e.key === 'ArrowDown') { e.preventDefault(); abierto.value = true; activo.value = Math.min(activo.value + 1, filtradas.value.length - 1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); activo.value = Math.max(activo.value - 1, 0); }
+    else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (abierto.value && filtradas.value[activo.value]) elegir(filtradas.value[activo.value]);
+        else emit('submit-query', consulta.value);
+    } else if (e.key === 'Escape') { abierto.value = false; }
+}
+
+defineExpose({ focus: () => inputEl.value?.focus(), inputEl });
+</script>
+
+<template>
+    <div class="ui-combobox">
+        <span v-if="$slots.prefix" class="ui-combobox__prefix"><slot name="prefix" /></span>
+        <input
+            ref="inputEl"
+            v-model="consulta"
+            type="text"
+            role="combobox"
+            aria-expanded="true"
+            :aria-activedescendant="abierto && filtradas[activo] ? `cb-${activo}` : undefined"
+            :placeholder="placeholder"
+            :disabled="disabled"
+            class="ui-combobox__input"
+            :class="{ 'ui-combobox__input--prefix': $slots.prefix, 'ui-combobox__input--lg': size === 'lg' }"
+            autocomplete="off"
+            @focus="abierto = true; activo = 0"
+            @input="abierto = true; activo = 0"
+            @keydown="onKeydown"
+            @blur="setTimeout(() => { abierto = false; }, 120)"
+        >
+        <div v-if="abierto" class="ui-combobox__list" role="listbox">
+            <button
+                v-for="(op, i) in filtradas" :id="`cb-${i}`" :key="String(op.value)" type="button"
+                role="option" :aria-selected="i === activo"
+                class="ui-combobox__option" :class="{ 'ui-combobox__option--active': i === activo }"
+                @mousedown.prevent="elegir(op)"
+                @mouseenter="activo = i"
+            >
+                <slot name="option" :option="op" :active="i === activo">{{ op.label }}</slot>
+            </button>
+            <div v-if="!filtradas.length" class="ui-combobox__empty">{{ emptyLabel }}</div>
+        </div>
+    </div>
+</template>
+
+<style scoped>
+.ui-combobox { position: relative; width: 100%; }
+.ui-combobox__prefix {
+    position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+    display: inline-flex; color: var(--muted); pointer-events: none;
+}
+.ui-combobox__input {
+    width: 100%; min-height: 40px;
+    background: var(--surface-sunken); color: var(--fg);
+    border: 1px solid var(--line-strong); border-radius: var(--radius-control);
+    padding: 9px 12px; font: inherit; font-size: 14px;
+}
+.ui-combobox__input--prefix { padding-left: 36px; }
+.ui-combobox__input--lg { min-height: 52px; font-size: 16px; }
+.ui-combobox__input::placeholder { color: var(--muted); }
+.ui-combobox__input:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--ring); }
+.ui-combobox__list {
+    position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 60;
+    max-height: 280px; overflow-y: auto;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+    box-shadow: var(--shadow-lg); padding: 6px;
+}
+.ui-combobox__option {
+    display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+    padding: 9px 10px; border-radius: 10px; border: 0; background: transparent;
+    color: var(--fg); font: inherit; font-size: 13.5px; cursor: pointer;
+}
+.ui-combobox__option--active { background: var(--surface-2); }
+.ui-combobox__empty { padding: 10px; font-size: 13px; color: var(--muted); }
+</style>

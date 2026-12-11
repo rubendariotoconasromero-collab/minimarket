@@ -1,17 +1,26 @@
 <script setup>
-defineProps({
+import { computed, useId } from 'vue';
+
+const props = defineProps({
     label: { type: String, default: '' },
     error: { type: String, default: '' },
     hint: { type: String, default: '' },
+    forId: { type: String, default: '' },
 });
+
+const useIdGenerado = useId();
+const controlId = computed(() => props.forId || useIdGenerado);
+const describedBy = computed(() => (props.error ? `${controlId.value}-error` : props.hint ? `${controlId.value}-hint` : undefined));
 </script>
 
 <template>
     <div class="ui-field">
-        <label v-if="label" class="ui-field__label"><slot name="label">{{ label }}</slot></label>
-        <slot />
-        <p v-if="error" class="ui-field__error">{{ error }}</p>
-        <p v-else-if="hint" class="ui-field__hint">{{ hint }}</p>
+        <label v-if="label || $slots.label" :for="controlId" class="ui-field__label">
+            <slot name="label">{{ label }}</slot>
+        </label>
+        <slot :id="controlId" :aria-describedby="describedBy" />
+        <p v-if="error" :id="`${controlId}-error`" class="ui-field__error" role="alert">{{ error }}</p>
+        <p v-else-if="hint" :id="`${controlId}-hint`" class="ui-field__hint">{{ hint }}</p>
     </div>
 </template>
 
