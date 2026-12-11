@@ -9,6 +9,7 @@ use App\Models\Ajuste;
 use App\Models\AjusteItem;
 use App\Models\Departamento;
 use App\Models\Producto;
+use App\Models\ProductoComponente;
 use App\Models\Proveedor;
 use App\Models\StockLote;
 use App\Support\FolioService;
@@ -60,6 +61,22 @@ class InventarioController extends Controller
             ->withQueryString();
 
         $idsPagina = $filas->getCollection()->pluck('id')->all();
+        $paquetesCalculados = ProductoComponente::query()
+            ->whereIn('paquete_id', $idsPagina)
+            ->distinct()
+            ->pluck('paquete_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $filas->getCollection()->transform(function ($p) use ($paquetesCalculados, $sucursalId) {
+            $p->stock_calculado = in_array((int) $p->id, $paquetesCalculados, true);
+            if ($p->stock_calculado) {
+                $p->stock = $this->stock->disponibleParaVenta(Producto::findOrFail($p->id), $sucursalId);
+            }
+
+            return $p;
+        });
+
         $lotesPorProducto = StockLote::query()
             ->where('sucursal_id', $sucursalId)
             ->whereIn('producto_id', $idsPagina)

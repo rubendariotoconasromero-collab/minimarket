@@ -123,6 +123,7 @@ export const usePosStore = defineStore('pos', () => {
                 producto_id: p.id, descripcion: p.descripcion, codigo_barras: p.codigo_barras || '',
                 tipo_venta: p.tipo_venta, usa_inventario: !!p.usa_inventario, imagen: p.imagen || '',
                 existencia: typeof p.existencia === 'number' ? p.existencia : undefined,
+                existencia_calculada: !!p.existencia_calculada,
                 precio: Number(precio), precio_extra_nombre: ext, cantidad: cant, descuento: 0,
             };
             if (!validarStock(item, cant)) return;

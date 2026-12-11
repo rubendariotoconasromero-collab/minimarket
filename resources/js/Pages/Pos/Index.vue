@@ -124,9 +124,10 @@ function onF12(e) {
 function stockProducto(p) {
     if (!p.usa_inventario) return null;
     const existencia = Number(p.existencia ?? 0);
-    if (existencia <= 0) return { label: 'Agotado', tone: 'danger' };
-    if (Number(p.minimo ?? 0) > 0 && existencia <= Number(p.minimo)) return { label: `Bajo · ${existencia}`, tone: 'warning' };
-    return { label: `Stock ${existencia}`, tone: 'gray' };
+    const nota = p.existencia_calculada ? ' (según componentes)' : '';
+    if (existencia <= 0) return { label: `Agotado${nota}`, tone: 'danger' };
+    if (Number(p.minimo ?? 0) > 0 && existencia <= Number(p.minimo)) return { label: `Bajo · ${existencia}${nota}`, tone: 'warning' };
+    return { label: `Stock ${existencia}${nota}`, tone: 'gray' };
 }
 
 onMounted(() => {

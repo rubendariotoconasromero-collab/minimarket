@@ -61,7 +61,7 @@ class ProductoController extends Controller
             ->paginate($porPagina)
             ->withQueryString();
 
-        $productos->getCollection()->transform(function ($p) {
+        $productos->getCollection()->transform(function ($p) use ($sucursalId) {
             $promo = Promocion::where('producto_id', $p->id)->orderByDesc('id')->get()
                 ->first(fn ($promo) => $promo->aplicaHoy());
 
@@ -69,6 +69,10 @@ class ProductoController extends Controller
                 ? $promo->precioConPromocion((float) $p->precio_venta)
                 : (float) $p->precio_venta;
             $p->n_componentes = ProductoComponente::where('paquete_id', $p->id)->count();
+            $p->stock_calculado = $p->tipo_venta === 'paquete' && $p->n_componentes > 0;
+            if ($p->stock_calculado) {
+                $p->stock = $this->stock->disponibleParaVenta(Producto::findOrFail($p->id), $sucursalId);
+            }
 
             return $p;
         });

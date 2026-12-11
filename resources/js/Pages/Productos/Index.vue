@@ -290,6 +290,7 @@ function estadoStock(p) {
                     <span class="stock">
                         <span class="stock__dot" :class="estadoStock(row)"></span>
                         <span class="num">{{ row.usa_inventario ? fmtCant(row.stock) : '—' }}</span>
+                        <span v-if="row.stock_calculado" class="muted text-xs">(según componentes)</span>
                         <span class="muted text-xs">(mín {{ fmtCant(row.minimo) }} / máx {{ fmtCant(row.maximo) }})</span>
                     </span>
                 </template>

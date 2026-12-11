@@ -7,6 +7,7 @@ use App\Models\Cliente;
 use App\Models\Configuracion;
 use App\Models\Gasto;
 use App\Models\Producto;
+use App\Models\ProductoComponente;
 use App\Models\StockLote;
 use App\Models\Sucursal;
 use App\Models\User;
@@ -144,6 +145,52 @@ class NucleoComercialTest extends TestCase
         ]))->assertStatus(422)->assertJsonPath('error', fn ($m) => str_contains((string) $m, 'Stock insuficiente'));
 
         $this->assertSame(0, Venta::count());
+    }
+
+    public function test_paquete_calcula_existencia_por_componentes_y_rechaza_si_falta_uno(): void
+    {
+        $arroz = $this->producto(7.5, 10);
+        $aceite = $this->producto(10, 4);
+        $fideo = $this->producto(8, 9);
+
+        $canasta = Producto::create([
+            'descripcion' => 'Canasta Test ' . Str::random(6),
+            'precio_costo' => 25, 'precio_venta' => 22.5, 'precio_mayoreo' => 0,
+            'tipo_venta' => 'paquete', 'usa_inventario' => true, 'usa_vencimiento' => false, 'activo' => true,
+        ]);
+        foreach ([$arroz, $aceite, $fideo] as $componente) {
+            ProductoComponente::create([
+                'paquete_id' => $canasta->id,
+                'componente_id' => $componente->id,
+                'cantidad' => 1,
+            ]);
+        }
+
+        $this->assertEqualsWithDelta(4.0, $this->stock->disponibleParaVenta($canasta, $this->sucursal->id), 0.001);
+
+        $resp = $this->comoAdmin()->getJson('/api/buscar-productos?q=' . urlencode($canasta->descripcion));
+        $resp->assertOk();
+        $fila = collect($resp->json())->firstWhere('id', $canasta->id);
+        $this->assertNotNull($fila);
+        $this->assertEqualsWithDelta(4.0, (float) $fila['existencia'], 0.001);
+        $this->assertTrue($fila['existencia_calculada']);
+
+        $this->comoAdmin()->postJson('/api/ventas', $this->payloadVenta($canasta))->assertOk();
+
+        $this->assertEqualsWithDelta(9.0, $this->stock->stockActual($arroz->id, $this->sucursal->id), 0.001);
+        $this->assertEqualsWithDelta(3.0, $this->stock->stockActual($aceite->id, $this->sucursal->id), 0.001);
+        $this->assertEqualsWithDelta(8.0, $this->stock->stockActual($fideo->id, $this->sucursal->id), 0.001);
+
+        $this->stock->mover($aceite->id, $this->sucursal->id, -3, 'ajuste', 'Prueba sin aceite', '', $this->admin->id);
+
+        $resp = $this->comoAdmin()->getJson('/api/buscar-productos?q=' . urlencode($canasta->descripcion));
+        $fila = collect($resp->json())->firstWhere('id', $canasta->id);
+        $this->assertNotNull($fila);
+        $this->assertEqualsWithDelta(0.0, (float) $fila['existencia'], 0.001);
+
+        $this->comoAdmin()->postJson('/api/ventas', $this->payloadVenta($canasta))
+            ->assertStatus(422)
+            ->assertJsonPath('error', fn ($m) => str_contains((string) $m, 'Stock insuficiente'));
     }
 
     public function test_venta_a_credito_valida_limite_y_suma_saldo(): void

@@ -52,7 +52,7 @@ function cambiarDescuento(idx, valor) {
                                     <span class="prod__meta">
                                         <span v-if="i.codigo_barras">{{ i.codigo_barras }}</span>
                                         <AppBadge v-if="i.precio_extra_nombre" tone="brand">{{ i.precio_extra_nombre }}</AppBadge>
-                                        <span v-if="i.usa_inventario">Exist. {{ i.existencia ?? '—' }}</span>
+                                        <span v-if="i.usa_inventario">Exist. {{ i.existencia ?? '—' }}{{ i.existencia_calculada ? ' (según componentes)' : '' }}</span>
                                     </span>
                                 </div>
                             </div>

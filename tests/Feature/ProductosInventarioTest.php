@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Domain\Stock\StockService;
 use App\Models\Producto;
+use App\Models\ProductoComponente;
 use App\Models\StockLote;
 use App\Models\Sucursal;
 use App\Models\User;
@@ -145,6 +146,32 @@ class ProductosInventarioTest extends TestCase
         $this->assertSame('Paquete Test v2', $paq->descripcion);
         $this->assertSame(1, $paq->componentes()->count());
         $this->assertDatabaseHas('producto_precios_extra', ['producto_id' => $paq->id, 'nombre' => 'Promo pack']);
+    }
+
+    public function test_paquetes_muestran_stock_calculado_en_productos_e_inventario(): void
+    {
+        $a = $this->producto(['descripcion' => 'Comp Stock A ' . Str::random(4)]);
+        $b = $this->producto(['descripcion' => 'Comp Stock B ' . Str::random(4)]);
+        $this->stock->mover($a->id, $this->sucursal->id, 10, 'entrada', '', '', $this->admin->id);
+        $this->stock->mover($b->id, $this->sucursal->id, 4, 'entrada', '', '', $this->admin->id);
+
+        $paquete = $this->producto([
+            'descripcion' => 'Paquete Stock ' . Str::random(4),
+            'tipo_venta' => 'paquete',
+        ]);
+        $this->stock->asegurarProductoSucursal($paquete->id, $this->sucursal->id);
+        ProductoComponente::create(['paquete_id' => $paquete->id, 'componente_id' => $a->id, 'cantidad' => 1]);
+        ProductoComponente::create(['paquete_id' => $paquete->id, 'componente_id' => $b->id, 'cantidad' => 1]);
+
+        $this->comoAdmin()->get('/productos?q=' . urlencode($paquete->descripcion))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('productos.data.0.stock', fn ($v) => (float) $v === 4.0)
+                ->where('productos.data.0.stock_calculado', true));
+
+        $this->comoAdmin()->get('/inventario?q=' . urlencode($paquete->descripcion))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('existencias.data.0.stock', fn ($v) => (float) $v === 4.0)
+                ->where('existencias.data.0.stock_calculado', true));
     }
 
     public function test_desactivar_y_activar_producto(): void

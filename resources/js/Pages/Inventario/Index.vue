@@ -179,7 +179,7 @@ function dejarEnCero() {
                             <tr v-for="p in props.existencias.data" :key="p.id">
                                 <td class="muted">{{ p.codigo_barras || '—' }}</td>
                                 <td class="bold">{{ p.descripcion }}</td>
-                                <td class="right num">{{ fmtCant(p.stock) }}</td>
+                                <td class="right num">{{ fmtCant(p.stock) }}<span v-if="p.stock_calculado" class="muted text-xs"> (según componentes)</span></td>
                                 <td><AppInput v-model="ajusteForm.cantidades[p.id]" type="number" step="any" min="0" class="w-32" :aria-label="`Nuevo stock de ${p.descripcion}`" /></td>
                             </tr>
                         </tbody>
@@ -204,7 +204,7 @@ function dejarEnCero() {
                         </span>
                     </div>
                 </template>
-                <template #cell-stock="{ row }"><b class="num">{{ fmtCant(row.stock) }}</b></template>
+                <template #cell-stock="{ row }"><b class="num">{{ fmtCant(row.stock) }}</b><span v-if="row.stock_calculado" class="muted text-xs"> (según componentes)</span></template>
                 <template #cell-vence="{ row }">
                     <span :class="{ 'text-danger-text bold': row.proximo_vencimiento && row.proximo_vencimiento < new Date().toISOString().slice(0,10) }">
                         {{ row.proximo_vencimiento ? new Date(row.proximo_vencimiento + 'T00:00:00').toLocaleDateString('es-BO') : '—' }}

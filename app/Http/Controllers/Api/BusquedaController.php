@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Domain\Configuracion\ConfiguracionService;
+use App\Domain\Stock\StockService;
 use App\Models\Producto;
 use App\Models\Promocion;
 use App\Models\StockLote;
@@ -12,7 +13,10 @@ use Illuminate\Routing\Controller;
 
 class BusquedaController extends Controller
 {
-    public function __construct(private readonly ConfiguracionService $configuracion) {}
+    public function __construct(
+        private readonly ConfiguracionService $configuracion,
+        private readonly StockService $stock,
+    ) {}
 
     public function productos(Request $request): JsonResponse
     {
@@ -77,8 +81,13 @@ class BusquedaController extends Controller
             ->get()
             ->groupBy('producto_id');
 
-        return response()->json($rows->map(function ($p) use ($extrasPorProducto, $lotesPorProducto, $promos) {
+        return response()->json($rows->map(function ($p) use ($extrasPorProducto, $lotesPorProducto, $promos, $sucursalId) {
             $promo = $promos->get($p->id)?->first();
+            $tieneComponentes = $p->componentes()->exists();
+            $existenciaCalculada = $p->tipo_venta === 'paquete' && $tieneComponentes;
+            $existencia = $existenciaCalculada
+                ? $this->stock->disponibleParaVenta($p, $sucursalId)
+                : (float) ($p->existencia ?? 0);
 
             return [
                 'id' => (int) $p->id,
@@ -93,10 +102,11 @@ class BusquedaController extends Controller
                 'usa_inventario' => (bool) $p->usa_inventario,
                 'usa_vencimiento' => (bool) $p->usa_vencimiento,
                 'imagen' => $p->imagen,
-                'existencia' => (float) ($p->existencia ?? 0),
+                'existencia' => $existencia,
+                'existencia_calculada' => $existenciaCalculada,
                 'minimo' => (float) ($p->minimo ?? 0),
                 'maximo' => (float) ($p->maximo ?? 0),
-                'tiene_componentes' => $p->componentes()->exists(),
+                'tiene_componentes' => $tieneComponentes,
                 'precios_adicionales' => $extrasPorProducto->get($p->id, collect())
                     ->map(fn ($x) => ['nombre' => $x->nombre, 'multiplicador' => (float) $x->multiplicador, 'precio' => (float) $x->precio])
                     ->values(),
@@ -118,10 +128,14 @@ class BusquedaController extends Controller
             ->where('producto_id', $producto->id)
             ->get(['sucursal_id', 'stock', 'minimo', 'maximo', 'fecha_vencimiento']);
 
-        $data['stock_actual'] = \DB::table('producto_sucursal')
-            ->where('producto_id', $producto->id)
-            ->where('sucursal_id', $sucursalId)
-            ->value('stock') ?? 0;
+        $stockCalculado = $producto->tipo_venta === 'paquete' && $producto->componentes->isNotEmpty();
+        $data['stock_actual'] = $stockCalculado
+            ? $this->stock->disponibleParaVenta($producto, $sucursalId)
+            : (float) (\DB::table('producto_sucursal')
+                ->where('producto_id', $producto->id)
+                ->where('sucursal_id', $sucursalId)
+                ->value('stock') ?? 0);
+        $data['stock_calculado'] = $stockCalculado;
 
         return response()->json($data);
     }

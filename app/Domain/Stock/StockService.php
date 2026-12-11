@@ -239,6 +239,34 @@ class StockService
     }
 
     /**
+     * Unidades completas disponibles para vender. En paquetes se calcula
+     * según el stock de sus componentes, sin escribirlo en producto_sucursal.
+     */
+    public function disponibleParaVenta(Producto $producto, int $sucursalId): float
+    {
+        if (! $producto->usa_inventario || $producto->tipo_venta !== 'paquete' || ! $producto->componentes()->exists()) {
+            return $this->stockActual((int) $producto->id, $sucursalId);
+        }
+
+        $necesidades = [];
+        $this->acumularNecesidades($producto, 1, $sucursalId, $necesidades, 0);
+
+        $disponibles = [];
+        foreach ($necesidades as $productoId => $cantidad) {
+            if ($cantidad <= 0) {
+                continue;
+            }
+            $disponibles[] = floor(($this->stockActual((int) $productoId, $sucursalId) + 0.0001) / $cantidad);
+        }
+
+        if ($disponibles === []) {
+            return $this->stockActual((int) $producto->id, $sucursalId);
+        }
+
+        return max(0.0, (float) min($disponibles));
+    }
+
+    /**
      * Descuenta el stock de una venta (FEFO si vence; componentes si es paquete).
      */
     public function descontarParaVenta(Producto $producto, int $sucursalId, float $cantidad, string $referencia, ?int $usuarioId = null): void
