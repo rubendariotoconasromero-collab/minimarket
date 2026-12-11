@@ -5,12 +5,19 @@ export default { layout: AppLayout };
 
 <script setup>
 import { Link, router, useForm } from '@inertiajs/vue3';
+import { Building2, Download, Pencil, Plus, Printer, RefreshCw, Settings, Trash2 } from 'lucide-vue-next';
 import QRCode from 'qrcode';
-import { Settings, Trash2 } from 'lucide-vue-next';
 import { computed, onMounted, ref, watch } from 'vue';
 import AppBadge from '../../Components/ui/AppBadge.vue';
 import AppButton from '../../Components/ui/AppButton.vue';
+import AppCheckbox from '../../Components/ui/AppCheckbox.vue';
+import AppField from '../../Components/ui/AppField.vue';
+import AppInput from '../../Components/ui/AppInput.vue';
 import AppModal from '../../Components/ui/AppModal.vue';
+import AppRadioGroup from '../../Components/ui/AppRadioGroup.vue';
+import AppSelect from '../../Components/ui/AppSelect.vue';
+import AppSwitch from '../../Components/ui/AppSwitch.vue';
+import AppTable from '../../Components/ui/AppTable.vue';
 import AppTabs from '../../Components/ui/AppTabs.vue';
 import PageHeader from '../../Components/ui/PageHeader.vue';
 import { useConfirm } from '../../lib/useConfirm';
@@ -28,6 +35,7 @@ const props = defineProps({
 
 const bool = (v) => v === '1' || v === true || v === 'on';
 const str = (k, def = '') => props.config[k] ?? def;
+const { confirmar } = useConfirm();
 
 function imprimir() {
     window.print();
@@ -116,6 +124,15 @@ function guardarCajero() {
     if (formCajero.id) formCajero.put(`/configuracion/cajeros/${formCajero.id}`, opts);
     else formCajero.post('/configuracion/cajeros', opts);
 }
+function alternarPermiso(k, valor) {
+    const lista = [...formCajero.permisos];
+    if (valor && !lista.includes(k)) lista.push(k);
+    if (!valor) {
+        const i = lista.indexOf(k);
+        if (i >= 0) lista.splice(i, 1);
+    }
+    formCajero.permisos = lista;
+}
 
 // ---------- Pagos QR ----------
 const formQr = useForm({
@@ -162,7 +179,6 @@ const formDatos = useForm({
 const formReiniciar = useForm({ motivo_reset: '' });
 const formLimpiar = useForm({ pin_confirmacion: '' });
 const formBorrar = useForm({ pin_confirmacion: '', confirm_text: '' });
-const { confirmar } = useConfirm();
 
 async function sincronizarCatalogo() {
     const ok = await confirmar({
@@ -194,16 +210,6 @@ async function limpiarSistema() {
     if (ok) formLimpiar.post('/configuracion/limpiar');
 }
 
-async function desactivarUsuario(u) {
-    const ok = await confirmar({ titulo: 'Desactivar usuario', mensaje: '¿Desactivar este usuario?', textoConfirmar: 'Sí, desactivar', tono: 'danger' });
-    if (ok) router.delete(`/configuracion/cajeros/${u.id}`);
-}
-
-async function eliminarCategoria(c) {
-    const ok = await confirmar({ titulo: 'Eliminar categoría', mensaje: '¿Eliminar esta categoría?', textoConfirmar: 'Sí, eliminar', tono: 'danger' });
-    if (ok) router.delete(`/configuracion/categorias-gasto/${c.id}`);
-}
-
 async function borrarTodo() {
     const ok = await confirmar({
         titulo: 'Borrar todos los datos',
@@ -214,12 +220,32 @@ async function borrarTodo() {
     if (ok) formBorrar.post('/configuracion/borrar-todo');
 }
 
+async function desactivarUsuario(u) {
+    const ok = await confirmar({ titulo: 'Desactivar usuario', mensaje: '¿Desactivar este usuario?', textoConfirmar: 'Sí, desactivar', tono: 'danger' });
+    if (ok) router.delete(`/configuracion/cajeros/${u.id}`);
+}
+
 // ---------- Categorías de gasto ----------
 const nuevaCategoria = useForm({ nombre: '' });
 const editCategoria = ref({});
 onMounted(() => {
     props.categoriasGasto.forEach((c) => { editCategoria.value[c.id] = c.nombre; });
 });
+
+async function eliminarCategoria(c) {
+    const ok = await confirmar({ titulo: 'Eliminar categoría', mensaje: '¿Eliminar esta categoría?', textoConfirmar: 'Sí, eliminar', tono: 'danger' });
+    if (ok) router.delete(`/configuracion/categorias-gasto/${c.id}`);
+}
+
+const columnasCajeros = [
+    { key: 'nombre', label: 'Nombre' }, { key: 'usuario', label: 'Usuario' },
+    { key: 'rol', label: 'Rol' }, { key: 'sucursal', label: 'Sucursal' },
+    { key: 'estado', label: 'Estado' }, { key: 'acciones', label: 'Acciones', align: 'right' },
+];
+const columnasCategorias = [
+    { key: 'id', label: 'ID', width: '60px' }, { key: 'nombre', label: 'Nombre de la categoría' },
+    { key: 'acciones', label: 'Acciones', align: 'right' },
+];
 </script>
 
 <template>
@@ -233,158 +259,248 @@ onMounted(() => {
         <AppTabs mode="url" :model-value="props.tab" :tabs="tabs" />
 
         <!-- GENERAL -->
-        <form v-if="props.tab === 'general'" @submit.prevent="guardarGeneral" class="space-y-5">
+        <form v-if="props.tab === 'general'" class="form-stack" @submit.prevent="guardarGeneral">
             <section class="card">
-                <h3 class="mb-3 font-semibold">Datos del Negocio</h3>
+                <h3 class="card-title">Datos del negocio</h3>
                 <div class="grid gap-3 sm:grid-cols-2">
-                    <div><label class="etiqueta">Nombre del negocio</label><input v-model="formGeneral.nombre_negocio" type="text" class="campo"></div>
-                    <div><label class="etiqueta">NIT/CI</label><input v-model="formGeneral.rfc_negocio" type="text" class="campo"></div>
-                    <div><label class="etiqueta">Celular</label><input v-model="formGeneral.telefono_negocio" type="text" class="campo"></div>
-                    <div><label class="etiqueta">Dirección</label><input v-model="formGeneral.direccion_negocio" type="text" class="campo"></div>
+                    <AppField label="Nombre del negocio" :error="formGeneral.errors.nombre_negocio">
+                        <AppInput v-model="formGeneral.nombre_negocio" type="text" />
+                    </AppField>
+                    <AppField label="NIT/CI" :error="formGeneral.errors.rfc_negocio">
+                        <AppInput v-model="formGeneral.rfc_negocio" type="text" />
+                    </AppField>
+                    <AppField label="Celular" :error="formGeneral.errors.telefono_negocio">
+                        <AppInput v-model="formGeneral.telefono_negocio" type="text" inputmode="tel" />
+                    </AppField>
+                    <AppField label="Dirección" :error="formGeneral.errors.direccion_negocio">
+                        <AppInput v-model="formGeneral.direccion_negocio" type="text" />
+                    </AppField>
                 </div>
-                <h3 class="mb-3 mt-5 font-semibold">Moneda</h3>
+
+                <h3 class="card-title mt-4">Moneda</h3>
                 <div class="grid gap-3 sm:grid-cols-3">
-                    <div><label class="etiqueta">Símbolo</label><input v-model="formGeneral.moneda_simbolo" type="text" class="campo"></div>
-                    <div><label class="etiqueta">Posición</label><select v-model="formGeneral.moneda_posicion" class="campo"><option value="antes">Antes ($100)</option><option value="despues">Después (100$)</option></select></div>
-                    <div><label class="etiqueta">Decimales</label><input v-model="formGeneral.moneda_decimales" type="number" min="0" max="4" class="campo"></div>
+                    <AppField label="Símbolo"><AppInput v-model="formGeneral.moneda_simbolo" type="text" /></AppField>
+                    <AppField label="Posición">
+                        <AppSelect v-model="formGeneral.moneda_posicion">
+                            <option value="antes">Antes ($100)</option><option value="despues">Después (100$)</option>
+                        </AppSelect>
+                    </AppField>
+                    <AppField label="Decimales"><AppInput v-model="formGeneral.moneda_decimales" type="number" min="0" max="4" /></AppField>
                 </div>
             </section>
 
             <section class="card">
-                <h3 class="mb-2 font-semibold">Inventario y Productos</h3>
-                <label class="flex items-center justify-between gap-4 border-b border-line py-2.5"><span><b>Rastreo de Vencimiento (lotes)</b><br><span class="text-sm text-muted">Controla lotes y fechas de caducidad (FEFO).</span></span><input v-model="formGeneral.habilitar_vencimientos" type="checkbox" class="check"></label>
-                <label class="flex items-center justify-between gap-4 border-b border-line py-2.5"><span><b>Habilitar Proveedores y Órdenes de Compra</b></span><input v-model="formGeneral.habilitar_proveedores" type="checkbox" class="check"></label>
-                <div class="mt-3 grid gap-3 sm:grid-cols-2">
-                    <div><label class="etiqueta">Método de Costeo</label><select v-model="formGeneral.metodo_costeo" class="campo"><option value="ultimo_costo">Último Costo</option><option value="costo_promedio">Costo Promedio</option></select></div>
-                    <div><label class="etiqueta">Alerta Próximos a Vencer</label><select v-model="formGeneral.alerta_vencimiento_meses" class="campo"><option :value="1">1 Mes (30 días)</option><option :value="3">3 Meses (90 días)</option><option :value="6">6 Meses (180 días)</option></select></div>
+                <h3 class="card-title">Inventario y productos</h3>
+                <div class="switch-row">
+                    <div><b>Rastreo de vencimiento (lotes)</b><p>Controla lotes y fechas de caducidad (FEFO).</p></div>
+                    <AppSwitch v-model="formGeneral.habilitar_vencimientos" aria-label="Rastreo de vencimiento" />
                 </div>
-                <label class="flex items-center justify-between gap-4 py-2.5"><span><b>Permitir Ventas sin Stock</b><br><span class="text-sm text-muted">Si se desactiva, no se podrá vender productos con stock cero.</span></span><input v-model="formGeneral.permitir_venta_sin_stock" type="checkbox" class="check"></label>
+                <div class="switch-row">
+                    <div><b>Habilitar proveedores y órdenes de compra</b></div>
+                    <AppSwitch v-model="formGeneral.habilitar_proveedores" aria-label="Habilitar proveedores" />
+                </div>
+                <div class="grid gap-3 sm:grid-cols-2 mt-3">
+                    <AppField label="Método de costeo">
+                        <AppSelect v-model="formGeneral.metodo_costeo"><option value="ultimo_costo">Último costo</option><option value="costo_promedio">Costo promedio</option></AppSelect>
+                    </AppField>
+                    <AppField label="Alerta próximos a vencer">
+                        <AppSelect v-model="formGeneral.alerta_vencimiento_meses">
+                            <option :value="1">1 mes (30 días)</option><option :value="3">3 meses (90 días)</option><option :value="6">6 meses (180 días)</option>
+                        </AppSelect>
+                    </AppField>
+                </div>
+                <div class="switch-row">
+                    <div><b>Permitir ventas sin stock</b><p>Si se desactiva, no se podrá vender productos con stock cero.</p></div>
+                    <AppSwitch v-model="formGeneral.permitir_venta_sin_stock" aria-label="Permitir ventas sin stock" />
+                </div>
             </section>
 
             <section class="card">
-                <h3 class="mb-2 font-semibold">Interfaz de Venta y Pantalla del Cliente</h3>
-                <label class="flex items-center justify-between gap-4 border-b border-line py-2.5"><span><b>Habilitar Visor de Imagen</b></span><input v-model="formGeneral.visor_imagen_habilitado" type="checkbox" class="check"></label>
-                <div class="mt-3 grid gap-3 sm:grid-cols-2">
-                    <div><label class="etiqueta">Media Horizontal (Monitor)</label><input type="file" accept="image/*" class="campo" @change="formGeneral.media_h_file = $event.target.files[0] ?? null"><img v-if="formGeneral.pantalla_cliente_media_h" :src="formGeneral.pantalla_cliente_media_h" class="mt-2 max-h-16 rounded-lg" alt=""></div>
-                    <div><label class="etiqueta">Media Vertical (Tablet)</label><input type="file" accept="image/*" class="campo" @change="formGeneral.media_v_file = $event.target.files[0] ?? null"><img v-if="formGeneral.pantalla_cliente_media_v" :src="formGeneral.pantalla_cliente_media_v" class="mt-2 max-h-16 rounded-lg" alt=""></div>
-                    <div><label class="etiqueta">Ajuste de Media (Fit)</label><select v-model="formGeneral.pantalla_cliente_fit_mode" class="campo"><option value="cover">Cover</option><option value="contain">Contain</option><option value="fill">Fill</option></select></div>
-                    <div><label class="etiqueta">Panel Horizontal (POS)</label><select v-model="formGeneral.pantalla_cliente_panel_pos_h" class="campo"><option value="izquierda">Izquierda</option><option value="derecha">Derecha</option></select></div>
-                    <div><label class="etiqueta">Panel Vertical (POS)</label><select v-model="formGeneral.pantalla_cliente_panel_pos_v" class="campo"><option value="abajo">Abajo</option><option value="arriba">Arriba</option></select></div>
+                <h3 class="card-title">Interfaz de venta y pantalla del cliente</h3>
+                <div class="switch-row">
+                    <div><b>Habilitar visor de imagen</b></div>
+                    <AppSwitch v-model="formGeneral.visor_imagen_habilitado" aria-label="Habilitar visor de imagen" />
+                </div>
+                <div class="grid gap-3 sm:grid-cols-2 mt-3">
+                    <AppField label="Media horizontal (monitor)" :error="formGeneral.errors.media_h_file">
+                        <AppInput type="file" accept="image/*" @change="formGeneral.media_h_file = $event.target.files[0] ?? null" />
+                        <img v-if="formGeneral.pantalla_cliente_media_h" :src="formGeneral.pantalla_cliente_media_h" class="media-preview" alt="">
+                    </AppField>
+                    <AppField label="Media vertical (tablet)" :error="formGeneral.errors.media_v_file">
+                        <AppInput type="file" accept="image/*" @change="formGeneral.media_v_file = $event.target.files[0] ?? null" />
+                        <img v-if="formGeneral.pantalla_cliente_media_v" :src="formGeneral.pantalla_cliente_media_v" class="media-preview" alt="">
+                    </AppField>
+                    <AppField label="Ajuste de media (fit)">
+                        <AppSelect v-model="formGeneral.pantalla_cliente_fit_mode"><option value="cover">Cover</option><option value="contain">Contain</option><option value="fill">Fill</option></AppSelect>
+                    </AppField>
+                    <AppField label="Panel horizontal (POS)">
+                        <AppSelect v-model="formGeneral.pantalla_cliente_panel_pos_h"><option value="izquierda">Izquierda</option><option value="derecha">Derecha</option></AppSelect>
+                    </AppField>
+                    <AppField label="Panel vertical (POS)">
+                        <AppSelect v-model="formGeneral.pantalla_cliente_panel_pos_v"><option value="abajo">Abajo</option><option value="arriba">Arriba</option></AppSelect>
+                    </AppField>
                 </div>
             </section>
 
             <section class="card">
-                <h3 class="mb-3 font-semibold">Seguridad</h3>
-                <div class="max-w-xs"><label class="etiqueta">PIN Administrativo</label><input v-model="formGeneral.pin_administrativo" type="text" class="campo">
-                <p class="mt-1 text-xs text-muted">Autoriza operaciones sensibles (cancelar ventas, limpieza). Demo: 1234 — cámbialo.</p></div>
-                <button type="submit" :disabled="formGeneral.processing" class="mt-4 rounded-xl bg-brand-solid px-5 py-2.5 font-bold text-white disabled:opacity-60">Guardar Configuración</button>
+                <h3 class="card-title">Seguridad</h3>
+                <AppField label="PIN administrativo" hint="Autoriza operaciones sensibles (cancelar ventas, limpieza). Demo: 1234 — cámbialo." class="max-w-xs" :error="formGeneral.errors.pin_administrativo">
+                    <AppInput v-model="formGeneral.pin_administrativo" type="password" autocomplete="off" />
+                </AppField>
+                <div class="form-foot">
+                    <AppButton type="submit" :loading="formGeneral.processing">Guardar configuración</AppButton>
+                </div>
             </section>
         </form>
 
         <!-- IMPRESORA -->
-        <form v-else-if="props.tab === 'impresora'" @submit.prevent="guardarImpresora" class="card">
-            <h3 class="mb-3 font-semibold">Configuración de Tickets</h3>
+        <form v-else-if="props.tab === 'impresora'" class="card" @submit.prevent="guardarImpresora">
+            <h3 class="card-title">Configuración de tickets</h3>
             <div class="grid gap-3 sm:grid-cols-2">
-                <div><label class="etiqueta">Ancho de ticket (mm)</label><select v-model="formImpresora.ticket_ancho" class="campo"><option value="58">58mm</option><option value="80">80mm</option></select></div>
-                <div><label class="etiqueta">Encabezado del ticket</label><input v-model="formImpresora.ticket_encabezado" type="text" class="campo"></div>
-                <div><label class="etiqueta">Pie del ticket</label><input v-model="formImpresora.ticket_pie" type="text" class="campo"></div>
-                <div><label class="etiqueta">Logo del Ticket</label>
-                    <input type="file" accept="image/*" class="campo" @change="formImpresora.logo_file = $event.target.files[0] ?? null">
-                    <span class="text-xs text-muted">Recomendado: 600×200px. Máx 800px.</span>
-                    <img v-if="formImpresora.ticket_logo" :src="formImpresora.ticket_logo" class="mt-2 max-h-16 rounded-lg bg-white p-1" alt="">
-                </div>
+                <AppField label="Ancho de ticket (mm)">
+                    <AppSelect v-model="formImpresora.ticket_ancho"><option value="58">58 mm</option><option value="80">80 mm</option></AppSelect>
+                </AppField>
+                <AppField label="Encabezado del ticket" :error="formImpresora.errors.ticket_encabezado">
+                    <AppInput v-model="formImpresora.ticket_encabezado" type="text" />
+                </AppField>
+                <AppField label="Pie del ticket" :error="formImpresora.errors.ticket_pie">
+                    <AppInput v-model="formImpresora.ticket_pie" type="text" />
+                </AppField>
+                <AppField label="Logo del ticket" hint="Recomendado: 600×200 px. Máx 800 px." :error="formImpresora.errors.logo_file">
+                    <AppInput type="file" accept="image/*" @change="formImpresora.logo_file = $event.target.files[0] ?? null" />
+                    <img v-if="formImpresora.ticket_logo" :src="formImpresora.ticket_logo" class="media-preview bg-white" alt="">
+                </AppField>
             </div>
-            <label class="mt-3 flex items-center justify-between gap-4 border-b border-line py-2.5"><span><b>Mostrar logo en el ticket</b></span><input v-model="formImpresora.mostrar_logo_ticket" type="checkbox" class="check"></label>
-            <label class="flex items-center justify-between gap-4 py-2.5"><span><b>Imprimir cierre de caja automáticamente</b><br><span class="text-sm text-muted">Genera la impresión de 80mm al cerrar el turno.</span></span><input v-model="formImpresora.imprimir_cierre_auto" type="checkbox" class="check"></label>
-            <button type="submit" :disabled="formImpresora.processing" class="rounded-xl bg-brand-solid px-5 py-2.5 font-bold text-white disabled:opacity-60">Guardar</button>
+            <div class="switch-row mt-3">
+                <div><b>Mostrar logo en el ticket</b></div>
+                <AppSwitch v-model="formImpresora.mostrar_logo_ticket" aria-label="Mostrar logo en el ticket" />
+            </div>
+            <div class="switch-row">
+                <div><b>Imprimir cierre de caja automáticamente</b><p>Genera la impresión de 80 mm al cerrar el turno.</p></div>
+                <AppSwitch v-model="formImpresora.imprimir_cierre_auto" aria-label="Imprimir cierre automáticamente" />
+            </div>
+            <div class="form-foot">
+                <AppButton type="submit" :loading="formImpresora.processing">Guardar</AppButton>
+            </div>
         </form>
 
         <!-- CAJEROS -->
         <div v-else-if="props.tab === 'cajeros'">
-            <div class="mb-3"><button type="button" class="rounded-xl bg-success-solid px-4 py-2.5 text-sm font-bold text-white" @click="abrirNuevoCajero">+ Nuevo Cajero</button></div>
-            <div class="overflow-x-auto rounded-2xl border border-line bg-surface">
-                <table class="w-full text-left text-sm">
-                    <thead><tr class="border-b border-line text-xs uppercase text-muted"><th class="px-3 py-2">Nombre</th><th class="px-3 py-2">Usuario</th><th class="px-3 py-2">Rol</th><th class="px-3 py-2">Sucursal</th><th class="px-3 py-2">Estado</th><th class="px-3 py-2">Acciones</th></tr></thead>
-                    <tbody>
-                        <tr v-for="u in props.usuarios" :key="u.id" class="border-b border-line">
-                            <td class="px-3 py-2 font-semibold">{{ u.nombre }}</td><td class="px-3 py-2">{{ u.usuario }}</td>
-                            <td class="px-3 py-2"><AppBadge :tone="u.rol === 'admin' ? 'brand' : 'gray'">{{ u.rol === 'admin' ? 'Admin' : 'Cajero' }}</AppBadge></td>
-                            <td class="px-3 py-2">{{ u.sucursal_nombre || 'Todas' }}</td>
-                            <td class="px-3 py-2"><AppBadge :tone="Number(u.activo) ? 'success' : 'gray'">{{ Number(u.activo) ? 'Activo' : 'Inactivo' }}</AppBadge></td>
-                            <td class="whitespace-nowrap px-3 py-2">
-                                <button type="button" class="rounded-lg border border-line-strong px-2 py-1 text-xs font-bold" @click="abrirEdicionCajero(u)">✏️</button>
-                                <AppButton v-if="Number(u.activo)" variant="danger" size="sm" icon-only :icon="Trash2" aria-label="Desactivar usuario" @click="desactivarUsuario(u)" />
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+            <div class="toolbar-line">
+                <AppButton variant="success" :icon="Plus" @click="abrirNuevoCajero">Nuevo cajero</AppButton>
             </div>
+            <section class="card">
+                <AppTable :columns="columnasCajeros" :rows="props.usuarios" empty-title="Sin usuarios registrados">
+                    <template #cell-nombre="{ row }"><b>{{ row.nombre }}</b></template>
+                    <template #cell-usuario="{ row }">{{ row.usuario }}</template>
+                    <template #cell-rol="{ row }"><AppBadge :tone="row.rol === 'admin' ? 'brand' : 'gray'">{{ row.rol === 'admin' ? 'Admin' : 'Cajero' }}</AppBadge></template>
+                    <template #cell-sucursal="{ row }">{{ row.sucursal_nombre || 'Todas' }}</template>
+                    <template #cell-estado="{ row }"><AppBadge :tone="Number(row.activo) ? 'success' : 'gray'">{{ Number(row.activo) ? 'Activo' : 'Inactivo' }}</AppBadge></template>
+                    <template #cell-acciones="{ row }">
+                        <span class="acciones">
+                            <AppButton variant="secondary" size="sm" icon-only :icon="Pencil" aria-label="Editar usuario" @click="abrirEdicionCajero(row)" />
+                            <AppButton v-if="Number(row.activo)" variant="danger" size="sm" icon-only :icon="Trash2" aria-label="Desactivar usuario" @click="desactivarUsuario(row)" />
+                        </span>
+                    </template>
+                </AppTable>
+            </section>
 
             <AppModal v-model="mostrarCajero" :title="formCajero.id ? 'Editar usuario' : 'Nuevo cajero'" size="lg">
                 <form id="cajero-form" @submit.prevent="guardarCajero">
                     <div class="grid gap-3 sm:grid-cols-2">
-                        <div><label class="etiqueta">Nombre *</label><input v-model="formCajero.nombre" type="text" required class="campo"></div>
-                        <div><label class="etiqueta">Usuario *</label><input v-model="formCajero.usuario" type="text" required class="campo"></div>
-                        <div><label class="etiqueta">Contraseña <span class="normal-case text-muted">(vacío = mantener al editar)</span></label><input v-model="formCajero.password" type="password" class="campo"></div>
-                        <div><label class="etiqueta">Rol</label><select v-model="formCajero.rol" class="campo"><option value="cajero">Cajero</option><option value="admin">Administrador</option></select></div>
-                        <div><label class="etiqueta">Sucursal</label>
-                            <select v-model="formCajero.sucursal_id" class="campo"><option value="">Ninguna (todas)</option><option v-for="s in props.sucursales" :key="s.id" :value="s.id">{{ s.nombre }}</option></select></div>
+                        <AppField label="Nombre *" :error="formCajero.errors.nombre"><AppInput v-model="formCajero.nombre" type="text" required /></AppField>
+                        <AppField label="Usuario *" :error="formCajero.errors.usuario"><AppInput v-model="formCajero.usuario" type="text" required /></AppField>
+                        <AppField label="Contraseña" hint="Vacío = mantener al editar" :error="formCajero.errors.password">
+                            <AppInput v-model="formCajero.password" type="password" autocomplete="new-password" />
+                        </AppField>
+                        <AppField label="Rol">
+                            <AppSelect v-model="formCajero.rol"><option value="cajero">Cajero</option><option value="admin">Administrador</option></AppSelect>
+                        </AppField>
+                        <AppField label="Sucursal">
+                            <AppSelect v-model="formCajero.sucursal_id">
+                                <option value="">Ninguna (todas)</option>
+                                <option v-for="s in props.sucursales" :key="s.id" :value="s.id">{{ s.nombre }}</option>
+                            </AppSelect>
+                        </AppField>
                     </div>
                     <div v-if="formCajero.rol !== 'admin'" class="mt-4">
-                        <h4 class="mb-1 font-semibold">Permisos detallados</h4>
-                        <p class="mb-2 text-xs text-muted">Los administradores tienen acceso total automáticamente.</p>
-                        <div class="grid gap-1.5 sm:grid-cols-3">
-                            <label v-for="(label, k) in props.permisosCatalogo" :key="k" class="flex items-center gap-2 text-sm">
-                                <input v-model="formCajero.permisos" type="checkbox" :value="k" class="check"> {{ label }}
-                            </label>
+                        <h4 class="sub-title">Permisos detallados</h4>
+                        <p class="hint-text">Los administradores tienen acceso total automáticamente.</p>
+                        <div class="permisos-grid">
+                            <AppCheckbox
+                                v-for="(label, k) in props.permisosCatalogo" :key="k"
+                                :model-value="formCajero.permisos.includes(k)"
+                                :label="label"
+                                @update:model-value="(v) => alternarPermiso(k, v)"
+                            />
                         </div>
                     </div>
                 </form>
                 <template #footer>
-                    <button type="button" class="rounded-lg border border-line-strong px-4 py-2 text-sm font-bold" @click="mostrarCajero = false">Cancelar</button>
-                    <button type="submit" form="cajero-form" :disabled="formCajero.processing" class="rounded-lg bg-brand-solid px-4 py-2 text-sm font-bold text-white disabled:opacity-60">Guardar</button>
+                    <AppButton variant="ghost" @click="mostrarCajero = false">Cancelar</AppButton>
+                    <AppButton type="submit" form="cajero-form" :loading="formCajero.processing">Guardar</AppButton>
                 </template>
             </AppModal>
         </div>
 
         <!-- SUCURSALES -->
-        <div v-else-if="props.tab === 'sucursales'" class="rounded-2xl border border-line bg-surface p-5">
+        <section v-else-if="props.tab === 'sucursales'" class="card">
             <p class="text-fg-2">La gestión de sucursales vive en su propio módulo:</p>
-            <Link href="/sucursales" class="mt-3 inline-block rounded-xl bg-brand-solid px-4 py-2.5 font-bold text-white">🏢 Ir a Sucursales →</Link>
-        </div>
+            <AppButton as="link" href="/sucursales" :icon="Building2" class="mt-3">Ir a sucursales →</AppButton>
+        </section>
 
         <!-- PAGOS QR -->
-        <div v-else-if="props.tab === 'pagos_qr'" class="space-y-5">
-            <form @submit.prevent="guardarQr" class="card">
-                <h3 class="mb-1 font-semibold">Pagos QR - Banco Económico</h3>
-                <p class="mb-3 text-sm text-muted">Credenciales, modalidades y alertas para cobros con QR. En local funciona en <b>modo simulado</b> salvo credenciales reales.</p>
-                <label class="flex items-center justify-between gap-4 border-b border-line py-2.5"><span><b>Habilitar pagos con código QR en esta sucursal</b></span><input v-model="formQr.qr_habilitado" type="checkbox" class="check"></label>
-                <label class="flex items-center justify-between gap-4 border-b border-line py-2.5"><span><b>Modo simulado local (demo)</b><br><span class="text-sm text-muted">Permite aprobar QR sin banco para pruebas</span></span><input v-model="formQr.qr_simulado" type="checkbox" class="check"></label>
-                <div class="mt-3 flex flex-col gap-2 text-sm">
-                    <label><input v-model="formQr.qr_tipo_preferido" type="radio" value="dinamico" class="check"> <b>QR Dinámico</b> — único por venta con el monto exacto. Expiración inmediata.</label>
-                    <label><input v-model="formQr.qr_tipo_preferido" type="radio" value="estatico" class="check"> <b>QR Estático</b> — fijo de sucursal, reutilizable (1 año).</label>
+        <div v-else-if="props.tab === 'pagos_qr'" class="form-stack">
+            <form class="card" @submit.prevent="guardarQr">
+                <h3 class="card-title">Pagos QR — Banco Económico</h3>
+                <p class="hint-text mb-3">Credenciales, modalidades y alertas para cobros con QR. En local funciona en <b>modo simulado</b> salvo credenciales reales.</p>
+                <div class="switch-row">
+                    <div><b>Habilitar pagos con código QR en esta sucursal</b></div>
+                    <AppSwitch v-model="formQr.qr_habilitado" aria-label="Habilitar pagos QR" />
                 </div>
-                <h3 class="mb-2 mt-4 font-semibold">Alertas y Notificaciones Sonoras</h3>
-                <label class="flex items-center justify-between gap-4 border-b border-line py-2.5"><span><b>Alerta de Voz (Text-to-Speech)</b><br><span class="text-sm text-muted">Anuncia el monto recibido al confirmar el pago.</span></span><input v-model="formQr.qr_voz_alerta" type="checkbox" class="check"></label>
-                <label class="flex items-center justify-between gap-4 py-2.5"><span><b>Alarma Sonora (Bip)</b></span><input v-model="formQr.qr_bip_alerta" type="checkbox" class="check"></label>
-                <h3 class="mb-2 mt-3 font-semibold">Credenciales de la API</h3>
+                <div class="switch-row">
+                    <div><b>Modo simulado local (demo)</b><p>Permite aprobar QR sin banco para pruebas.</p></div>
+                    <AppSwitch v-model="formQr.qr_simulado" aria-label="Modo simulado local" />
+                </div>
+                <AppField label="Tipo de QR preferido" class="mt-3">
+                    <AppRadioGroup
+                        v-model="formQr.qr_tipo_preferido" name="qr-tipo"
+                        :options="[{ value: 'dinamico', label: 'QR dinámico — único por venta con el monto exacto' }, { value: 'estatico', label: 'QR estático — fijo de sucursal, reutilizable (1 año)' }]"
+                    />
+                </AppField>
+
+                <h3 class="card-title mt-4">Alertas y notificaciones sonoras</h3>
+                <div class="switch-row">
+                    <div><b>Alerta de voz (text-to-speech)</b><p>Anuncia el monto recibido al confirmar el pago.</p></div>
+                    <AppSwitch v-model="formQr.qr_voz_alerta" aria-label="Alerta de voz" />
+                </div>
+                <div class="switch-row">
+                    <div><b>Alarma sonora (bip)</b></div>
+                    <AppSwitch v-model="formQr.qr_bip_alerta" aria-label="Alarma sonora" />
+                </div>
+
+                <h3 class="card-title mt-4">Credenciales de la API</h3>
                 <div class="grid gap-3 sm:grid-cols-2">
-                    <div><label class="etiqueta">Usuario del banco</label><input v-model="formQr.qr_username" type="text" autocomplete="off" class="campo"></div>
-                    <div><label class="etiqueta">Contraseña del banco</label><input v-model="formQr.qr_password" type="password" autocomplete="off" class="campo"></div>
-                    <div><label class="etiqueta">Número de cuenta</label><input v-model="formQr.qr_cuenta" type="text" class="campo"></div>
-                    <div><label class="etiqueta">API Key</label><input v-model="formQr.qr_apikey" type="text" autocomplete="off" class="campo"></div>
-                    <div><label class="etiqueta">Moneda</label><select v-model="formQr.qr_moneda" class="campo"><option value="BOB">BOB (Bolivianos)</option><option value="USD">USD (Dólares)</option></select></div>
-                    <div><label class="etiqueta">Código de sucursal (opcional)</label><input v-model="formQr.qr_branch_code" type="text" class="campo"></div>
+                    <AppField label="Usuario del banco" :error="formQr.errors.qr_username"><AppInput v-model="formQr.qr_username" type="text" autocomplete="off" /></AppField>
+                    <AppField label="Contraseña del banco" :error="formQr.errors.qr_password"><AppInput v-model="formQr.qr_password" type="password" autocomplete="new-password" /></AppField>
+                    <AppField label="Número de cuenta" :error="formQr.errors.qr_cuenta"><AppInput v-model="formQr.qr_cuenta" type="text" /></AppField>
+                    <AppField label="API key" :error="formQr.errors.qr_apikey"><AppInput v-model="formQr.qr_apikey" type="text" autocomplete="off" /></AppField>
+                    <AppField label="Moneda">
+                        <AppSelect v-model="formQr.qr_moneda"><option value="BOB">BOB (bolivianos)</option><option value="USD">USD (dólares)</option></AppSelect>
+                    </AppField>
+                    <AppField label="Código de sucursal (opcional)"><AppInput v-model="formQr.qr_branch_code" type="text" /></AppField>
                 </div>
-                <button type="submit" :disabled="formQr.processing" class="mt-4 rounded-xl bg-brand-solid px-5 py-2.5 font-bold text-white disabled:opacity-60">Guardar Configuración QR</button>
+                <div class="form-foot">
+                    <AppButton type="submit" :loading="formQr.processing">Guardar configuración QR</AppButton>
+                </div>
             </form>
 
             <section class="card">
-                <h3 class="mb-2 font-semibold">QR Estático de Sucursal</h3>
-                <p class="mb-3 text-sm text-muted">Código reutilizable para exhibir en caja (vigencia 1 año).</p>
+                <h3 class="card-title">QR estático de sucursal</h3>
+                <p class="hint-text mb-3">Código reutilizable para exhibir en caja (vigencia 1 año).</p>
                 <template v-if="props.config.qr_estatico_payload">
-                    <div class="mb-3 rounded-xl border border-success bg-success-soft p-3 text-sm text-success-text">
-                        QR Estático Activo · Válido hasta: {{ props.config.qr_estatico_vigencia || '—' }}<br>
+                    <div class="qr-ok">
+                        QR estático activo · Válido hasta: {{ props.config.qr_estatico_vigencia || '—' }}<br>
                         <span class="text-xs">{{ props.config.qr_estatico_payload }}</span>
                     </div>
                     <div id="ticketPrint" class="mx-auto w-[80mm] bg-white p-4 text-center text-slate-900">
@@ -393,142 +509,180 @@ onMounted(() => {
                         <div>Escanea para pagar</div>
                     </div>
                     <div class="mt-3 flex flex-wrap gap-2">
-                        <button type="button" class="rounded-lg border border-line-strong px-3 py-2 text-sm font-bold" @click="imprimir">🖨 Imprimir afiche QR</button>
-                        <a v-if="qrEstaticoImg" :href="qrEstaticoImg" download="qr-estatico.png" class="rounded-lg border border-line-strong px-3 py-2 text-sm font-bold">⬇ Descargar QR (.PNG)</a>
+                        <AppButton variant="secondary" :icon="Printer" @click="imprimir">Imprimir afiche QR</AppButton>
+                        <AppButton v-if="qrEstaticoImg" as="a" :href="qrEstaticoImg" download="qr-estatico.png" variant="secondary" :icon="Download">Descargar QR (.PNG)</AppButton>
                     </div>
                 </template>
                 <form v-else @submit.prevent="router.post('/configuracion/pagos-qr/estatico', {}, { preserveScroll: true })">
-                    <button type="submit" class="rounded-xl bg-brand-solid px-5 py-2.5 font-bold text-white">Generar / Renovar QR Estático</button>
+                    <AppButton type="submit">Generar / renovar QR estático</AppButton>
                 </form>
             </section>
         </div>
 
         <!-- PUNTOS -->
-        <form v-else-if="props.tab === 'puntos'" @submit.prevent="formPuntos.transform((d) => ({ ...d, habilitar_puntos: d.habilitar_puntos ? '1' : '0' })).put('/configuracion/puntos', { preserveScroll: true })" class="card">
-            <h3 class="mb-1 font-semibold">Programa de Lealtad (Puntos)</h3>
-            <p class="mb-3 text-sm text-muted">Cómo los clientes ganan y canjean puntos por sus compras.</p>
-            <label class="flex items-center justify-between gap-4 border-b border-line py-2.5"><span><b>Habilitar sistema de puntos para clientes</b></span><input v-model="formPuntos.habilitar_puntos" type="checkbox" class="check"></label>
-            <h4 class="mb-2 mt-4 font-semibold">Ganancia de Puntos</h4>
-            <div class="grid gap-3 sm:grid-cols-2">
-                <div><label class="etiqueta">Por cada (Monto de venta) Bs</label><input v-model="formPuntos.puntos_por_monto" type="number" step="any" min="1" class="campo"></div>
-                <div><label class="etiqueta">El cliente gana (Puntos)</label><input v-model="formPuntos.puntos_otorgados" type="number" min="0" class="campo"></div>
+        <form v-else-if="props.tab === 'puntos'" class="card" @submit.prevent="formPuntos.transform((d) => ({ ...d, habilitar_puntos: d.habilitar_puntos ? '1' : '0' })).put('/configuracion/puntos', { preserveScroll: true })">
+            <h3 class="card-title">Programa de lealtad (puntos)</h3>
+            <p class="hint-text mb-3">Cómo los clientes ganan y canjean puntos por sus compras.</p>
+            <div class="switch-row">
+                <div><b>Habilitar sistema de puntos para clientes</b></div>
+                <AppSwitch v-model="formPuntos.habilitar_puntos" aria-label="Habilitar puntos" />
             </div>
-            <p class="mt-1 text-xs text-muted">Ejemplo: por cada 100 Bs de compra, el cliente recibe 1 punto.</p>
-            <h4 class="mb-2 mt-4 font-semibold">Valor de Canje</h4>
+            <h4 class="sub-title">Ganancia de puntos</h4>
             <div class="grid gap-3 sm:grid-cols-2">
-                <div><label class="etiqueta">Cada punto vale (Bs)</label><input v-model="formPuntos.valor_punto" type="number" step="any" min="0" class="campo"></div>
-                <div><label class="etiqueta">Tipo de Descuento</label><select v-model="formPuntos.tipo_descuento_punto" class="campo"><option value="monto">Monto Fijo (Dinero)</option><option value="porcentaje">Porcentaje (%)</option></select></div>
+                <AppField label="Por cada (monto de venta) Bs" :error="formPuntos.errors.puntos_por_monto"><AppInput v-model="formPuntos.puntos_por_monto" type="number" step="any" min="1" /></AppField>
+                <AppField label="El cliente gana (puntos)" :error="formPuntos.errors.puntos_otorgados"><AppInput v-model="formPuntos.puntos_otorgados" type="number" min="0" /></AppField>
             </div>
-            <p class="mt-2 text-xs text-muted">Nota: los puntos no se aplican al cliente “Público General” sin asignar.</p>
-            <button type="submit" :disabled="formPuntos.processing" class="mt-4 rounded-xl bg-brand-solid px-5 py-2.5 font-bold text-white disabled:opacity-60">Guardar Configuración de Puntos</button>
+            <p class="hint-text">Ejemplo: por cada 100 Bs de compra, el cliente recibe 1 punto.</p>
+            <h4 class="sub-title">Valor de canje</h4>
+            <div class="grid gap-3 sm:grid-cols-2">
+                <AppField label="Cada punto vale (Bs)" :error="formPuntos.errors.valor_punto"><AppInput v-model="formPuntos.valor_punto" type="number" step="any" min="0" /></AppField>
+                <AppField label="Tipo de descuento">
+                    <AppSelect v-model="formPuntos.tipo_descuento_punto"><option value="monto">Monto fijo (dinero)</option><option value="porcentaje">Porcentaje (%)</option></AppSelect>
+                </AppField>
+            </div>
+            <p class="hint-text">Nota: los puntos no se aplican al cliente “Público General” sin asignar.</p>
+            <div class="form-foot">
+                <AppButton type="submit" :loading="formPuntos.processing">Guardar configuración de puntos</AppButton>
+            </div>
         </form>
 
         <!-- CATEGORÍAS DE GASTO -->
-        <div v-else-if="props.tab === 'gastos'" class="card">
-            <h3 class="mb-1 font-semibold">Categorías de Gastos</h3>
-            <p class="mb-3 text-sm text-muted">Gestiona las categorías para clasificar tus gastos operativos.</p>
-            <form class="mb-4 flex gap-2" @submit.prevent="nuevaCategoria.post('/configuracion/categorias-gasto', { preserveScroll: true, onSuccess: () => nuevaCategoria.reset() })">
-                <input v-model="nuevaCategoria.nombre" type="text" required placeholder="Nombre de la categoría" class="max-w-xs flex-1 rounded-xl border border-line-strong bg-surface-sunken px-3 py-2.5 text-fg">
-                <button type="submit" class="rounded-xl bg-success-solid px-4 py-2.5 font-bold text-white">+ Nueva Categoría</button>
+        <section v-else-if="props.tab === 'gastos'" class="card">
+            <h3 class="card-title">Categorías de gastos</h3>
+            <p class="hint-text mb-3">Gestiona las categorías para clasificar tus gastos operativos.</p>
+            <form class="inline-form" @submit.prevent="nuevaCategoria.post('/configuracion/categorias-gasto', { preserveScroll: true, onSuccess: () => nuevaCategoria.reset() })">
+                <AppField label="Nueva categoría" class="flex-1 max-w-xs" :error="nuevaCategoria.errors.nombre">
+                    <AppInput v-model="nuevaCategoria.nombre" type="text" required placeholder="Nombre de la categoría" />
+                </AppField>
+                <AppButton type="submit" variant="success" :icon="Plus">Nueva categoría</AppButton>
             </form>
-            <table class="w-full text-left text-sm">
-                <thead><tr class="border-b border-line text-xs uppercase text-muted"><th class="px-2 py-2">ID</th><th class="px-2 py-2">Nombre de la Categoría</th><th class="px-2 py-2">Acciones</th></tr></thead>
-                <tbody>
-                    <tr v-for="c in props.categoriasGasto" :key="c.id" class="border-b border-line">
-                        <td class="px-2 py-2">{{ c.id }}</td>
-                        <td class="px-2 py-2"><input v-model="editCategoria[c.id]" type="text" class="w-64 rounded-lg border border-line-strong bg-surface-sunken px-2 py-1.5 text-fg"></td>
-                        <td class="px-2 py-2 whitespace-nowrap">
-                            <button type="button" class="rounded-lg border border-line-strong px-2 py-1 text-xs font-bold" @click="router.put(`/configuracion/categorias-gasto/${c.id}`, { nombre: editCategoria[c.id] }, { preserveScroll: true })">Guardar</button>
-                            <AppButton variant="danger" size="sm" icon-only :icon="Trash2" aria-label="Eliminar categoría" @click="eliminarCategoria(c)" class="ml-1" />
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+            <AppTable :columns="columnasCategorias" :rows="props.categoriasGasto" dense empty-title="Sin categorías registradas">
+                <template #cell-id="{ row }">{{ row.id }}</template>
+                <template #cell-nombre="{ row }">
+                    <AppInput v-model="editCategoria[row.id]" type="text" class="max-w-xs" :aria-label="`Nombre de la categoría ${row.id}`" />
+                </template>
+                <template #cell-acciones="{ row }">
+                    <span class="acciones">
+                        <AppButton variant="secondary" size="sm" @click="router.put(`/configuracion/categorias-gasto/${row.id}`, { nombre: editCategoria[row.id] }, { preserveScroll: true })">Guardar</AppButton>
+                        <AppButton variant="danger" size="sm" icon-only :icon="Trash2" aria-label="Eliminar categoría" @click="eliminarCategoria(row)" />
+                    </span>
+                </template>
+            </AppTable>
+        </section>
 
         <!-- BÁSCULA -->
-        <form v-else-if="props.tab === 'bascula'" @submit.prevent="formBascula.transform((d) => ({ ...d, bascula_habilitada: d.bascula_habilitada ? '1' : '0' })).put('/configuracion/bascula', { preserveScroll: true })" class="card">
-            <h3 class="mb-1 font-semibold">Báscula conectada a la computadora</h3>
-            <p class="mb-3 text-sm text-muted">Controla básculas electrónicas por puerto serial o USB. La lectura en vivo requiere WebSerial (Chrome/Edge) en el equipo de caja y el hardware (Fase 6); hoy los datos quedan guardados.</p>
-            <label class="flex items-center justify-between gap-4 border-b border-line py-2.5"><span><b>Tengo conectada una báscula a mi computadora</b></span><input v-model="formBascula.bascula_habilitada" type="checkbox" class="check"></label>
-            <div class="mt-3 grid gap-3 sm:grid-cols-2">
-                <div><label class="etiqueta">Modelo de la báscula</label>
-                    <select v-model="formBascula.bascula_modelo" class="campo">
+        <form v-else-if="props.tab === 'bascula'" class="card" @submit.prevent="formBascula.transform((d) => ({ ...d, bascula_habilitada: d.bascula_habilitada ? '1' : '0' })).put('/configuracion/bascula', { preserveScroll: true })">
+            <h3 class="card-title">Báscula conectada a la computadora</h3>
+            <p class="hint-text mb-3">Controla básculas electrónicas por puerto serial o USB. La lectura en vivo requiere WebSerial (Chrome/Edge) en el equipo de caja y el hardware (Fase 6); hoy los datos quedan guardados.</p>
+            <div class="switch-row">
+                <div><b>Tengo conectada una báscula a mi computadora</b></div>
+                <AppSwitch v-model="formBascula.bascula_habilitada" aria-label="Báscula conectada" />
+            </div>
+            <div class="grid gap-3 sm:grid-cols-2 mt-3">
+                <AppField label="Modelo de la báscula">
+                    <AppSelect v-model="formBascula.bascula_modelo">
                         <option value="">— Seleccionar modelo —</option>
                         <option v-for="m in ['Torrey MFQ', 'Torrey PCR', 'Lexus', 'Dibatec', 'CAS', 'Genérica (Serial/USB)']" :key="m" :value="m">{{ m }}</option>
-                    </select></div>
-                <div><label class="etiqueta">Puerto</label>
-                    <select v-model="formBascula.bascula_puerto" class="campo">
-                        <option value="usb">Puerto USB (Auto-detectar)</option>
-                        <option v-for="com in ['COM1', 'COM2', 'COM3', 'COM4']" :key="com" :value="com">Puerto Serial ({{ com }})</option>
-                    </select></div>
-                <div><label class="etiqueta">Etiquetas: prefijo del código</label><input v-model="formBascula.bascula_etiquetas_prefijo" type="text" class="campo"></div>
+                    </AppSelect>
+                </AppField>
+                <AppField label="Puerto">
+                    <AppSelect v-model="formBascula.bascula_puerto">
+                        <option value="usb">Puerto USB (auto-detectar)</option>
+                        <option v-for="com in ['COM1', 'COM2', 'COM3', 'COM4']" :key="com" :value="com">Puerto serial ({{ com }})</option>
+                    </AppSelect>
+                </AppField>
+                <AppField label="Etiquetas: prefijo del código"><AppInput v-model="formBascula.bascula_etiquetas_prefijo" type="text" /></AppField>
             </div>
-            <div class="mt-3 flex flex-col gap-2 text-sm">
-                <label><input v-model="formBascula.bascula_etiquetas_tipo" type="radio" value="precio" class="check"> Mi báscula imprime etiquetas con el <b>precio</b> en el código.</label>
-                <label><input v-model="formBascula.bascula_etiquetas_tipo" type="radio" value="peso" class="check"> Mi báscula imprime etiquetas con el <b>peso</b> en el código.</label>
+            <AppField label="Tipo de etiqueta que imprime la báscula" class="mt-3">
+                <AppRadioGroup
+                    v-model="formBascula.bascula_etiquetas_tipo" name="bascula-tipo"
+                    :options="[{ value: 'precio', label: 'Mi báscula imprime etiquetas con el precio en el código' }, { value: 'peso', label: 'Mi báscula imprime etiquetas con el peso en el código' }]"
+                />
+            </AppField>
+            <div class="form-foot">
+                <AppButton type="submit" :loading="formBascula.processing">Guardar configuración de báscula</AppButton>
             </div>
-            <button type="submit" :disabled="formBascula.processing" class="mt-4 rounded-xl bg-brand-solid px-5 py-2.5 font-bold text-white disabled:opacity-60">Guardar Configuración de Báscula</button>
         </form>
 
         <!-- DATOS -->
-        <div v-else-if="props.tab === 'datos'" class="space-y-5">
+        <div v-else-if="props.tab === 'datos'" class="form-stack">
             <section class="card">
-                <h3 class="mb-2 font-semibold">Sincronización de Sucursales</h3>
+                <h3 class="card-title">Sincronización de sucursales</h3>
                 <form @submit.prevent="formDatos.transform((d) => ({ ...d, mostrar_todo_el_catalogo: d.mostrar_todo_el_catalogo ? '1' : '0', sincronizar_productos_nuevas_sucursales: d.sincronizar_productos_nuevas_sucursales ? '1' : '0' })).put('/configuracion/datos', { preserveScroll: true })">
-                    <label class="flex items-center justify-between gap-4 border-b border-line py-2.5"><span><b>Mostrar catálogo global</b><br><span class="text-sm text-muted">Ver todos los productos aunque tengan 0 en esta sucursal.</span></span><input v-model="formDatos.mostrar_todo_el_catalogo" type="checkbox" class="check"></label>
-                    <label class="flex items-center justify-between gap-4 py-2.5"><span><b>Sincronizar automáticamente nuevos productos</b><br><span class="text-sm text-muted">Al crear una sucursal se le asigna todo el catálogo (stock 0).</span></span><input v-model="formDatos.sincronizar_productos_nuevas_sucursales" type="checkbox" class="check"></label>
-                    <button type="submit" :disabled="formDatos.processing" class="rounded-lg border border-line-strong px-4 py-2 text-sm font-bold disabled:opacity-60">Guardar Preferencia</button>
+                    <div class="switch-row">
+                        <div><b>Mostrar catálogo global</b><p>Ver todos los productos aunque tengan 0 en esta sucursal.</p></div>
+                        <AppSwitch v-model="formDatos.mostrar_todo_el_catalogo" aria-label="Mostrar catálogo global" />
+                    </div>
+                    <div class="switch-row">
+                        <div><b>Sincronizar automáticamente nuevos productos</b><p>Al crear una sucursal se le asigna todo el catálogo (stock 0).</p></div>
+                        <AppSwitch v-model="formDatos.sincronizar_productos_nuevas_sucursales" aria-label="Sincronizar nuevos productos" />
+                    </div>
+                    <AppButton type="submit" variant="secondary" size="sm" :loading="formDatos.processing">Guardar preferencia</AppButton>
                 </form>
-                <hr class="my-4 border-line">
-                <h4 class="mb-2 font-semibold">Acciones Manuales</h4>
-                <form @submit.prevent="sincronizarCatalogo">
-                    <button type="submit" class="rounded-lg border border-line-strong px-3 py-2 text-sm font-bold">↥ Sincronizar catálogo a todas las sucursales ahora</button>
-                    <span class="ml-2 text-xs text-muted">Crea los productos faltantes en cada sucursal con stock 0.</span>
+                <hr class="divider">
+                <h4 class="sub-title">Acciones manuales</h4>
+                <form @submit.prevent="sincronizarCatalogo" class="inline-form">
+                    <AppButton type="submit" variant="secondary" :icon="RefreshCw">Sincronizar catálogo a todas las sucursales</AppButton>
+                    <span class="hint-text">Crea los productos faltantes en cada sucursal con stock 0.</span>
                 </form>
             </section>
 
             <section class="card">
-                <h3 class="mb-1 font-semibold">Reinicio de Inventario</h3>
-                <p class="mb-3 text-sm text-muted">Deja en <b>CERO</b> el stock de todos los productos de esta sucursal (con asiento en Kardex).</p>
+                <h3 class="card-title">Reinicio de inventario</h3>
+                <p class="hint-text mb-3">Deja en <b>CERO</b> el stock de todos los productos de esta sucursal (con asiento en Kardex).</p>
                 <form @submit.prevent="reiniciarInventario">
-                    <div class="max-w-sm"><label class="etiqueta">Motivo del reinicio</label><input v-model="formReiniciar.motivo_reset" type="text" placeholder="Motivo" class="campo"></div>
-                    <button type="submit" :disabled="formReiniciar.processing" class="mt-3 rounded-lg bg-warning !text-black px-4 py-2 text-sm font-bold text-white disabled:opacity-60">Reiniciar Inventario a 0 (Sucursal Actual)</button>
+                    <AppField label="Motivo del reinicio" class="max-w-sm" :error="formReiniciar.errors.motivo_reset">
+                        <AppInput v-model="formReiniciar.motivo_reset" type="text" placeholder="Motivo" />
+                    </AppField>
+                    <div class="form-foot">
+                        <AppButton type="submit" variant="danger" :loading="formReiniciar.processing">Reiniciar inventario a 0 (sucursal actual)</AppButton>
+                    </div>
                 </form>
             </section>
 
             <section class="card">
-                <h3 class="mb-1 font-semibold">Limpieza para Producción</h3>
-                <p class="mb-3 text-sm text-muted">Ideal al terminar las pruebas: conserva productos/clientes/proveedores/precios/configuración y elimina ventas, compras, caja e historial (stock a 0).</p>
+                <h3 class="card-title">Limpieza para producción</h3>
+                <p class="hint-text mb-3">Ideal al terminar las pruebas: conserva productos/clientes/proveedores/precios/configuración y elimina ventas, compras, caja e historial (stock a 0).</p>
                 <form @submit.prevent="limpiarSistema">
-                    <div class="max-w-xs"><label class="etiqueta">PIN Administrativo</label><input v-model="formLimpiar.pin_confirmacion" type="password" required class="campo"><p v-if="formLimpiar.errors.pin_confirmacion" class="mt-1 text-sm text-danger-text">{{ formLimpiar.errors.pin_confirmacion }}</p></div>
-                    <button type="submit" :disabled="formLimpiar.processing" class="mt-3 rounded-lg bg-warning !text-black px-4 py-2 text-sm font-bold text-white disabled:opacity-60">LIMPIAR SISTEMA CONSERVANDO CATÁLOGO</button>
+                    <AppField label="PIN administrativo" class="max-w-xs" :error="formLimpiar.errors.pin_confirmacion">
+                        <AppInput v-model="formLimpiar.pin_confirmacion" type="password" required autocomplete="off" />
+                    </AppField>
+                    <div class="form-foot">
+                        <AppButton type="submit" variant="danger" :loading="formLimpiar.processing">Limpiar sistema conservando catálogo</AppButton>
+                    </div>
                 </form>
             </section>
 
-            <section class="rounded-2xl border border-red-600 bg-surface p-5">
-                <h3 class="mb-1 font-semibold text-danger-text">Limpiar Sistema (Borrado Total)</h3>
-                <p class="mb-3 text-sm text-muted">Elimina <b>todos</b> los datos del negocio (productos, clientes, proveedores, ventas, compras, caja e historial). Se conservan sucursales, usuarios y configuración. Irreversible.</p>
+            <section class="card danger-card">
+                <h3 class="card-title text-danger-text">Limpiar sistema (borrado total)</h3>
+                <p class="hint-text mb-3">Elimina <b>todos</b> los datos del negocio (productos, clientes, proveedores, ventas, compras, caja e historial). Se conservan sucursales, usuarios y configuración. Irreversible.</p>
                 <form @submit.prevent="borrarTodo">
                     <div class="grid max-w-xl gap-3 sm:grid-cols-2">
-                        <div><label class="etiqueta">PIN Administrativo</label><input v-model="formBorrar.pin_confirmacion" type="password" required class="campo"></div>
-                        <div><label class="etiqueta">Escribe BORRAR para confirmar</label><input v-model="formBorrar.confirm_text" type="text" required placeholder="BORRAR" autocomplete="off" class="campo"></div>
+                        <AppField label="PIN administrativo" :error="formBorrar.errors.pin_confirmacion">
+                            <AppInput v-model="formBorrar.pin_confirmacion" type="password" required autocomplete="off" />
+                        </AppField>
+                        <AppField label="Escribe BORRAR para confirmar" :error="formBorrar.errors.confirm_text">
+                            <AppInput v-model="formBorrar.confirm_text" type="text" required placeholder="BORRAR" autocomplete="off" />
+                        </AppField>
                     </div>
-                    <p v-if="formBorrar.errors.pin_confirmacion" class="mt-2 text-sm text-danger-text">{{ formBorrar.errors.pin_confirmacion }}</p>
-                    <p v-if="formBorrar.errors.confirm_text" class="mt-1 text-sm text-danger-text">{{ formBorrar.errors.confirm_text }}</p>
-                    <button type="submit" :disabled="formBorrar.processing" class="mt-3 rounded-lg bg-danger-solid px-4 py-2 text-sm font-bold text-white disabled:opacity-60">BORRAR TODOS LOS DATOS Y LIMPIAR SISTEMA</button>
+                    <div class="form-foot">
+                        <AppButton type="submit" variant="danger" :loading="formBorrar.processing">Borrar todos los datos y limpiar sistema</AppButton>
+                    </div>
                 </form>
             </section>
         </div>
 
         <!-- FACTURACIÓN -->
-        <form v-else-if="props.tab === 'facturacion'" @submit.prevent="formFacturacion.put('/configuracion/facturacion', { preserveScroll: true })" class="card">
-            <h3 class="mb-1 font-semibold">Configuración de Facturación e Impuestos</h3>
-            <p class="mb-3 text-sm text-muted">Porcentaje de IVA para aplicarlo manualmente a las ventas cuando sea requerido. <b>Nota:</b> v1 no emite facturación electrónica SIAT; los tickets son documentos internos.</p>
-            <div class="max-w-xs"><label class="etiqueta">Porcentaje de IVA (%)</label><input v-model="formFacturacion.iva_porcentaje" type="number" step="any" min="0" max="100" class="campo"></div>
-            <button type="submit" :disabled="formFacturacion.processing" class="mt-4 rounded-xl bg-brand-solid px-5 py-2.5 font-bold text-white disabled:opacity-60">Guardar Configuración</button>
+        <form v-else-if="props.tab === 'facturacion'" class="card" @submit.prevent="formFacturacion.put('/configuracion/facturacion', { preserveScroll: true })">
+            <h3 class="card-title">Configuración de facturación e impuestos</h3>
+            <p class="hint-text mb-3">Porcentaje de IVA para aplicarlo manualmente a las ventas cuando sea requerido. <b>Nota:</b> v1 no emite facturación electrónica SIAT; los tickets son documentos internos.</p>
+            <AppField label="Porcentaje de IVA (%)" class="max-w-xs" :error="formFacturacion.errors.iva_porcentaje">
+                <AppInput v-model="formFacturacion.iva_porcentaje" type="number" step="any" min="0" max="100" />
+            </AppField>
+            <div class="form-foot">
+                <AppButton type="submit" :loading="formFacturacion.processing">Guardar configuración</AppButton>
+            </div>
         </form>
-
     </div>
 </template>
 
@@ -543,15 +697,22 @@ onMounted(() => {
 
 <style scoped>
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 20px; box-shadow: var(--shadow-sm); min-width: 0; }
-.campo {
-    width: 100%; min-height: 40px; background: var(--surface-sunken); color: var(--fg);
-    border: 1px solid var(--line-strong); border-radius: var(--radius-control);
-    padding: 9px 12px; font: inherit; font-size: 14px;
-}
-.campo:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--ring); }
-.etiqueta {
-    display: block; margin-bottom: 6px; font-size: 11px; font-weight: 700;
-    letter-spacing: .04em; text-transform: uppercase; color: var(--muted);
-}
-.check { width: 16px; height: 16px; accent-color: var(--brand); }
+.card-title { margin: 0 0 12px; font-size: 15px; font-weight: 700; }
+.form-stack { display: flex; flex-direction: column; gap: 16px; }
+.form-stack > .card { margin: 0; }
+.form-foot { display: flex; justify-content: flex-end; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.switch-row:last-of-type { border-bottom: 0; }
+.switch-row p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
+.hint-text { font-size: 13px; color: var(--muted); margin: 0; }
+.sub-title { margin: 14px 0 4px; font-size: 13px; font-weight: 700; color: var(--fg-2); }
+.media-preview { margin-top: 8px; max-height: 64px; border-radius: 8px; }
+.permisos-grid { display: grid; gap: 4px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin-top: 6px; }
+.toolbar-line { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.acciones { display: inline-flex; gap: 4px; justify-content: flex-end; }
+.inline-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.divider { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
+.danger-card { border-color: var(--danger); }
+.qr-ok { margin-bottom: 12px; border: 1px solid var(--success); background: var(--success-soft); color: var(--success-text); border-radius: 12px; padding: 12px; font-size: 13px; }
+.text-xs { font-size: 12px; }
 </style>
