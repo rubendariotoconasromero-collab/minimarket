@@ -4,6 +4,7 @@ import { Search, Trash2 } from 'lucide-vue-next';
 import { ref, watch } from 'vue';
 import { buscarProductos, money } from '../../lib/api';
 import AppButton from '../ui/AppButton.vue';
+import AppCombobox from '../ui/AppCombobox.vue';
 import AppField from '../ui/AppField.vue';
 import AppInput from '../ui/AppInput.vue';
 import AppModal from '../ui/AppModal.vue';
@@ -23,27 +24,19 @@ const emit = defineEmits(['update:modelValue']);
 
 const proveedorId = ref('');
 const notas = ref('');
-const buscar = ref('');
-const resultados = ref([]);
-const mostrarResultados = ref(false);
 const items = ref([]);
-let timer = null;
 
 watch(() => props.modelValue, (open) => {
     if (open) {
         proveedorId.value = '';
         notas.value = '';
-        buscar.value = '';
         items.value = [];
-        resultados.value = [];
     }
 });
 
-async function buscarProducto() {
-    resultados.value = await buscarProductos(buscar.value, { limit: 15 });
-    mostrarResultados.value = true;
+function buscarProductosEnVivo(texto) {
+    return buscarProductos(texto, { limit: 15 });
 }
-function onEscribir() { clearTimeout(timer); timer = setTimeout(buscarProducto, 220); }
 
 function agregar(p) {
     const ex = items.value.find((i) => i.producto_id === p.id);
@@ -52,13 +45,11 @@ function agregar(p) {
         producto_id: p.id, descripcion: p.descripcion, codigo_barras: p.codigo_barras,
         cantidad: 1, costo: Number(p.precio_costo || 0), fecha_vencimiento: '',
     });
-    mostrarResultados.value = false;
-    buscar.value = '';
 }
 
-async function onEnterBuscar() {
-    await buscarProducto();
-    if (resultados.value[0]) agregar(resultados.value[0]);
+async function onEnterBuscar(texto) {
+    const rows = await buscarProductos(texto, { limit: 15 });
+    if (rows[0]) agregar(rows[0]);
 }
 
 function total() {
@@ -96,20 +87,22 @@ function cerrar() { emit('update:modelValue', false); }
                         <option v-for="p in props.proveedores" :key="p.id" :value="p.id">{{ p.nombre }}</option>
                     </AppSelect>
                 </AppField>
-                <div class="buscador">
-                    <AppField label="Buscar producto">
-                        <AppInput v-model="buscar" type="text" placeholder="Buscar / escanear…" autocomplete="off" @input="onEscribir" @keydown.enter.prevent="onEnterBuscar">
-                            <template #prefix><Search :size="16" /></template>
-                        </AppInput>
-                    </AppField>
-                    <div v-if="mostrarResultados" class="resultados">
-                        <button v-for="p in resultados" :key="p.id" type="button" class="resultado" @click="agregar(p)">
-                            <b>{{ p.descripcion }}</b>
-                            <span class="muted text-xs">{{ p.codigo_barras || '' }} · Costo {{ money(p.precio_costo) }}</span>
-                        </button>
-                        <p v-if="!resultados.length" class="vacio">Sin resultados</p>
-                    </div>
-                </div>
+                <AppField label="Buscar producto">
+                    <AppCombobox
+                        :search="buscarProductosEnVivo"
+                        placeholder="Buscar / escanear…"
+                        @select="agregar"
+                        @submit-query="onEnterBuscar"
+                    >
+                        <template #prefix><Search :size="16" /></template>
+                        <template #option="{ option: p }">
+                            <span class="resultado__info">
+                                <b>{{ p.descripcion }}</b>
+                                <span class="muted text-xs">{{ p.codigo_barras || '' }} · Costo {{ money(p.precio_costo) }}</span>
+                            </span>
+                        </template>
+                    </AppCombobox>
+                </AppField>
             </div>
 
             <div class="overflow-x-auto mt-3">
@@ -156,19 +149,7 @@ function cerrar() { emit('update:modelValue', false); }
 </template>
 
 <style scoped>
-.buscador { position: relative; }
-.resultados {
-    position: absolute; left: 0; right: 0; top: 100%; z-index: 30; margin-top: 4px;
-    max-height: 256px; overflow-y: auto; background: var(--surface);
-    border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-lg); padding: 6px;
-}
-.resultado {
-    display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%;
-    text-align: left; padding: 8px 10px; border: 0; border-radius: 8px;
-    background: transparent; color: var(--fg); font: inherit; font-size: 13px; cursor: pointer;
-}
-.resultado:hover { background: var(--surface-2); }
-.vacio { margin: 0; padding: 10px; color: var(--muted); font-size: 13px; }
+.resultado__info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .items-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .items-table th { text-align: left; padding: 7px 8px; font-size: 11px; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); background: var(--surface-2); }
 .items-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); }
