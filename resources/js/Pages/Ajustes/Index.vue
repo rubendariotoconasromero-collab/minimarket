@@ -10,6 +10,7 @@ import { computed, ref } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import AppBadge from '../../Components/ui/AppBadge.vue';
 import AppButton from '../../Components/ui/AppButton.vue';
+import AppCombobox from '../../Components/ui/AppCombobox.vue';
 import AppField from '../../Components/ui/AppField.vue';
 import AppInput from '../../Components/ui/AppInput.vue';
 import AppTable from '../../Components/ui/AppTable.vue';
@@ -25,32 +26,19 @@ const props = defineProps({
 });
 
 // ---------- Conteo físico por lote ----------
-const buscar = ref('');
-const resultados = ref([]);
-const mostrarResultados = ref(false);
-let timerBusqueda = null;
-
 const filas = ref([]);
 const formConteo = useForm({ motivo: 'Conteo físico', items_json: '[]' });
 
-async function buscarProductos() {
+async function buscarProductosEnVivo(texto) {
     try {
-        const r = await fetch('/api/buscar-productos?q=' + encodeURIComponent(buscar.value.trim()) + '&limit=15&no_packages=1', { headers: { Accept: 'application/json' } });
-        resultados.value = r.ok ? await r.json() : [];
-        mostrarResultados.value = true;
+        const r = await fetch('/api/buscar-productos?q=' + encodeURIComponent(texto.trim()) + '&limit=15&no_packages=1', { headers: { Accept: 'application/json' } });
+        return r.ok ? await r.json() : [];
     } catch (_) {
-        resultados.value = [];
+        return [];
     }
 }
 
-function alEscribir() {
-    clearTimeout(timerBusqueda);
-    timerBusqueda = setTimeout(buscarProductos, 220);
-}
-
 function agregarProducto(p) {
-    mostrarResultados.value = false;
-    buscar.value = '';
     if (!p.usa_vencimiento) {
         if (filas.value.some((f) => f.producto_id === p.id && !f.esNuevo)) return;
         filas.value.push({
@@ -76,9 +64,9 @@ function agregarProducto(p) {
     }
 }
 
-async function onEnterBuscar() {
-    await buscarProductos();
-    if (resultados.value[0]) agregarProducto(resultados.value[0]);
+async function onEnterBuscar(texto) {
+    const rows = await buscarProductosEnVivo(texto);
+    if (rows[0]) agregarProducto(rows[0]);
 }
 
 function agregarLoteNuevo(productoId) {
@@ -152,22 +140,25 @@ const columnasDetalle = [
 
         <section v-if="props.tab === 'conteo'" class="card">
             <h3 class="card-title">Realizar conteo físico (por lote)</h3>
-            <div class="buscador">
+            <div class="buscador-combo">
                 <AppField label="Escanea o busca productos para agregarlos al conteo físico">
-                    <AppInput v-model="buscar" type="text" aria-label="Buscar producto" placeholder="Buscar producto o escanear código…" autocomplete="off" @input="alEscribir" @focus="buscarProductos" @keydown.enter.prevent="onEnterBuscar">
+                    <AppCombobox
+                        :search="buscarProductosEnVivo"
+                        aria-label="Buscar producto"
+                        placeholder="Buscar producto o escanear código…"
+                        @select="agregarProducto"
+                        @submit-query="onEnterBuscar"
+                    >
                         <template #prefix><Search :size="16" /></template>
-                    </AppInput>
+                        <template #option="{ option: p }">
+                            <span class="resultado__info">
+                                <b>{{ p.descripcion }}</b>
+                                <span class="muted text-xs">{{ p.codigo_barras || '' }} · Stock {{ p.existencia }}</span>
+                            </span>
+                            <AppBadge v-if="p.usa_vencimiento" tone="warning">por lotes</AppBadge>
+                        </template>
+                    </AppCombobox>
                 </AppField>
-                <div v-if="mostrarResultados" class="resultados">
-                    <button v-for="p in resultados" :key="p.id" type="button" class="resultado" @click="agregarProducto(p)">
-                        <span class="resultado__info">
-                            <b>{{ p.descripcion }}</b>
-                            <span class="muted text-xs">{{ p.codigo_barras || '' }} · Stock {{ p.existencia }}</span>
-                        </span>
-                        <AppBadge v-if="p.usa_vencimiento" tone="warning">por lotes</AppBadge>
-                    </button>
-                    <p v-if="!resultados.length" class="vacio">Sin resultados</p>
-                </div>
             </div>
 
             <form @submit.prevent="guardarConteo">
@@ -259,20 +250,8 @@ CÓDIGO_PERNO_1, 25.5</pre>
 <style scoped>
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 18px; box-shadow: var(--shadow-sm); }
 .card-title { margin: 0 0 12px; font-size: 15px; font-weight: 700; }
-.buscador { position: relative; max-width: 560px; margin-bottom: 14px; }
-.resultados {
-    position: absolute; left: 0; right: 0; top: 100%; z-index: 20; margin-top: 4px;
-    max-height: 288px; overflow-y: auto; background: var(--surface);
-    border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-lg); padding: 6px;
-}
-.resultado {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%;
-    text-align: left; padding: 9px 10px; border: 0; border-radius: 8px;
-    background: transparent; color: var(--fg); font: inherit; font-size: 13px; cursor: pointer;
-}
-.resultado:hover { background: var(--surface-2); }
-.resultado__info { display: flex; flex-direction: column; gap: 2px; }
-.vacio { margin: 0; padding: 10px; color: var(--muted); font-size: 13px; }
+.buscador-combo { max-width: 560px; margin-bottom: 14px; }
+.resultado__info { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
 .info-box { border: 1px solid var(--info); background: var(--info-soft); color: var(--info); border-radius: 12px; padding: 14px; font-size: 13px; margin-bottom: 16px; }
 .info-pre { margin: 8px 0 0; font-size: 12px; white-space: pre-wrap; }
 .file-input { width: 100%; font-size: 13px; color: var(--fg); }
