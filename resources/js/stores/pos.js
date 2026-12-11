@@ -290,7 +290,8 @@ export const usePosStore = defineStore('pos', () => {
             const valRaw = parseFloat(limpio.substring(prefixLen + 5, 12));
 
             const productos = await buscarProductos(pluClean, { limit: 5 });
-            const product = productos.find((p) => p.codigo_barras === pluClean || p.codigo_barras === pluRaw) || productos[0];
+            const codigo = (p) => String(p.codigo_barras ?? '').trim();
+            const product = productos.find((p) => codigo(p) === pluClean || codigo(p) === pluRaw);
             if (!product) {
                 return { handled: true, error: `Producto de báscula no registrado (PLU: ${pluClean})` };
             }

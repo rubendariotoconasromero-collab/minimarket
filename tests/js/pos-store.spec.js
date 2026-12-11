@@ -118,6 +118,16 @@ describe('POS store', () => {
             expect(r.error).toContain('99999');
             expect(pos.ticket.items).toHaveLength(0);
         });
+
+        it('PLU inexistente no agrega un producto parecido', async () => {
+            pos.config.bascula_prefijo = '20';
+            mockFetchPorQ({ '99999': [{ ...prodPlu, id: 101, codigo_barras: '9999' }] });
+
+            const r = await pos.intentarBarcodeBalanza('2099999010007');
+            expect(r.handled).toBe(true);
+            expect(r.error).toContain('99999');
+            expect(pos.ticket.items).toHaveLength(0);
+        });
     });
 
     it('mantiene tickets múltiples independientes', () => {
