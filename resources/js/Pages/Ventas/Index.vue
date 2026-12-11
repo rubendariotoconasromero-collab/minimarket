@@ -347,6 +347,7 @@ const columnasDetalle = [
                     <div class="search-wrap">
                         <AppInput
                             id="buscarProducto" v-model="qProducto" type="text" size="lg" autocomplete="off"
+                            aria-label="Buscar producto"
                             placeholder="Escanear código o buscar producto…"
                             @input="onEscribirProducto" @keydown.enter="onEnterProducto" @focus="buscar"
                         >

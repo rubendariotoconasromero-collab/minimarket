@@ -122,14 +122,14 @@ const links = computed(() => {
         />
 
         <FilterBar as-form @submit="filtrar">
-            <AppSelect v-model="fLimit" class="filtro-mini" @change="filtrar">
+            <AppSelect v-model="fLimit" class="filtro-mini" aria-label="Resultados por página" @change="filtrar">
                 <option :value="10">10</option><option :value="25">25</option><option :value="50">50</option><option :value="100">100</option>
             </AppSelect>
-            <AppSelect v-if="props.esAdmin" v-model="fSucursal" class="filtro-sel">
+            <AppSelect v-if="props.esAdmin" v-model="fSucursal" class="filtro-sel" aria-label="Sucursal">
                 <option :value="0">Todas</option>
                 <option v-for="s in props.sucursales" :key="s.id" :value="s.id">{{ s.nombre }}</option>
             </AppSelect>
-            <AppSelect v-model="fCajero" class="filtro-sel">
+            <AppSelect v-model="fCajero" class="filtro-sel" aria-label="Cajero">
                 <option :value="0">Todos los cajeros</option>
                 <option v-for="u in props.cajeros" :key="u.id" :value="u.id">{{ u.nombre }}</option>
             </AppSelect>

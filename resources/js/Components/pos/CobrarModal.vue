@@ -327,7 +327,7 @@ const metodos = [
 .qr-toggle { display: flex; justify-content: center; gap: 8px; margin-bottom: 12px; }
 .qr-box { border: 1px solid var(--line); background: var(--surface-sunken); border-radius: 16px; padding: 18px; text-align: center; margin-bottom: 12px; }
 .qr-titulo { font-weight: 700; color: var(--fg); }
-.qr-img { margin: 10px auto; border-radius: 10px; background: #fff; padding: 6px; }
+.qr-img { margin: 10px auto; border-radius: 10px; background: white; padding: 6px; }
 .qr-payload { margin: 8px 0; word-break: break-all; font-size: 11px; color: var(--muted); }
 .qr-monto { font-size: 26px; font-weight: 800; color: var(--fg); }
 .qr-hint { font-size: 12.5px; color: var(--muted); margin-top: 4px; }

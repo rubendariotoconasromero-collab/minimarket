@@ -81,5 +81,4 @@ const esVacio = computed(() => !props.loading && props.rows.length === 0);
 .ui-table__empty { padding: 0 !important; }
 .text-right { text-align: right; }
 .text-center { text-align: center; }
-.num { font-variant-numeric: tabular-nums; }
 </style>

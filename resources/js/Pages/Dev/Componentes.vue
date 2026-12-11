@@ -131,7 +131,7 @@ async function probarConfirm() {
                     </AppInput>
                 </AppField>
                 <AppField label="Buscador (lg)">
-                    <AppInput v-model="busqueda" size="lg" placeholder="Buscar producto…">
+                    <AppInput v-model="busqueda" size="lg" aria-label="Buscar producto" placeholder="Buscar producto…">
                         <template #prefix><Search :size="18" /></template>
                     </AppInput>
                 </AppField>
@@ -176,7 +176,7 @@ async function probarConfirm() {
 
                 <h3 class="seccion">Filtro, modal y confirmación</h3>
                 <FilterBar>
-                    <AppInput v-model="busqueda" placeholder="Filtrar…" />
+                    <AppInput v-model="busqueda" aria-label="Filtrar componentes" placeholder="Filtrar…" />
                     <AppButton type="submit">Filtrar</AppButton>
                 </FilterBar>
                 <div class="flex flex-wrap gap-2">

@@ -223,19 +223,19 @@ function estadoStock(p) {
         </PageHeader>
 
         <FilterBar as-form @submit="aplicarFiltros">
-            <AppInput v-model="fQ" type="text" placeholder="Buscar por código o descripción…" class="filtro-q" />
-            <AppSelect v-model="fDepto" class="filtro-sel" @change="aplicarFiltros">
+            <AppInput v-model="fQ" type="text" aria-label="Buscar productos" placeholder="Buscar por código o descripción…" class="filtro-q" />
+            <AppSelect v-model="fDepto" class="filtro-sel" aria-label="Departamento" @change="aplicarFiltros">
                 <option :value="0">Todos los departamentos</option>
                 <option v-for="d in props.departamentos" :key="d.id" :value="d.id">{{ d.nombre }}</option>
             </AppSelect>
-            <AppSelect v-model="fProv" class="filtro-sel" @change="aplicarFiltros">
+            <AppSelect v-model="fProv" class="filtro-sel" aria-label="Proveedor" @change="aplicarFiltros">
                 <option :value="0">Todos los proveedores</option>
                 <option v-for="p in props.proveedores" :key="p.id" :value="p.id">{{ p.nombre }}</option>
             </AppSelect>
-            <AppSelect v-model="fEstado" class="filtro-mini" @change="aplicarFiltros">
+            <AppSelect v-model="fEstado" class="filtro-mini" aria-label="Estado" @change="aplicarFiltros">
                 <option value="activos">Activos</option><option value="inactivos">Inactivos</option><option value="todos">Todos</option>
             </AppSelect>
-            <AppSelect v-model="fLimit" class="filtro-mini" @change="aplicarFiltros">
+            <AppSelect v-model="fLimit" class="filtro-mini" aria-label="Resultados por página" @change="aplicarFiltros">
                 <option :value="10">10</option><option :value="25">25</option><option :value="50">50</option><option :value="100">100</option>
             </AppSelect>
             <AppButton type="submit">Buscar</AppButton>
@@ -310,7 +310,7 @@ function estadoStock(p) {
             <section id="departamentos" class="card">
                 <h3 class="card-title">Departamentos</h3>
                 <form class="inline-form" @submit.prevent="deptoForm.post('/departamentos', { preserveScroll: true, onSuccess: () => deptoForm.reset() })">
-                    <AppInput v-model="deptoForm.nombre" type="text" required placeholder="Nombre del departamento" />
+                    <AppInput v-model="deptoForm.nombre" type="text" required aria-label="Nombre del departamento" placeholder="Nombre del departamento" />
                     <AppButton type="submit" :icon="Plus">Agregar</AppButton>
                 </form>
                 <ul class="simple-list">
@@ -322,10 +322,10 @@ function estadoStock(p) {
 
                 <h3 class="card-title mt-4">Proveedores</h3>
                 <form class="inline-form" @submit.prevent="provForm.post('/proveedores', { preserveScroll: true, onSuccess: () => provForm.reset() })" style="flex-wrap: wrap">
-                    <AppInput v-model="provForm.nombre" type="text" required placeholder="Nombre *" class="prov-input" />
-                    <AppInput v-model="provForm.telefono" type="text" placeholder="Teléfono" class="prov-input" />
-                    <AppInput v-model="provForm.rfc" type="text" placeholder="NIT/CI" class="prov-input" />
-                    <AppInput v-model="provForm.email" type="email" placeholder="Email" class="prov-input" />
+                    <AppInput v-model="provForm.nombre" type="text" required aria-label="Nombre del proveedor" placeholder="Nombre *" class="prov-input" />
+                    <AppInput v-model="provForm.telefono" type="text" aria-label="Teléfono" placeholder="Teléfono" class="prov-input" />
+                    <AppInput v-model="provForm.rfc" type="text" aria-label="NIT/CI" placeholder="NIT/CI" class="prov-input" />
+                    <AppInput v-model="provForm.email" type="email" aria-label="Email" placeholder="Email" class="prov-input" />
                     <AppButton type="submit" variant="success" :icon="Plus">Agregar proveedor</AppButton>
                 </form>
                 <ul class="simple-list">
@@ -406,7 +406,7 @@ function estadoStock(p) {
                             <option value="">— Seleccionar producto —</option>
                             <option v-for="p in props.productosSelect" :key="p.id" :value="p.id">{{ p.descripcion }}</option>
                         </AppSelect>
-                        <AppInput v-model="c.cantidad" type="number" step="any" min="0" class="w-28" placeholder="Cant." />
+                        <AppInput v-model="c.cantidad" type="number" step="any" min="0" class="w-28" aria-label="Cantidad del componente" placeholder="Cant." />
                         <AppButton variant="danger" size="sm" icon-only :icon="Trash2" aria-label="Quitar componente" @click="form.componentes.splice(i, 1)" />
                     </div>
                     <AppButton variant="secondary" size="sm" :icon="Plus" @click="form.componentes.push({ componente_id: '', cantidad: 1 })">Agregar componente</AppButton>
@@ -414,9 +414,9 @@ function estadoStock(p) {
 
                 <h4 class="seccion">Precios adicionales</h4>
                 <div v-for="(x, i) in form.precios_extra" :key="i" class="row-line">
-                    <AppInput v-model="x.nombre" type="text" placeholder="Nombre (ej. Docena)" />
-                    <AppInput v-model="x.multiplicador" type="number" step="any" min="0" class="w-28" placeholder="x Mult." />
-                    <AppInput v-model="x.precio" type="number" step="any" min="0" class="w-32" placeholder="Bs" />
+                    <AppInput v-model="x.nombre" type="text" aria-label="Nombre del precio adicional" placeholder="Nombre (ej. Docena)" />
+                    <AppInput v-model="x.multiplicador" type="number" step="any" min="0" class="w-28" aria-label="Multiplicador del precio adicional" placeholder="x Mult." />
+                    <AppInput v-model="x.precio" type="number" step="any" min="0" class="w-32" aria-label="Precio adicional" placeholder="Bs" />
                     <AppButton variant="danger" size="sm" icon-only :icon="Trash2" aria-label="Quitar precio" @click="form.precios_extra.splice(i, 1)" />
                 </div>
                 <AppButton variant="secondary" size="sm" :icon="Plus" @click="form.precios_extra.push({ nombre: '', multiplicador: 1, precio: '' })">Agregar precio</AppButton>
@@ -424,8 +424,8 @@ function estadoStock(p) {
                 <h4 class="seccion">Imagen</h4>
                 <div class="grid gap-3 sm:grid-cols-2">
                     <AppField label="Imagen (archivo)">
-                        <input type="file" accept="image/*" class="file-input" @change="form.imagen_file = $event.target.files[0] ?? null">
-                        <AppInput v-model="form.imagen_url" type="text" placeholder="…o URL de imagen" class="mt-2" />
+                        <input type="file" accept="image/*" class="file-input" aria-label="Imagen del producto" @change="form.imagen_file = $event.target.files[0] ?? null">
+                        <AppInput v-model="form.imagen_url" type="text" aria-label="URL de imagen" placeholder="…o URL de imagen" class="mt-2" />
                     </AppField>
                     <AppField label="Vista previa">
                         <img v-if="form.imagen_actual" :src="form.imagen_actual" class="preview" alt="">
@@ -458,7 +458,7 @@ function estadoStock(p) {
         <AppModal v-model="mostrarImportar" title="Importar CSV" size="sm">
             <p class="muted text-sm">Formato: <code>codigo_barras,descripcion,precio_costo,precio_venta,precio_mayoreo,stock_inicial</code></p>
             <form id="importar-form" @submit.prevent="importarForm.post('/productos/importar', { forceFormData: true, onSuccess: () => { mostrarImportar = false; importarForm.reset(); } })">
-                <input type="file" accept=".csv" required class="file-input" @change="importarForm.archivo = $event.target.files[0] ?? null">
+                <input type="file" accept=".csv" required class="file-input" aria-label="Archivo CSV" @change="importarForm.archivo = $event.target.files[0] ?? null">
             </form>
             <template #footer>
                 <AppButton as="a" href="/productos/plantilla" variant="secondary" :icon="Download">Plantilla</AppButton>

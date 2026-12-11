@@ -13,10 +13,10 @@ defineProps({
 <style scoped>
 .ui-card {
     background: var(--surface);
-    border: 1px solid var(--border);
+    border: 1px solid var(--line);
     border-radius: 16px;
     box-shadow: var(--shadow-sm);
-    color: var(--text);
+    color: var(--fg);
 }
 .ui-card--padded { padding: 20px; }
 </style>

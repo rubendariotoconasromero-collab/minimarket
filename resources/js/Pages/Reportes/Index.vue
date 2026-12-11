@@ -258,17 +258,17 @@ const columnasDetalle = [
         />
 
         <FilterBar as-form @submit="filtrar">
-            <AppSelect v-model="fPeriodo" class="filtro-sel" @change="filtrar">
+            <AppSelect v-model="fPeriodo" class="filtro-sel" aria-label="Periodo" @change="filtrar">
                 <option value="hoy">Hoy</option><option value="semana">Semana</option>
                 <option value="mes">Mes</option><option value="custom">Personalizado</option>
             </AppSelect>
             <AppInput v-model="fDesde" type="date" class="filtro-fecha" aria-label="Desde" />
             <AppInput v-model="fHasta" type="date" class="filtro-fecha" aria-label="Hasta" />
-            <AppSelect v-if="props.esAdmin" v-model="fSucursal" class="filtro-sel" @change="filtrar">
+            <AppSelect v-if="props.esAdmin" v-model="fSucursal" class="filtro-sel" aria-label="Sucursal" @change="filtrar">
                 <option :value="0">Todas las sucursales</option>
                 <option v-for="s in props.sucursales" :key="s.id" :value="s.id">{{ s.nombre }}</option>
             </AppSelect>
-            <AppSelect v-model="fCajero" class="filtro-sel" @change="filtrar">
+            <AppSelect v-model="fCajero" class="filtro-sel" aria-label="Cajero" @change="filtrar">
                 <option :value="0">Todos los usuarios</option>
                 <option v-for="u in props.cajeros" :key="u.id" :value="u.id">{{ u.nombre }}</option>
             </AppSelect>

@@ -196,11 +196,11 @@ const colProveedores = [
                 <AppButton type="button" variant="success" :icon="Plus" @click="mostrarCompraDirecta = true">Nueva compra directa</AppButton>
                 <AppInput v-model="fDesde" type="date" class="filtro-fecha" aria-label="Desde" />
                 <AppInput v-model="fHasta" type="date" class="filtro-fecha" aria-label="Hasta" />
-                <AppSelect v-if="props.esAdmin" v-model="fSucursal" class="filtro-sel">
+                <AppSelect v-if="props.esAdmin" v-model="fSucursal" class="filtro-sel" aria-label="Sucursal">
                     <option :value="0">Todas las sucursales</option>
                     <option v-for="s in props.sucursales" :key="s.id" :value="s.id">{{ s.nombre }}</option>
                 </AppSelect>
-                <AppSelect v-model="fCajero" class="filtro-sel">
+                <AppSelect v-model="fCajero" class="filtro-sel" aria-label="Usuario">
                     <option :value="0">Todos los usuarios</option>
                     <option v-for="u in props.usuarios" :key="u.id" :value="u.id">{{ u.nombre }}</option>
                 </AppSelect>
@@ -282,7 +282,7 @@ const colProveedores = [
                 <p class="muted text-sm">Productos con stock bajo o agotados en esta sucursal.</p>
                 <form @submit.prevent="generarOrdenSugeridas">
                     <div class="sugeridas-head">
-                        <AppSelect v-model="proveedorSugeridas" required class="filtro-sel">
+                        <AppSelect v-model="proveedorSugeridas" required class="filtro-sel" aria-label="Proveedor">
                             <option value="">-- Elige qué proveedor surtirá --</option>
                             <option v-for="p in props.proveedores" :key="p.id" :value="p.id">{{ p.nombre }}</option>
                         </AppSelect>

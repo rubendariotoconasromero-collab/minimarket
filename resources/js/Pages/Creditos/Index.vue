@@ -74,7 +74,7 @@ const columnasAbonos = [
         </div>
 
         <FilterBar>
-            <AppSelect v-model="filtro" class="filtro-cliente" @change="filtrar">
+            <AppSelect v-model="filtro" class="filtro-cliente" aria-label="Cliente" @change="filtrar">
                 <option :value="0">Todos los clientes</option>
                 <option v-for="c in props.clientes" :key="c.id" :value="c.id">{{ c.nombre }}{{ Number(c.saldo_actual) > 0 ? ' — ' + money(c.saldo_actual) : '' }}</option>
             </AppSelect>

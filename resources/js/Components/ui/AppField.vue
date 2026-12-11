@@ -1,5 +1,5 @@
 <script setup>
-import { computed, useId } from 'vue';
+import { computed, provide, useId } from 'vue';
 
 const props = defineProps({
     label: { type: String, default: '' },
@@ -10,12 +10,16 @@ const props = defineProps({
 
 const useIdGenerado = useId();
 const controlId = computed(() => props.forId || useIdGenerado);
+const labelId = computed(() => `${controlId.value}-label`);
 const describedBy = computed(() => (props.error ? `${controlId.value}-error` : props.hint ? `${controlId.value}-hint` : undefined));
+
+// Los controles del kit toman este id cuando no reciben uno explícito.
+provide('uiField', { controlId, labelId, describedBy });
 </script>
 
 <template>
     <div class="ui-field">
-        <label v-if="label || $slots.label" :for="controlId" class="ui-field__label">
+        <label v-if="label || $slots.label" :id="labelId" :for="controlId" class="ui-field__label">
             <slot name="label">{{ label }}</slot>
         </label>
         <slot :id="controlId" :aria-describedby="describedBy" />

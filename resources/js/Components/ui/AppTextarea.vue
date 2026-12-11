@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, useAttrs } from 'vue';
+import { computed, inject, ref, useAttrs } from 'vue';
 import { invocarHandler } from '../../lib/eventHandlers';
 
 // Raíz única (<textarea>): attrs una sola vez, sin duplicados.
@@ -15,9 +15,13 @@ defineProps({
 const model = defineModel({ default: '' });
 const attrs = useAttrs();
 const el = ref(null);
+const field = inject('uiField', null);
 
+const usaCampo = computed(() => !attrs.id && !attrs['aria-label'] && !attrs['aria-labelledby']);
+const controlId = computed(() => attrs.id ?? (usaCampo.value ? field?.controlId?.value : undefined));
+const controlDescribedBy = computed(() => attrs['aria-describedby'] ?? (usaCampo.value ? field?.describedBy?.value : undefined));
 const attrsControl = computed(() => {
-    const { onInput: _onInput, ...resto } = attrs;
+    const { onInput: _onInput, id: _id, 'aria-describedby': _describedBy, ...resto } = attrs;
     return resto;
 });
 const handlerInputPadre = computed(() => attrs.onInput);
@@ -33,6 +37,7 @@ defineExpose({ focus: () => el.value?.focus(), inputEl: el });
 <template>
     <textarea
         ref="el"
+        :id="controlId"
         :value="model"
         :rows="rows"
         :placeholder="placeholder"
@@ -40,6 +45,7 @@ defineExpose({ focus: () => el.value?.focus(), inputEl: el });
         :required="required"
         class="ui-textarea"
         :class="{ 'ui-textarea--invalid': invalid }"
+        :aria-describedby="controlDescribedBy"
         v-bind="attrsControl"
         @input="alEscribir"
     ></textarea>

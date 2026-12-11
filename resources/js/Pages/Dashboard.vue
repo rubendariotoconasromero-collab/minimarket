@@ -136,6 +136,5 @@ const columnasVencer = [
 .link-detalle:hover { text-decoration: underline; }
 .muted { color: var(--muted); }
 .text-sm { font-size: 13px; }
-.text-xs { font-size: 12px; }
 .num { font-variant-numeric: tabular-nums; }
 </style>

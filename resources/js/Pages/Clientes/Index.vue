@@ -93,8 +93,8 @@ const links = computed(() => {
         </PageHeader>
 
         <FilterBar as-form @submit="filtrar">
-            <AppInput v-model="q" type="text" placeholder="Buscar por nombre o celular…" class="filtro-q" />
-            <AppSelect v-model="limit" class="filtro-mini" @change="filtrar">
+            <AppInput v-model="q" type="text" aria-label="Buscar clientes" placeholder="Buscar por nombre o celular…" class="filtro-q" />
+            <AppSelect v-model="limit" class="filtro-mini" aria-label="Resultados por página" @change="filtrar">
                 <option :value="10">10</option><option :value="25">25</option><option :value="50">50</option><option :value="100">100</option>
             </AppSelect>
             <AppButton type="submit">Buscar</AppButton>

@@ -1,13 +1,21 @@
 <script setup>
+import { inject } from 'vue';
+
 defineProps({
     options: { type: Array, default: () => [] }, // [{ value, label, disabled }]
     name: { type: String, default: '' },
 });
 const model = defineModel({ type: [String, Number, Boolean], default: '' });
+const field = inject('uiField', null);
 </script>
 
 <template>
-    <div class="ui-radios" role="radiogroup">
+    <div
+        class="ui-radios"
+        role="radiogroup"
+        :aria-labelledby="field?.labelId?.value"
+        :aria-describedby="field?.describedBy?.value"
+    >
         <label v-for="op in options" :key="String(op.value)" class="ui-radio" :class="{ 'ui-radio--disabled': op.disabled }">
             <input v-model="model" type="radio" :value="op.value" :name="name" :disabled="op.disabled" class="ui-radio__input">
             <span>{{ op.label }}</span>

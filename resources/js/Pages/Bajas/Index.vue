@@ -199,7 +199,7 @@ const columnasHistorial = [
             <FilterBar as-form @submit="filtrar">
                 <AppInput v-model="fDesde" type="date" class="filtro-fecha" aria-label="Desde" />
                 <AppInput v-model="fHasta" type="date" class="filtro-fecha" aria-label="Hasta" />
-                <AppSelect v-model="fCajero" class="filtro-sel">
+                <AppSelect v-model="fCajero" class="filtro-sel" aria-label="Usuario">
                     <option :value="0">Todos los cajeros</option>
                     <option v-for="u in props.cajeros" :key="u.id" :value="u.id">{{ u.nombre }}</option>
                 </AppSelect>

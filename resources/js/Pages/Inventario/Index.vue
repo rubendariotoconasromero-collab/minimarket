@@ -147,16 +147,16 @@ function dejarEnCero() {
         </div>
 
         <FilterBar as-form @submit="aplicarFiltros">
-            <AppInput v-model="fQ" type="text" placeholder="Buscar código o producto…" class="filtro-q" />
-            <AppSelect v-model="fDepto" class="filtro-sel" @change="aplicarFiltros">
+            <AppInput v-model="fQ" type="text" aria-label="Buscar productos" placeholder="Buscar código o producto…" class="filtro-q" />
+            <AppSelect v-model="fDepto" class="filtro-sel" aria-label="Departamento" @change="aplicarFiltros">
                 <option :value="0">Todos los departamentos</option>
                 <option v-for="d in props.departamentos" :key="d.id" :value="d.id">{{ d.nombre }}</option>
             </AppSelect>
-            <AppSelect v-model="fProv" class="filtro-sel" @change="aplicarFiltros">
+            <AppSelect v-model="fProv" class="filtro-sel" aria-label="Proveedor" @change="aplicarFiltros">
                 <option :value="0">Todos los proveedores</option>
                 <option v-for="p in props.proveedores" :key="p.id" :value="p.id">{{ p.nombre }}</option>
             </AppSelect>
-            <AppSelect v-model="fLimit" class="filtro-mini" @change="aplicarFiltros">
+            <AppSelect v-model="fLimit" class="filtro-mini" aria-label="Resultados por página" @change="aplicarFiltros">
                 <option :value="10">10</option><option :value="25">25</option><option :value="50">50</option><option :value="100">100</option>
             </AppSelect>
             <AppButton type="submit">Buscar</AppButton>
@@ -180,7 +180,7 @@ function dejarEnCero() {
                                 <td class="muted">{{ p.codigo_barras || '—' }}</td>
                                 <td class="bold">{{ p.descripcion }}</td>
                                 <td class="right num">{{ fmtCant(p.stock) }}</td>
-                                <td><AppInput v-model="ajusteForm.cantidades[p.id]" type="number" step="any" min="0" class="w-32" /></td>
+                                <td><AppInput v-model="ajusteForm.cantidades[p.id]" type="number" step="any" min="0" class="w-32" :aria-label="`Nuevo stock de ${p.descripcion}`" /></td>
                             </tr>
                         </tbody>
                     </table>

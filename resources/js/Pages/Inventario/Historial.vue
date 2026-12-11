@@ -66,7 +66,7 @@ const links = computed(() => {
         </PageHeader>
 
         <FilterBar as-form @submit="filtrar">
-            <AppSelect v-model="fProducto" class="filtro-prod" @change="filtrar">
+            <AppSelect v-model="fProducto" class="filtro-prod" aria-label="Producto" @change="filtrar">
                 <option :value="0">Todos los productos</option>
                 <option v-for="p in props.productosSelect" :key="p.id" :value="p.id">{{ p.descripcion }}</option>
             </AppSelect>

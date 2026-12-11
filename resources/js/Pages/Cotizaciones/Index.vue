@@ -198,8 +198,8 @@ function tonoEstado(estado) {
 
         <template v-if="props.tab === 'historial'">
             <FilterBar as-form @submit="filtrar">
-                <AppInput v-model="q" type="text" placeholder="Buscar por folio o cliente…" class="filtro-q" />
-                <AppSelect v-model="limit" class="filtro-mini" @change="filtrar">
+                <AppInput v-model="q" type="text" aria-label="Buscar cotizaciones" placeholder="Buscar por folio o cliente…" class="filtro-q" />
+                <AppSelect v-model="limit" class="filtro-mini" aria-label="Resultados por página" @change="filtrar">
                     <option :value="10">10</option><option :value="25">25</option><option :value="50">50</option><option :value="100">100</option>
                 </AppSelect>
                 <AppButton type="submit">Buscar</AppButton>
@@ -301,7 +301,7 @@ function tonoEstado(estado) {
                             <AppField label="Vigencia (días)"><AppInput v-model="form.vigencia_dias" type="number" min="1" /></AppField>
                             <AppField label="Descuento global">
                                 <div class="flex gap-2">
-                                    <AppSelect v-model="form.descuento_tipo" class="w-24">
+                                    <AppSelect v-model="form.descuento_tipo" class="w-24" aria-label="Tipo de descuento">
                                         <option value="monto">Bs</option><option value="porcentaje">%</option>
                                     </AppSelect>
                                     <AppInput v-model="form.descuento_global" type="number" step="any" min="0" />

@@ -1,6 +1,6 @@
 <script setup>
 import { Loader2 } from 'lucide-vue-next';
-import { computed, onBeforeUnmount, ref, useAttrs, useId, watch } from 'vue';
+import { computed, inject, onBeforeUnmount, ref, useAttrs, useId, watch } from 'vue';
 import { invocarHandler } from '../../lib/eventHandlers';
 
 // class/style al contenedor; el resto (id, name, aria-*, listeners) solo al <input>.
@@ -19,6 +19,7 @@ const emit = defineEmits(['select', 'submit-query', 'search', 'update:query']);
 const model = defineModel({ type: [String, Number], default: '' });
 
 const attrs = useAttrs();
+const field = inject('uiField', null);
 const abierto = ref(false);
 const consulta = ref('');
 const activo = ref(0);
@@ -27,8 +28,11 @@ const inputEl = ref(null);
 
 const claseContenedor = computed(() => attrs.class);
 const estiloContenedor = computed(() => attrs.style);
+const usaCampo = computed(() => !attrs.id && !attrs['aria-label'] && !attrs['aria-labelledby']);
+const controlId = computed(() => attrs.id ?? (usaCampo.value ? field?.controlId?.value : undefined));
+const controlDescribedBy = computed(() => attrs['aria-describedby'] ?? (usaCampo.value ? field?.describedBy?.value : undefined));
 const attrsControl = computed(() => {
-    const { class: _class, style: _style, onInput: _onInput, ...resto } = attrs;
+    const { class: _class, style: _style, onInput: _onInput, id: _id, 'aria-describedby': _describedBy, ...resto } = attrs;
     return resto;
 });
 const handlerInputPadre = computed(() => attrs.onInput);
@@ -125,8 +129,10 @@ defineExpose({ focus: () => inputEl.value?.focus(), inputEl });
         <span v-if="$slots.prefix" class="ui-combobox__prefix"><slot name="prefix" /></span>
         <input
             ref="inputEl"
+            :id="controlId"
             :value="consulta"
             type="text"
+            :aria-describedby="controlDescribedBy"
             v-bind="attrsControl"
             role="combobox"
             aria-autocomplete="list"

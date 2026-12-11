@@ -67,6 +67,6 @@ function cerrar() {
 
 <style scoped>
 .desc { margin: 0 0 12px; font-size: 13.5px; color: var(--muted); }
-.video { width: 100%; border-radius: 14px; background: #000; border: 1px solid var(--line); }
+.video { width: 100%; border-radius: 14px; background: black; border: 1px solid var(--line); }
 .error { margin: 10px 0 0; font-size: 13px; font-weight: 700; color: var(--warning-fg); }
 </style>

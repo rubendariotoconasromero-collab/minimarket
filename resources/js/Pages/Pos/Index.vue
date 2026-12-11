@@ -163,7 +163,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onF12));
 
         <div class="pos-grid">
             <div class="pos-catalogo">
-                <AppInput v-model="q" type="text" size="lg" placeholder="Buscar producto por nombre o código…" @input="onEscribir">
+                <AppInput v-model="q" type="text" size="lg" aria-label="Buscar producto" placeholder="Buscar producto por nombre o código…" @input="onEscribir">
                     <template #prefix><Search :size="18" /></template>
                 </AppInput>
 

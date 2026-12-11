@@ -4,6 +4,7 @@
     "scripts": {
         "build": "vite build",
         "dev": "vite",
+        "lint:ui": "node scripts/lint-ui.mjs",
         "test": "vitest run"
     },
     "devDependencies": {

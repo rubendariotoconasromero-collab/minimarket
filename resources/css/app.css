@@ -7,8 +7,7 @@
 @source "../**/*.vue";
 
 /* Fase 1 (PLAN_MEJORA_UI): único sistema de tokens semánticos.
-   Oscuro por defecto; html.light = claro. Los alias --mm-* y --text/--border
-   apuntan a los nuevos mientras dura la migración (se retiran en Fase 8).
+   Oscuro por defecto; html.light = claro.
    Contraste (WCAG AA >= 4.5:1, verificado):
    - --brand-fg sobre --brand-solid: 5.17 (ambos temas)
    - --success-fg (blanco) sobre --success-solid: 5.48 · --danger-fg sobre --danger-solid: 4.83
@@ -66,19 +65,6 @@
     --radius-sm: 8px;
     --radius: 12px;
     --radius-lg: 16px;
-
-    /* Alias de compatibilidad (migración en curso) */
-    --mm-bg: var(--bg);
-    --mm-card: var(--surface);
-    --mm-card2: var(--sidebar);
-    --mm-text: var(--fg);
-    --mm-muted: var(--muted);
-    --mm-border: var(--line);
-    --mm-input: var(--surface-sunken);
-    --text: var(--fg);
-    --text-2: var(--fg-2);
-    --border: var(--line);
-    --border-strong: var(--line-strong);
 }
 
 html.light {

@@ -82,10 +82,10 @@ const links = computed(() => {
         </PageHeader>
 
         <FilterBar as-form @submit="filtrar">
-            <AppSelect v-model="fLimit" class="filtro-mini" @change="filtrar">
+            <AppSelect v-model="fLimit" class="filtro-mini" aria-label="Resultados por página" @change="filtrar">
                 <option :value="10">10</option><option :value="25">25</option><option :value="50">50</option><option :value="100">100</option>
             </AppSelect>
-            <AppSelect v-model="fUsuario" class="filtro-sel">
+            <AppSelect v-model="fUsuario" class="filtro-sel" aria-label="Usuario">
                 <option :value="0">Todos los usuarios</option>
                 <option v-for="u in props.usuarios" :key="u.id" :value="u.id">{{ u.nombre }}</option>
             </AppSelect>

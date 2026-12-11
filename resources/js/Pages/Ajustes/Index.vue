@@ -154,7 +154,7 @@ const columnasDetalle = [
             <h3 class="card-title">Realizar conteo físico (por lote)</h3>
             <div class="buscador">
                 <AppField label="Escanea o busca productos para agregarlos al conteo físico">
-                    <AppInput v-model="buscar" type="text" placeholder="Buscar producto o escanear código…" autocomplete="off" @input="alEscribir" @focus="buscarProductos" @keydown.enter.prevent="onEnterBuscar">
+                    <AppInput v-model="buscar" type="text" aria-label="Buscar producto" placeholder="Buscar producto o escanear código…" autocomplete="off" @input="alEscribir" @focus="buscarProductos" @keydown.enter.prevent="onEnterBuscar">
                         <template #prefix><Search :size="16" /></template>
                     </AppInput>
                 </AppField>
@@ -219,7 +219,7 @@ CÓDIGO_PERNO_1, 25.5</pre>
             </div>
             <form @submit.prevent="procesarAjusteExcel">
                 <AppField label="Archivo .csv" class="max-w-md mb-3">
-                    <input type="file" accept=".csv" required class="file-input" @change="excelForm.archivo = $event.target.files[0] ?? null">
+                    <input type="file" accept=".csv" required class="file-input" aria-label="Archivo CSV de ajustes" @change="excelForm.archivo = $event.target.files[0] ?? null">
                 </AppField>
                 <AppField label="Fecha de lote para entradas (opcional)" class="max-w-xs mb-4">
                     <AppInput v-model="excelForm.fecha_vencimiento" type="date" />

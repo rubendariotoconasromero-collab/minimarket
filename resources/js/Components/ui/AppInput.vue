@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, useAttrs } from 'vue';
+import { computed, inject, ref, useAttrs } from 'vue';
 import { invocarHandler } from '../../lib/eventHandlers';
 
 // inheritAttrs:false evita que los attrs se apliquen DOS veces (raíz + control).
@@ -20,11 +20,17 @@ defineProps({
 const [model, modifiers] = defineModel({ default: '' });
 const attrs = useAttrs();
 const inputEl = ref(null);
+const field = inject('uiField', null);
 
 const claseContenedor = computed(() => attrs.class);
 const estiloContenedor = computed(() => attrs.style);
+// Si el control ya trae su propio nombre (aria-label), no consume el id del
+// AppField: evita ids duplicados en campos compuestos (p. ej. monto + tipo).
+const usaCampo = computed(() => !attrs.id && !attrs['aria-label'] && !attrs['aria-labelledby']);
+const controlId = computed(() => attrs.id ?? (usaCampo.value ? field?.controlId?.value : undefined));
+const controlDescribedBy = computed(() => attrs['aria-describedby'] ?? (usaCampo.value ? field?.describedBy?.value : undefined));
 const attrsControl = computed(() => {
-    const { class: _class, style: _style, onInput: _onInput, ...resto } = attrs;
+    const { class: _class, style: _style, onInput: _onInput, id: _id, 'aria-describedby': _describedBy, ...resto } = attrs;
     return resto;
 });
 const handlerInputPadre = computed(() => attrs.onInput);
@@ -53,6 +59,7 @@ defineExpose({
         <span v-if="$slots.prefix" class="ui-input-wrap__prefix"><slot name="prefix" /></span>
         <input
             ref="inputEl"
+            :id="controlId"
             :type="type"
             :value="model"
             :placeholder="placeholder"
@@ -62,6 +69,7 @@ defineExpose({
             :autocomplete="autocomplete"
             class="ui-input"
             :class="{ 'ui-input--invalid': invalid, 'ui-input--lg': size === 'lg', 'ui-input--prefix': $slots.prefix, 'ui-input--suffix': $slots.suffix }"
+            :aria-describedby="controlDescribedBy"
             v-bind="attrsControl"
             @input="onInput"
         >

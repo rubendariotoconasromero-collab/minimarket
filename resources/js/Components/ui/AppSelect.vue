@@ -1,6 +1,6 @@
 <script setup>
 import { ChevronDown } from 'lucide-vue-next';
-import { computed, ref, useAttrs } from 'vue';
+import { computed, inject, ref, useAttrs } from 'vue';
 import { invocarHandler } from '../../lib/eventHandlers';
 
 defineOptions({ inheritAttrs: false });
@@ -14,11 +14,15 @@ defineProps({
 const emit = defineEmits(['update:modelValue']);
 const attrs = useAttrs();
 const selectEl = ref(null);
+const field = inject('uiField', null);
 
 const claseContenedor = computed(() => attrs.class);
 const estiloContenedor = computed(() => attrs.style);
+const usaCampo = computed(() => !attrs.id && !attrs['aria-label'] && !attrs['aria-labelledby']);
+const controlId = computed(() => attrs.id ?? (usaCampo.value ? field?.controlId?.value : undefined));
+const controlDescribedBy = computed(() => attrs['aria-describedby'] ?? (usaCampo.value ? field?.describedBy?.value : undefined));
 const attrsControl = computed(() => {
-    const { class: _class, style: _style, onChange: _onChange, ...resto } = attrs;
+    const { class: _class, style: _style, onChange: _onChange, id: _id, 'aria-describedby': _describedBy, ...resto } = attrs;
     return resto;
 });
 const handlerChangePadre = computed(() => attrs.onChange);
@@ -39,11 +43,13 @@ defineExpose({
     <span class="ui-select-wrap" :class="claseContenedor" :style="estiloContenedor">
         <select
             ref="selectEl"
+            :id="controlId"
             :value="modelValue"
             :disabled="disabled"
             :required="required"
             class="ui-select"
             :class="{ 'ui-select--invalid': invalid }"
+            :aria-describedby="controlDescribedBy"
             v-bind="attrsControl"
             @change="onChange"
         >
