@@ -65,6 +65,15 @@ export function useBusquedaEnVivo({
         }
     }
 
+    function mostrar(texto, filas) {
+        invalidar();
+        consulta.value = String(texto ?? '');
+        resultados.value = Array.isArray(filas) ? filas : [];
+        abierto.value = true;
+        cargando.value = false;
+        buscado.value = true;
+    }
+
     function alEscribir(texto) {
         consulta.value = String(texto ?? '');
         invalidar();
@@ -97,6 +106,7 @@ export function useBusquedaEnVivo({
         abierto,
         cargando,
         buscado,
+        mostrar,
         alEscribir,
         abrir,
         cerrar,

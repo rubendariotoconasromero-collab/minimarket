@@ -4,6 +4,7 @@ import { Search, Trash2 } from 'lucide-vue-next';
 import { ref, watch } from 'vue';
 import { buscarProductos, money } from '../../lib/api';
 import { crearColaSecuencial } from '../../lib/colaSecuencial';
+import { resolverEnter } from '../../lib/resolverEnter';
 import { useUiStore } from '../../stores/ui';
 import AppButton from '../ui/AppButton.vue';
 import AppCombobox from '../ui/AppCombobox.vue';
@@ -28,6 +29,7 @@ const ui = useUiStore();
 const proveedorId = ref('');
 const notas = ref('');
 const items = ref([]);
+const comboBuscar = ref(null);
 const encolarEnter = crearColaSecuencial();
 
 watch(() => props.modelValue, (open) => {
@@ -59,7 +61,9 @@ function onEnterBuscar(texto) {
 
 async function procesarEnter(texto) {
     const rows = await buscarProductos(texto, { limit: 15 });
-    if (rows[0]) agregar(rows[0]);
+    const resultado = resolverEnter(texto, rows);
+    if (resultado.tipo === 'producto') agregar(resultado.producto);
+    else if (resultado.tipo === 'lista') comboBuscar.value?.mostrarResultados(texto, rows);
     else ui.warning(`No se encontró: ${texto}`);
 }
 
@@ -100,6 +104,7 @@ function cerrar() { emit('update:modelValue', false); }
                 </AppField>
                 <AppField label="Buscar producto">
                     <AppCombobox
+                        ref="comboBuscar"
                         :search="buscarProductosEnVivo"
                         clear-on-submit
                         placeholder="Buscar / escanear…"

@@ -19,7 +19,8 @@ const rules = [
     { name: 'constante de clases', regex: /\b(?:inputCls|lblCls|cardCls|tabCls)\b/g },
     {
         name: 'desplegable manual',
-        regex: /\bmostrarResultados\w*\b|(?:\bclass="(?:[^"]*\s)?(?:resultados|search-results|cliente-results)(?=["\s])|\.(?:resultados|search-results|cliente-results)\b)/g,
+        // Una llamada al método del combobox (`ref.value?.mostrarResultados`) es el patrón correcto.
+        regex: /(?<![.\w])mostrarResultados\w*\b|(?:\bclass="(?:[^"]*\s)?(?:resultados|search-results|cliente-results)(?=["\s])|\.(?:resultados|search-results|cliente-results)\b)/g,
     },
 ];
 

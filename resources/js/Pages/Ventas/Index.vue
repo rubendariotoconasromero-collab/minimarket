@@ -29,6 +29,7 @@ import PageHeader from '../../Components/ui/PageHeader.vue';
 import StatusBadge from '../../Components/ui/StatusBadge.vue';
 import { apiGet, apiPost, buscarClientes, buscarProductos, money } from '../../lib/api';
 import { crearColaSecuencial } from '../../lib/colaSecuencial';
+import { resolverEnter } from '../../lib/resolverEnter';
 import { useConfirm } from '../../lib/useConfirm';
 import { usePosStore } from '../../stores/pos';
 import { useUiStore } from '../../stores/ui';
@@ -73,9 +74,12 @@ async function procesarCodigoProducto(texto) {
         if (bal.error) mostrarToast(bal.error, 'warning');
         return;
     }
-    const rows = await buscarProductos(texto, { limit: 5 });
-    if (rows.length) {
-        pos.seleccionarProducto(rows[0]);
+    const rows = await buscarProductos(texto, { limit: 15 });
+    const resultado = resolverEnter(texto, rows);
+    if (resultado.tipo === 'producto') {
+        pos.seleccionarProducto(resultado.producto);
+    } else if (resultado.tipo === 'lista') {
+        comboProducto.value?.mostrarResultados(texto, rows);
     } else {
         mostrarToast(`No se encontró: ${texto}`, 'warning');
     }

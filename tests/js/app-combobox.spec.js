@@ -236,6 +236,24 @@ describe('AppCombobox live search', () => {
         expect(document.querySelector('[role="listbox"]')).toBeNull();
     });
 
+    it('mostrarResultados abre la lista sin volver a buscar', async () => {
+        const buscar = vi.fn(async () => []);
+        const contenedor = document.createElement('div');
+        document.body.appendChild(contenedor);
+        const app = createApp(AppCombobox, { search: buscar });
+        const vm = app.mount(contenedor);
+        montados.push(app);
+        await nextTick();
+
+        vm.mostrarResultados('a', [{ id: 1, label: 'Arroz' }, { id: 2, label: 'Aceite' }]);
+        await nextTick();
+
+        expect(buscar).not.toHaveBeenCalled();
+        expect(document.querySelector('input').value).toBe('a');
+        expect(document.querySelectorAll('[role="option"]')).toHaveLength(2);
+        expect(document.querySelector('[role="option"][aria-selected="true"]')).toBeNull();
+    });
+
     it('clearOnSelect=false conserva el texto elegido', async () => {
         const elegidos = [];
         montar(AppCombobox, {

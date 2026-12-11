@@ -116,6 +116,19 @@ function setQuery(texto) {
     elegidoManualmente.value = false;
 }
 
+function mostrarResultados(texto, resultados) {
+    const valor = String(texto ?? '');
+    if (esRemoto.value) {
+        busqueda.mostrar(valor, resultados);
+    } else {
+        consultaLocal.value = valor;
+        abiertoLocal.value = true;
+    }
+    activo.value = -1;
+    elegidoManualmente.value = false;
+    nextTick(() => inputEl.value?.focus());
+}
+
 function alEscribir(e) {
     const texto = e.target.value;
     if (esRemoto.value) {
@@ -228,6 +241,7 @@ defineExpose({
     cerrar,
     limpiar,
     setQuery,
+    mostrarResultados,
     inputEl,
 });
 </script>

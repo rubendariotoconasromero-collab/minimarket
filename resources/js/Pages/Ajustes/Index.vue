@@ -17,6 +17,7 @@ import AppTable from '../../Components/ui/AppTable.vue';
 import AppTabs from '../../Components/ui/AppTabs.vue';
 import PageHeader from '../../Components/ui/PageHeader.vue';
 import { crearColaSecuencial } from '../../lib/colaSecuencial';
+import { resolverEnter } from '../../lib/resolverEnter';
 import { useConfirm } from '../../lib/useConfirm';
 import { useUiStore } from '../../stores/ui';
 
@@ -31,6 +32,7 @@ const props = defineProps({
 const filas = ref([]);
 const formConteo = useForm({ motivo: 'Conteo físico', items_json: '[]' });
 const ui = useUiStore();
+const comboBuscar = ref(null);
 const encolarEnter = crearColaSecuencial();
 
 async function buscarProductosEnVivo(texto) {
@@ -76,7 +78,9 @@ function onEnterBuscar(texto) {
 
 async function procesarEnter(texto) {
     const rows = await buscarProductosEnVivo(texto);
-    if (rows[0]) agregarProducto(rows[0]);
+    const resultado = resolverEnter(texto, rows);
+    if (resultado.tipo === 'producto') agregarProducto(resultado.producto);
+    else if (resultado.tipo === 'lista') comboBuscar.value?.mostrarResultados(texto, rows);
     else ui.warning(`No se encontró: ${texto}`);
 }
 
@@ -154,6 +158,7 @@ const columnasDetalle = [
             <div class="buscador-combo">
                 <AppField label="Escanea o busca productos para agregarlos al conteo físico">
                     <AppCombobox
+                        ref="comboBuscar"
                         :search="buscarProductosEnVivo"
                         clear-on-submit
                         aria-label="Buscar producto"
