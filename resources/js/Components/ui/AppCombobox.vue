@@ -175,7 +175,11 @@ function onKeydown(e) {
         if (abierto.value && elegidoManualmente.value && filtradas.value[activo.value]) {
             elegir(filtradas.value[activo.value]);
         } else {
-            emit('submit-query', consulta.value);
+            const texto = consulta.value;
+            // El debounce pendiente no debe ejecutarse después del Enter
+            // (lector de códigos / balanza): la acción la hace el submit.
+            if (esRemoto.value) busqueda.cerrar();
+            emit('submit-query', texto);
         }
     } else if (e.key === 'Escape') {
         if (abierto.value) {

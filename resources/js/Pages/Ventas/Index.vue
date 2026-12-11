@@ -53,13 +53,8 @@ function mostrarToast(msg, tipo = 'success') {
 // Buscador de productos
 const comboProducto = ref(null);
 
-async function buscarProductosEnVivo(texto) {
-    const bal = await pos.intentarBarcodeBalanza(texto.trim());
-    if (bal.handled) {
-        if (bal.error) mostrarToast(bal.error, 'warning');
-        comboProducto.value?.limpiar();
-        return [];
-    }
+function buscarProductosEnVivo(texto) {
+    // Solo búsqueda: la balanza y el agregar al ticket viven en Enter/select.
     return buscarProductos(texto, { limit: 15 });
 }
 

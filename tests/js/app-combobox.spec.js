@@ -136,6 +136,39 @@ describe('AppCombobox live search', () => {
         expect(document.querySelector('.ui-modal')).toBeNull();
     });
 
+    it('Enter inmediato cancela el debounce y el efecto ocurre una sola vez', async () => {
+        vi.useFakeTimers();
+        let efecto = 0;
+        const buscar = vi.fn(async () => {
+            efecto += 1;
+            return [{ id: 1, label: 'Producto' }];
+        });
+        const enviar = vi.fn(async () => {
+            efecto += 1;
+            await new Promise((resolve) => setTimeout(resolve, 300));
+        });
+        montar(AppCombobox, {
+            search: buscar,
+            'onSubmit-query': enviar,
+        });
+        await nextTick();
+
+        const input = document.querySelector('input');
+        escribir(input, '2000123012507');
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        await nextTick();
+
+        expect(enviar).toHaveBeenCalledTimes(1);
+        expect(buscar).not.toHaveBeenCalled();
+        expect(efecto).toBe(1);
+        expect(document.querySelector('[role="listbox"]')).toBeNull();
+
+        await vi.advanceTimersByTimeAsync(600);
+        await nextTick();
+        expect(efecto).toBe(1);
+        expect(document.querySelector('[role="listbox"]')).toBeNull();
+    });
+
     it('Enter sin opción marcada emite submit-query y no elige', async () => {
         vi.useFakeTimers();
         const enviados = [];
