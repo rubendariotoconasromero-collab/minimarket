@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use App\Domain\Configuracion\ConfiguracionInicial;
 
 class DemoSeeder extends Seeder
 {
@@ -32,22 +33,7 @@ class DemoSeeder extends Seeder
 
         // --- Configuración por sucursal ---
         if (DB::table('configuraciones')->count() === 0) {
-            $configBase = [
-                'nombre_negocio' => 'Minimarket', 'moneda_simbolo' => 'Bs', 'moneda_posicion' => 'antes',
-                'moneda_decimales' => '2', 'habilitar_vencimientos' => '1', 'habilitar_proveedores' => '1',
-                'metodo_costeo' => 'ultimo_costo', 'alerta_vencimiento_meses' => '1',
-                'permitir_venta_sin_stock' => '0', 'visor_imagen_habilitado' => '1',
-                'mostrar_todo_el_catalogo' => '1', 'sincronizar_productos_nuevas_sucursales' => '1',
-                'pin_administrativo' => '1234', 'ticket_ancho' => '80', 'ticket_encabezado' => 'Minimarket',
-                'ticket_pie' => '¡Gracias por su compra!', 'mostrar_logo_ticket' => '1',
-                'imprimir_cierre_auto' => '0', 'iva_porcentaje' => '13', 'fondo_inicial_caja' => '250',
-                'qr_habilitado' => '1', 'qr_tipo_preferido' => 'dinamico', 'qr_voz_alerta' => '1',
-                'qr_bip_alerta' => '1', 'qr_simulado' => '1', 'qr_moneda' => 'BOB',
-                'habilitar_puntos' => '1', 'puntos_por_monto' => '100', 'puntos_otorgados' => '1',
-                'valor_punto' => '1', 'tipo_descuento_punto' => 'monto',
-                'bascula_habilitada' => '1', 'bascula_puerto' => 'usb',
-                'bascula_etiquetas_prefijo' => '20', 'bascula_etiquetas_tipo' => 'precio',
-            ];
+            $configBase = ConfiguracionInicial::valores('desarrollo');
             $rows = [];
             foreach ($sucIds as $sid) {
                 foreach ($configBase as $clave => $valor) {
