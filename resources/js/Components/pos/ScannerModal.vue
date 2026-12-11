@@ -1,6 +1,8 @@
 <script setup>
 import { BrowserMultiFormatReader } from '@zxing/browser';
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import AppButton from '../ui/AppButton.vue';
+import AppModal from '../ui/AppModal.vue';
 
 const props = defineProps({ modelValue: { type: Boolean, default: false } });
 const emit = defineEmits(['update:modelValue', 'codigo']);
@@ -49,15 +51,22 @@ function cerrar() {
 </script>
 
 <template>
-    <div v-if="props.modelValue" class="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/70 p-4" @click.self="cerrar">
-        <div class="my-10 w-full max-w-md rounded-2xl border border-slate-700 bg-slate-800 p-6 text-slate-100">
-            <h3 class="mb-2 text-lg font-semibold">📷 Escaneando código</h3>
-            <p class="mb-3 text-sm text-slate-400">Centra el código de barras dentro del recuadro para leerlo automáticamente.</p>
-            <video ref="videoEl" class="w-full rounded-xl bg-black" autoplay muted playsinline></video>
-            <p v-if="error" class="mt-2 text-sm font-bold text-amber-400">{{ error }}</p>
-            <div class="mt-4 flex justify-end">
-                <button type="button" class="rounded-lg border border-slate-600 px-4 py-2 text-sm font-bold" @click="cerrar">Detener Cámara</button>
-            </div>
-        </div>
-    </div>
+    <AppModal
+        :model-value="props.modelValue"
+        title="Escaneando código"
+        @update:model-value="(v) => { if (!v) cerrar(); }"
+    >
+        <p class="desc">Centra el código de barras dentro del recuadro para leerlo automáticamente.</p>
+        <video ref="videoEl" class="video" autoplay muted playsinline></video>
+        <p v-if="error" class="error">{{ error }}</p>
+        <template #footer>
+            <AppButton variant="secondary" @click="cerrar">Detener Cámara</AppButton>
+        </template>
+    </AppModal>
 </template>
+
+<style scoped>
+.desc { margin: 0 0 12px; font-size: 13.5px; color: var(--muted); }
+.video { width: 100%; border-radius: 14px; background: #000; border: 1px solid var(--line); }
+.error { margin: 10px 0 0; font-size: 13px; font-weight: 700; color: var(--warning-fg); }
+</style>

@@ -1,7 +1,12 @@
 <script setup>
+import { Minus, Plus } from 'lucide-vue-next';
 import { ref, watch } from 'vue';
 import { money } from '../../lib/api';
 import { usePosStore } from '../../stores/pos';
+import AppButton from '../ui/AppButton.vue';
+import AppField from '../ui/AppField.vue';
+import AppInput from '../ui/AppInput.vue';
+import AppModal from '../ui/AppModal.vue';
 
 const props = defineProps({ modelValue: { type: Boolean, default: false } });
 const emit = defineEmits(['update:modelValue']);
@@ -10,14 +15,14 @@ const pos = usePosStore();
 const cantidad = ref(1);
 const importe = ref(0);
 const precioUnitario = ref(0);
-const inputCls = 'w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 text-slate-100 outline-none focus:border-blue-500';
-const lblCls = 'mb-1 block text-xs font-bold uppercase tracking-wide text-slate-400';
+const error = ref('');
 
 watch(() => props.modelValue, (open) => {
     if (open) {
         cantidad.value = 1;
         precioUnitario.value = Number(pos.precioPendiente || 0);
         importe.value = precioUnitario.value;
+        error.value = '';
     }
 });
 
@@ -31,37 +36,46 @@ function alCambiarImporte() {
 }
 function aceptar() {
     const c = parseFloat(cantidad.value) || 0;
-    if (c <= 0) { alert('Ingresa una cantidad válida'); return; }
+    if (c <= 0) { error.value = 'Ingresa una cantidad válida.'; return; }
     pos.aceptarCantidad(c, precioUnitario.value);
     emit('update:modelValue', false);
 }
 </script>
 
 <template>
-    <div v-if="props.modelValue" class="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/70 p-4" @click.self="emit('update:modelValue', false)">
-        <div class="my-10 w-full max-w-md rounded-2xl border border-slate-700 bg-slate-800 p-6 text-slate-100">
-            <h3 class="mb-1 text-lg font-semibold">¿Cantidad del producto?</h3>
-            <p class="mb-3 text-sm text-slate-400">
-                {{ pos.productoPendiente?.descripcion }} · Precio unitario:
-                <b class="text-emerald-400">{{ money(precioUnitario) }}</b>
-            </p>
-            <label class="mb-3 block">
-                <span :class="lblCls">Cantidad (kg)</span>
-                <span class="flex items-center gap-2">
-                    <button type="button" class="rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 font-bold" @click="cantidad = Math.max(0, Number(cantidad) - 0.5); alCambiarCantidad();">−</button>
-                    <input v-model="cantidad" type="number" step="any" :class="inputCls + ' text-center'" style="width:130px" @input="alCambiarCantidad">
-                    <button type="button" class="rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 font-bold" @click="cantidad = Number(cantidad) + 0.5; alCambiarCantidad();">+</button>
-                </span>
-            </label>
-            <label class="block">
-                <span :class="lblCls">Importe actual (Bs) — opcional, ajusta el precio</span>
-                <input v-model="importe" type="number" step="any" :class="inputCls" @input="alCambiarImporte">
-                <span class="mt-1 block text-xs text-slate-400">Al escribir el importe se recalcula el precio por kilo.</span>
-            </label>
-            <div class="mt-4 flex justify-end gap-2">
-                <button type="button" class="rounded-lg border border-slate-600 px-4 py-2 text-sm font-bold" @click="emit('update:modelValue', false)">Cancelar</button>
-                <button type="button" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-500" @click="aceptar">✓ Aceptar</button>
+    <AppModal
+        :model-value="props.modelValue"
+        title="¿Cantidad del producto?"
+        size="sm"
+        @update:model-value="(v) => emit('update:modelValue', v)"
+    >
+        <p class="desc">
+            {{ pos.productoPendiente?.descripcion }} · Precio unitario:
+            <b class="num precio">{{ money(precioUnitario) }}</b>
+        </p>
+        <AppField label="Cantidad (kg)" class="mb-3">
+            <div class="qty-row">
+                <AppButton variant="secondary" icon-only :icon="Minus" aria-label="Disminuir cantidad" @click="cantidad = Math.max(0, Number(cantidad) - 0.5); alCambiarCantidad();" />
+                <AppInput v-model="cantidad" type="number" step="any" min="0" class="qty-input" inputmode="decimal" @input="alCambiarCantidad" />
+                <AppButton variant="secondary" icon-only :icon="Plus" aria-label="Aumentar cantidad" @click="cantidad = Number(cantidad) + 0.5; alCambiarCantidad();" />
             </div>
-        </div>
-    </div>
+        </AppField>
+        <AppField label="Importe actual (Bs) — opcional, ajusta el precio" hint="Al escribir el importe se recalcula el precio por kilo.">
+            <AppInput v-model="importe" type="number" step="any" min="0" inputmode="decimal" @input="alCambiarImporte" />
+        </AppField>
+        <p v-if="error" class="error">{{ error }}</p>
+        <template #footer>
+            <AppButton variant="ghost" @click="emit('update:modelValue', false)">Cancelar</AppButton>
+            <AppButton variant="success" @click="aceptar">Aceptar</AppButton>
+        </template>
+    </AppModal>
 </template>
+
+<style scoped>
+.desc { margin: 0 0 12px; font-size: 13.5px; color: var(--muted); }
+.precio { color: var(--success-text); }
+.num { font-variant-numeric: tabular-nums; }
+.qty-row { display: flex; align-items: center; gap: 8px; }
+.qty-input { width: 140px; text-align: center; }
+.error { margin: 6px 0 0; font-size: 12.5px; font-weight: 700; color: var(--danger-text); }
+</style>
