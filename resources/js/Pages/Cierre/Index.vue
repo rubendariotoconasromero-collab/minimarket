@@ -5,7 +5,19 @@ export default { layout: AppLayout };
 
 <script setup>
 import { Link, router, useForm } from '@inertiajs/vue3';
+import { Banknote, Lock, Printer, Wallet } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
+import AppButton from '../../Components/ui/AppButton.vue';
+import AppField from '../../Components/ui/AppField.vue';
+import AppInput from '../../Components/ui/AppInput.vue';
+import AppSelect from '../../Components/ui/AppSelect.vue';
+import AppTable from '../../Components/ui/AppTable.vue';
+import AppTabs from '../../Components/ui/AppTabs.vue';
+import EmptyState from '../../Components/ui/EmptyState.vue';
+import FilterBar from '../../Components/ui/FilterBar.vue';
+import PageHeader from '../../Components/ui/PageHeader.vue';
+import StatCard from '../../Components/ui/StatCard.vue';
+import { useConfirm } from '../../lib/useConfirm';
 
 const props = defineProps({
     tab: { type: String, default: 'realizar' },
@@ -21,6 +33,7 @@ const props = defineProps({
 });
 
 const money = (n) => 'Bs ' + Number(n || 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const { confirmar } = useConfirm();
 
 const fUsuario = ref(props.filtros.usuario_id ?? 0);
 const fDesde = ref(props.filtros.desde ?? '');
@@ -44,16 +57,52 @@ const diferencia = computed(() => {
 
 const formAbrir = useForm({ fondo_inicial: props.fondoConfigurado });
 const formCerrar = useForm({ efectivo_real: '' });
+
+function imprimir() {
+    window.print();
+}
+
+async function cerrarCaja() {
+    const ok = await confirmar({
+        titulo: 'Cerrar caja',
+        mensaje: '¿Cerrar la caja del turno? Esta acción no se puede deshacer.',
+        textoConfirmar: 'Sí, cerrar caja',
+        tono: 'danger',
+    });
+    if (ok) formCerrar.post('/cierre-caja/cerrar');
+}
+
+const tabs = [
+    { value: 'realizar', label: 'Realizar cierre', href: '/cierre-caja?tab=realizar' },
+    { value: 'historial', label: 'Historial de cierres', href: '/cierre-caja?tab=historial' },
+];
+
+const columnasHistorial = [
+    { key: 'apertura', label: 'Apertura' },
+    { key: 'cierre', label: 'Cierre' },
+    { key: 'usuario', label: 'Usuario' },
+    { key: 'n_ventas', label: 'Nº ventas', align: 'right' },
+    { key: 'inicial', label: 'Inicial', align: 'right' },
+    { key: 'efectivo', label: 'Efectivo', align: 'right' },
+    { key: 'qr', label: 'QR', align: 'right' },
+    { key: 'tarjeta', label: 'Tarjeta', align: 'right' },
+    { key: 'credito', label: 'Crédito', align: 'right' },
+    { key: 'gastos', label: 'Gastos', align: 'right' },
+    { key: 'esperado', label: 'Esperado', align: 'right' },
+    { key: 'real', label: 'Real', align: 'right' },
+    { key: 'total', label: 'Total ventas', align: 'right' },
+    { key: 'diferencia', label: 'Diferencia', align: 'right' },
+    { key: 'acciones', label: '', align: 'right' },
+];
 </script>
 
 <template>
     <div>
-        <div v-if="props.turnoPrint && props.resumenPrint" class="mb-4 rounded-2xl border border-slate-700 bg-slate-800 p-4">
-            <div class="flex flex-wrap items-center gap-2">
-                <h3 class="font-semibold">Resumen del Turno #{{ props.turnoPrint.id }}</h3>
-                <span class="flex-1"></span>
-                <button type="button" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white" @click="window.print()">🖨 Imprimir Ticket</button>
-                <Link href="/cierre-caja?tab=historial" class="rounded-lg border border-slate-600 px-3 py-1.5 text-xs font-bold">← Historial</Link>
+        <div v-if="props.turnoPrint && props.resumenPrint" class="print-card">
+            <div class="print-card__head">
+                <h3 class="print-card__title">Resumen del turno #{{ props.turnoPrint.id }}</h3>
+                <AppButton variant="success" size="sm" :icon="Printer" @click="imprimir">Imprimir ticket</AppButton>
+                <AppButton as="link" href="/cierre-caja?tab=historial" variant="secondary" size="sm">← Historial</AppButton>
             </div>
             <div id="ticketPrint" class="mx-auto mt-4 w-[80mm] bg-white p-3 text-xs text-slate-900 print:block">
                 <div class="text-center text-sm font-extrabold">{{ props.nombreNegocio }}</div>
@@ -77,135 +126,167 @@ const formCerrar = useForm({ efectivo_real: '' });
             </div>
         </div>
 
-        <div class="mb-5 rounded-2xl bg-gradient-to-r from-blue-800 via-blue-600 to-blue-500 p-5 text-white">
-            <h1 class="text-xl font-bold uppercase tracking-wide">Cierre de Caja</h1>
-            <p class="text-sm text-blue-100">Arqueo y cierre del turno de caja</p>
-        </div>
+        <PageHeader title="Cierre de caja" subtitle="Arqueo y cierre del turno de caja" :icon="Lock" />
 
-        <div class="mb-4 flex gap-2">
-            <Link href="/cierre-caja?tab=realizar" class="rounded-xl border border-slate-600 px-4 py-2 text-sm font-bold" :class="props.tab === 'realizar' ? 'bg-blue-600 text-white' : 'text-slate-300'">Realizar Cierre</Link>
-            <Link href="/cierre-caja?tab=historial" class="rounded-xl border border-slate-600 px-4 py-2 text-sm font-bold" :class="props.tab === 'historial' ? 'bg-blue-600 text-white' : 'text-slate-300'">Historial de Cierres</Link>
-        </div>
+        <AppTabs mode="url" :model-value="props.tab" :tabs="tabs" />
 
         <template v-if="props.tab === 'historial'">
-            <form class="mb-4 flex flex-wrap items-center gap-2" @submit.prevent="filtrarHistorial">
-                <select v-model="fUsuario" class="w-auto rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 text-slate-100">
+            <FilterBar as-form @submit="filtrarHistorial">
+                <AppSelect v-model="fUsuario" aria-label="Usuario" class="filtro-usuario">
                     <option :value="0">Todos los usuarios</option>
                     <option v-for="u in props.usuarios" :key="u.id" :value="u.id">{{ u.nombre }}</option>
-                </select>
-                <input v-model="fDesde" type="date" class="w-auto rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 text-slate-100">
-                <input v-model="fHasta" type="date" class="w-auto rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 text-slate-100">
-                <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2.5 font-bold text-white">Filtrar</button>
-            </form>
+                </AppSelect>
+                <AppInput v-model="fDesde" type="date" aria-label="Desde" class="filtro-fecha" />
+                <AppInput v-model="fHasta" type="date" aria-label="Hasta" class="filtro-fecha" />
+                <AppButton type="submit">Filtrar</AppButton>
+            </FilterBar>
 
-            <div class="overflow-x-auto rounded-2xl border border-slate-700 bg-slate-800">
-                <table class="w-full text-left text-sm">
-                    <thead>
-                        <tr class="border-b border-slate-700 text-xs uppercase text-slate-400">
-                            <th class="px-3 py-2">Apertura</th><th class="px-3 py-2">Cierre</th><th class="px-3 py-2">Usuario</th>
-                            <th class="px-3 py-2">Nº Ventas</th><th class="px-3 py-2">Inicial</th><th class="px-3 py-2">Efectivo</th>
-                            <th class="px-3 py-2">QR</th><th class="px-3 py-2">Tarjeta</th><th class="px-3 py-2">Crédito</th>
-                            <th class="px-3 py-2">Gastos</th><th class="px-3 py-2">Esperado</th><th class="px-3 py-2">Dinero Real</th>
-                            <th class="px-3 py-2">Total Ventas</th><th class="px-3 py-2">Diferencia</th><th class="px-3 py-2">Acción</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-for="t in props.historial" :key="t.id" class="border-b border-slate-700">
-                            <td class="px-3 py-2">{{ new Date(t.fecha_apertura).toLocaleString('es-BO') }}</td>
-                            <td class="px-3 py-2">{{ new Date(t.fecha_cierre).toLocaleString('es-BO') }}</td>
-                            <td class="px-3 py-2">{{ t.usuario }}</td>
-                            <td class="px-3 py-2">{{ t.resumen_calculado?.n_ventas ?? 0 }}</td>
-                            <td class="px-3 py-2">{{ money(t.fondo_inicial) }}</td>
-                            <td class="px-3 py-2">{{ money(t.resumen_calculado?.por_metodo?.efectivo) }}</td>
-                            <td class="px-3 py-2">{{ money(t.resumen_calculado?.por_metodo?.qr) }}</td>
-                            <td class="px-3 py-2">{{ money(t.resumen_calculado?.por_metodo?.tarjeta) }}</td>
-                            <td class="px-3 py-2">{{ money(t.resumen_calculado?.por_metodo?.credito) }}</td>
-                            <td class="px-3 py-2">{{ money(t.resumen_calculado?.gastos) }}</td>
-                            <td class="px-3 py-2 font-bold">{{ money(t.efectivo_esperado) }}</td>
-                            <td class="px-3 py-2 font-bold">{{ money(t.efectivo_real) }}</td>
-                            <td class="px-3 py-2">{{ money(t.total_ventas) }}</td>
-                            <td class="px-3 py-2 font-bold" :class="Number(t.diferencia) < 0 ? 'text-red-400' : 'text-emerald-400'">{{ money(t.diferencia) }}</td>
-                            <td class="px-3 py-2"><Link :href="`/cierre-caja?cierre=${t.id}`" class="rounded-lg border border-slate-600 px-2 py-1 text-xs font-bold">🖨 Ticket</Link></td>
-                        </tr>
-                        <tr v-if="!props.historial.length"><td colspan="15" class="px-3 py-8 text-center text-slate-400">No se encontraron cierres de caja en este periodo.<br><span class="text-xs">Tip: por defecto se muestran los últimos 30 días.</span></td></tr>
-                    </tbody>
-                </table>
+            <div class="tabla-card">
+                <AppTable :columns="columnasHistorial" :rows="props.historial" dense empty-title="No se encontraron cierres en este periodo" empty-hint="Por defecto se muestran los últimos 30 días">
+                    <template #cell-apertura="{ row }">{{ new Date(row.fecha_apertura).toLocaleString('es-BO') }}</template>
+                    <template #cell-cierre="{ row }">{{ new Date(row.fecha_cierre).toLocaleString('es-BO') }}</template>
+                    <template #cell-usuario="{ row }">{{ row.usuario }}</template>
+                    <template #cell-n_ventas="{ row }"><span class="num">{{ row.resumen_calculado?.n_ventas ?? 0 }}</span></template>
+                    <template #cell-inicial="{ row }"><span class="num">{{ money(row.fondo_inicial) }}</span></template>
+                    <template #cell-efectivo="{ row }"><span class="num">{{ money(row.resumen_calculado?.por_metodo?.efectivo) }}</span></template>
+                    <template #cell-qr="{ row }"><span class="num">{{ money(row.resumen_calculado?.por_metodo?.qr) }}</span></template>
+                    <template #cell-tarjeta="{ row }"><span class="num">{{ money(row.resumen_calculado?.por_metodo?.tarjeta) }}</span></template>
+                    <template #cell-credito="{ row }"><span class="num">{{ money(row.resumen_calculado?.por_metodo?.credito) }}</span></template>
+                    <template #cell-gastos="{ row }"><span class="num">{{ money(row.resumen_calculado?.gastos) }}</span></template>
+                    <template #cell-esperado="{ row }"><b class="num">{{ money(row.efectivo_esperado) }}</b></template>
+                    <template #cell-real="{ row }"><b class="num">{{ money(row.efectivo_real) }}</b></template>
+                    <template #cell-total="{ row }"><span class="num">{{ money(row.total_ventas) }}</span></template>
+                    <template #cell-diferencia="{ row }">
+                        <b class="num" :class="Number(row.diferencia) < 0 ? 'text-danger-text' : 'text-success-text'">{{ money(row.diferencia) }}</b>
+                    </template>
+                    <template #cell-acciones="{ row }">
+                        <AppButton as="link" :href="`/cierre-caja?cierre=${row.id}`" variant="secondary" size="sm" :icon="Printer" aria-label="Ver ticket" />
+                    </template>
+                </AppTable>
             </div>
         </template>
 
         <template v-else>
-            <div v-if="!props.turno" class="rounded-2xl border border-slate-700 bg-slate-800 p-10 text-center">
-                <div class="text-5xl">🔒</div>
-                <h3 class="mt-3 text-lg font-semibold">No hay caja abierta</h3>
-                <p class="mx-auto mt-1 max-w-md text-sm text-slate-400">Abre un turno de caja para registrar ventas. El fondo inicial se toma de la configuración.</p>
-                <form class="mt-4 inline-flex flex-wrap items-center justify-center gap-2" @submit.prevent="formAbrir.post('/cierre-caja/abrir', { preserveScroll: true })">
-                    <input v-model="formAbrir.fondo_inicial" type="number" step="any" min="0" class="w-36 rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 text-slate-100" aria-label="Fondo inicial">
-                    <button type="submit" :disabled="formAbrir.processing" class="rounded-xl bg-emerald-600 px-5 py-2.5 font-bold text-white disabled:opacity-60">Abrir Caja</button>
+            <div v-if="!props.turno" class="sin-caja">
+                <EmptyState title="No hay caja abierta" hint="Abre un turno para registrar ventas. El fondo inicial se toma de la configuración.">
+                    <template #icon><Lock :size="24" /></template>
+                </EmptyState>
+                <form class="abrir-caja" @submit.prevent="formAbrir.post('/cierre-caja/abrir', { preserveScroll: true })">
+                    <AppField label="Fondo inicial (Bs)">
+                        <AppInput v-model="formAbrir.fondo_inicial" type="number" step="any" min="0" inputmode="decimal" class="fondo-input" aria-label="Fondo inicial" />
+                    </AppField>
+                    <AppButton type="submit" variant="success" size="lg" :loading="formAbrir.processing">Abrir caja</AppButton>
                 </form>
             </div>
 
-            <div v-else class="grid gap-4 lg:grid-cols-3">
-                <div class="rounded-2xl border border-slate-700 bg-slate-800 p-5">
-                    <h3 class="mb-2 font-semibold">Ventas del turno <span class="rounded bg-blue-600 px-2 py-0.5 text-xs font-bold text-white">{{ props.resumen.n_ventas }}</span></h3>
-                    <div class="flex justify-between py-0.5"><span class="text-slate-400">Total Ventas</span><b>{{ money(props.resumen.total_ventas_bruto) }}</b></div>
-                    <div class="flex justify-between py-0.5"><span class="text-slate-400">Total Devoluciones</span><span class="text-red-400">- {{ money(props.resumen.total_devoluciones) }}</span></div>
-                    <div class="flex justify-between py-0.5"><span class="text-slate-400">Total Gastos</span><span class="text-red-400">- {{ money(props.resumen.gastos) }}</span></div>
-                    <hr class="my-2 border-slate-700">
-                    <h4 class="mb-1 font-semibold">Ventas por Método de Pago</h4>
-                    <div class="flex justify-between py-0.5 text-slate-300"><span>Efectivo</span><span>{{ money(props.resumen.por_metodo.efectivo) }}</span></div>
-                    <div class="flex justify-between py-0.5 text-slate-300"><span>Tarjeta</span><span>{{ money(props.resumen.por_metodo.tarjeta) }}</span></div>
-                    <div class="flex justify-between py-0.5 text-slate-300"><span>QR</span><span>{{ money(props.resumen.por_metodo.qr) }}</span></div>
-                    <div class="flex justify-between py-0.5 text-slate-300"><span>Crédito</span><span>{{ money(props.resumen.por_metodo.credito) }}</span></div>
-                    <hr class="my-2 border-slate-700">
-                    <div class="flex justify-between py-0.5 font-bold"><span>Total Neto:</span><span>{{ money(props.resumen.total_neto) }}</span></div>
+            <template v-else>
+                <div class="arqueo-stats">
+                    <StatCard label="Efectivo esperado" :value="money(props.resumen.efectivo_esperado)" hint="Fondo + ventas + abonos − gastos − devoluciones" :icon="Wallet" tone="brand" />
+                    <StatCard label="Contado" :value="money(efectivoReal || 0)" hint="Según el arqueo de denominaciones" :icon="Banknote" />
+                    <StatCard
+                        label="Diferencia" :value="money(diferencia)"
+                        :hint="diferencia === 0 ? 'Caja cuadrada' : diferencia > 0 ? 'Sobrante' : 'Faltante'"
+                        :icon="Wallet" :tone="diferencia < 0 ? 'danger' : 'success'"
+                    />
                 </div>
 
-                <div class="rounded-2xl border border-slate-700 bg-slate-800 p-5">
-                    <h3 class="mb-2 font-semibold">Otros Movimientos del Turno</h3>
-                    <h4 class="mb-1 text-sm font-semibold text-slate-300">Abonos de Créditos</h4>
-                    <div class="flex justify-between py-0.5 text-slate-300"><span>Abonos en Efectivo:</span><span class="text-emerald-400">+ {{ money(props.resumen.abonos_efectivo) }}</span></div>
-                    <div class="flex justify-between py-0.5 text-slate-300"><span>Abonos en QR:</span><span>+ {{ money(props.resumen.abonos_qr) }}</span></div>
-                    <hr class="my-2 border-slate-700">
-                    <h4 class="mb-1 text-sm font-semibold text-slate-300">Devoluciones</h4>
-                    <div class="flex justify-between py-0.5 text-slate-300"><span>En Efectivo:</span><span class="text-red-400">- {{ money(props.resumen.devoluciones.efectivo) }}</span></div>
-                    <div class="flex justify-between py-0.5 text-slate-300"><span>En QR:</span><span>- {{ money(props.resumen.devoluciones.qr) }}</span></div>
-                    <div class="flex justify-between py-0.5 text-slate-300"><span>En Tarjeta:</span><span>- {{ money(props.resumen.devoluciones.tarjeta) }}</span></div>
-                </div>
+                <div class="cierre-grid">
+                    <section class="card">
+                        <h3 class="card-title">Ventas del turno <span class="badge-brand">{{ props.resumen.n_ventas }}</span></h3>
+                        <div class="row"><span>Total ventas</span><b class="num">{{ money(props.resumen.total_ventas_bruto) }}</b></div>
+                        <div class="row"><span>Total devoluciones</span><span class="num text-danger-text">- {{ money(props.resumen.total_devoluciones) }}</span></div>
+                        <div class="row"><span>Total gastos</span><span class="num text-danger-text">- {{ money(props.resumen.gastos) }}</span></div>
+                        <hr class="divider">
+                        <h4 class="sub-title">Ventas por método de pago</h4>
+                        <div class="row"><span>Efectivo</span><span class="num">{{ money(props.resumen.por_metodo.efectivo) }}</span></div>
+                        <div class="row"><span>Tarjeta</span><span class="num">{{ money(props.resumen.por_metodo.tarjeta) }}</span></div>
+                        <div class="row"><span>QR</span><span class="num">{{ money(props.resumen.por_metodo.qr) }}</span></div>
+                        <div class="row"><span>Crédito</span><span class="num">{{ money(props.resumen.por_metodo.credito) }}</span></div>
+                        <hr class="divider">
+                        <div class="row row--total"><span>Total neto</span><span class="num">{{ money(props.resumen.total_neto) }}</span></div>
+                    </section>
 
-                <div class="rounded-2xl border border-slate-700 bg-slate-800 p-5">
-                    <h3 class="mb-2 font-semibold">Realizar Cierre de Caja</h3>
-                    <h4 class="mb-1 text-sm font-semibold text-slate-300">Dinero en Caja</h4>
-                    <div class="flex justify-between py-0.5 text-slate-300"><span>Fondo Inicial:</span><span>{{ money(props.turno.fondo_inicial) }}</span></div>
-                    <div class="flex justify-between py-0.5 text-slate-300"><span>Ventas en efectivo:</span><span>+ {{ money(props.resumen.por_metodo.efectivo) }}</span></div>
-                    <div class="flex justify-between py-0.5 text-slate-300"><span>Abonos en efectivo:</span><span>+ {{ money(props.resumen.abonos_efectivo) }}</span></div>
-                    <div class="flex justify-between py-0.5 text-slate-300"><span>Gastos del turno:</span><span class="text-red-400">- {{ money(props.resumen.gastos) }}</span></div>
-                    <div class="flex justify-between py-0.5 text-slate-300"><span>Devoluciones de efectivo:</span><span class="text-red-400">- {{ money(props.resumen.devoluciones.efectivo) }}</span></div>
-                    <div class="flex justify-between border-t border-dashed border-slate-600 py-1 text-base font-bold"><span>Efectivo esperado:</span><span>{{ money(props.resumen.efectivo_esperado) }}</span></div>
+                    <section class="card">
+                        <h3 class="card-title">Otros movimientos del turno</h3>
+                        <h4 class="sub-title">Abonos de créditos</h4>
+                        <div class="row"><span>Abonos en efectivo</span><span class="num text-success-text">+ {{ money(props.resumen.abonos_efectivo) }}</span></div>
+                        <div class="row"><span>Abonos en QR</span><span class="num">+ {{ money(props.resumen.abonos_qr) }}</span></div>
+                        <hr class="divider">
+                        <h4 class="sub-title">Devoluciones</h4>
+                        <div class="row"><span>En efectivo</span><span class="num text-danger-text">- {{ money(props.resumen.devoluciones.efectivo) }}</span></div>
+                        <div class="row"><span>En QR</span><span class="num">- {{ money(props.resumen.devoluciones.qr) }}</span></div>
+                        <div class="row"><span>En tarjeta</span><span class="num">- {{ money(props.resumen.devoluciones.tarjeta) }}</span></div>
+                    </section>
 
-                    <form @submit.prevent="formCerrar.post('/cierre-caja/cerrar')" data-confirm="¿Cerrar la caja del turno? Esta acción no se puede deshacer.">
-                        <h4 class="mb-2 mt-3 text-sm font-semibold">Arqueo de Caja (Bolivianos)</h4>
-                        <div class="grid grid-cols-3 gap-2">
-                            <div v-for="d in denominaciones" :key="d">
-                                <label class="mb-0.5 block text-xs text-slate-400">Bs {{ d }} ×</label>
-                                <input v-model="cantDen[d]" type="number" min="0" class="w-full rounded-lg border border-slate-600 bg-slate-900 px-2 py-1.5 text-slate-100" @input="efectivoReal = totalDenominaciones.toFixed(2)">
+                    <section class="card">
+                        <h3 class="card-title">Realizar cierre de caja</h3>
+                        <h4 class="sub-title">Dinero en caja</h4>
+                        <div class="row"><span>Fondo inicial</span><span class="num">{{ money(props.turno.fondo_inicial) }}</span></div>
+                        <div class="row"><span>Ventas en efectivo</span><span class="num">+ {{ money(props.resumen.por_metodo.efectivo) }}</span></div>
+                        <div class="row"><span>Abonos en efectivo</span><span class="num">+ {{ money(props.resumen.abonos_efectivo) }}</span></div>
+                        <div class="row"><span>Gastos del turno</span><span class="num text-danger-text">- {{ money(props.resumen.gastos) }}</span></div>
+                        <div class="row"><span>Devoluciones de efectivo</span><span class="num text-danger-text">- {{ money(props.resumen.devoluciones.efectivo) }}</span></div>
+                        <div class="row row--total"><span>Efectivo esperado</span><span class="num">{{ money(props.resumen.efectivo_esperado) }}</span></div>
+
+                        <form @submit.prevent="cerrarCaja">
+                            <h4 class="sub-title mt-3">Arqueo de caja (bolivianos)</h4>
+                            <div class="den-grid">
+                                <div v-for="d in denominaciones" :key="d">
+                                    <label class="den-label" :for="`den-${d}`">Bs {{ d }} ×</label>
+                                    <AppInput
+                                        :id="`den-${d}`" v-model="cantDen[d]" type="number" min="0" inputmode="numeric"
+                                        @input="efectivoReal = totalDenominaciones.toFixed(2)"
+                                    />
+                                </div>
+                                <div>
+                                    <label class="den-label" for="den-monedas">Monedas Bs</label>
+                                    <AppInput id="den-monedas" v-model="monedas" type="number" step="any" min="0" inputmode="decimal" @input="efectivoReal = totalDenominaciones.toFixed(2)" />
+                                </div>
                             </div>
-                            <div><label class="mb-0.5 block text-xs text-slate-400">Monedas Bs</label><input v-model="monedas" type="number" step="any" min="0" class="w-full rounded-lg border border-slate-600 bg-slate-900 px-2 py-1.5 text-slate-100" @input="efectivoReal = totalDenominaciones.toFixed(2)"></div>
-                        </div>
-                        <div class="mt-3"><label class="mb-1 block text-xs font-bold uppercase text-slate-400">Efectivo Real (contado)</label>
-                            <input v-model="efectivoReal" type="number" step="any" min="0" required class="w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 text-slate-100"></div>
-                        <div class="mt-2 flex justify-between"><span class="text-slate-400">Diferencia:</span><b :class="diferencia < 0 ? 'text-red-400' : 'text-emerald-400'">{{ money(diferencia) }}</b></div>
-                        <button type="submit" :disabled="formCerrar.processing" class="mt-3 w-full rounded-xl bg-red-600 py-3 font-bold text-white disabled:opacity-60">🔒 Cerrar Caja</button>
-                    </form>
+                            <AppField label="Efectivo real (contado)" class="mt-3">
+                                <AppInput v-model="efectivoReal" type="number" step="any" min="0" required inputmode="decimal" />
+                            </AppField>
+                            <div class="row"><span>Diferencia</span><b class="num" :class="diferencia < 0 ? 'text-danger-text' : 'text-success-text'">{{ money(diferencia) }}</b></div>
+                            <AppButton type="submit" variant="danger" size="lg" block :loading="formCerrar.processing" class="mt-3">
+                                Cerrar caja
+                            </AppButton>
+                        </form>
+                    </section>
                 </div>
-            </div>
+            </template>
         </template>
-
-        <style>
-            @media print {
-                body * { visibility: hidden; }
-                #ticketPrint, #ticketPrint * { visibility: visible; }
-                #ticketPrint { position: absolute; left: 0; top: 0; width: 80mm; }
-            }
-        </style>
     </div>
 </template>
+
+<style>
+@media print {
+    body * { visibility: hidden; }
+    #ticketPrint, #ticketPrint * { visibility: visible; }
+    #ticketPrint { position: absolute; left: 0; top: 0; width: 80mm; }
+}
+</style>
+
+<style scoped>
+.print-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 16px; margin-bottom: 16px; box-shadow: var(--shadow-sm); }
+.print-card__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.print-card__title { margin: 0; font-size: 15px; font-weight: 700; color: var(--fg); flex: 1; }
+.filtro-usuario { width: 190px; }
+.filtro-fecha { width: 165px; }
+.tabla-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 8px; box-shadow: var(--shadow-sm); }
+.sin-caja { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 24px; box-shadow: var(--shadow-sm); }
+.abrir-caja { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: 10px; margin-top: 8px; }
+.fondo-input { width: 170px; }
+.arqueo-stats { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-bottom: 16px; }
+.cierre-grid { display: grid; gap: 14px; }
+@media (min-width: 1024px) { .cierre-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 18px; box-shadow: var(--shadow-sm); }
+.card-title { margin: 0 0 10px; font-size: 15px; font-weight: 700; color: var(--fg); display: flex; align-items: center; gap: 8px; }
+.badge-brand { background: var(--brand-soft); color: var(--brand-text); border-radius: 999px; padding: 2px 9px; font-size: 11px; font-weight: 700; }
+.sub-title { margin: 8px 0 4px; font-size: 13px; font-weight: 700; color: var(--fg-2); }
+.row { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; font-size: 13.5px; color: var(--muted); }
+.row--total { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px; font-size: 16px; font-weight: 800; color: var(--fg); }
+.divider { border: 0; border-top: 1px solid var(--line); margin: 8px 0; }
+.den-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.den-label { display: block; margin-bottom: 3px; font-size: 11px; font-weight: 700; color: var(--muted); }
+.num { font-variant-numeric: tabular-nums; }
+</style>
