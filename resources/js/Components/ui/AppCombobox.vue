@@ -102,6 +102,19 @@ function limpiar() {
     elegidoManualmente.value = false;
 }
 
+function setQuery(texto) {
+    const valor = String(texto ?? '');
+    if (esRemoto.value) {
+        busqueda.consulta.value = valor;
+        busqueda.cerrar();
+    } else {
+        consultaLocal.value = valor;
+        abiertoLocal.value = false;
+    }
+    activo.value = 0;
+    elegidoManualmente.value = false;
+}
+
 function alEscribir(e) {
     const texto = e.target.value;
     if (esRemoto.value) {
@@ -137,8 +150,11 @@ function elegir(op) {
     if (!op) return;
     const valor = valorDe(op);
     if (valor !== undefined) model.value = valor;
-    const etiqueta = op.label ?? op.descripcion;
-    if (!esRemoto.value && etiqueta) consultaLocal.value = String(etiqueta);
+    const etiqueta = op.label ?? op.descripcion ?? op.nombre;
+    if (etiqueta !== undefined) {
+        if (esRemoto.value) busqueda.consulta.value = String(etiqueta);
+        else consultaLocal.value = String(etiqueta);
+    }
 
     cerrar();
     emit('select', op);
@@ -204,6 +220,7 @@ defineExpose({
     focus: () => inputEl.value?.focus(),
     cerrar,
     limpiar,
+    setQuery,
     inputEl,
 });
 </script>

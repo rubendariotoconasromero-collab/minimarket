@@ -10,6 +10,7 @@ import { computed, ref } from 'vue';
 import ClienteRapidoModal from '../../Components/pos/ClienteRapidoModal.vue';
 import AppBadge from '../../Components/ui/AppBadge.vue';
 import AppButton from '../../Components/ui/AppButton.vue';
+import AppCombobox from '../../Components/ui/AppCombobox.vue';
 import AppField from '../../Components/ui/AppField.vue';
 import AppInput from '../../Components/ui/AppInput.vue';
 import AppPagination from '../../Components/ui/AppPagination.vue';
@@ -48,30 +49,35 @@ function imprimir() {
 }
 
 // Constructor
-const buscar = ref('');
-const resultados = ref([]);
-const mostrarResultados = ref(false);
-let timer = null;
-async function buscarProducto() {
-    resultados.value = await buscarProductos(buscar.value, { limit: 15 });
-    mostrarResultados.value = true;
-}
-function onEscribir() { clearTimeout(timer); timer = setTimeout(buscarProducto, 220); }
-
+const comboProducto = ref(null);
+const comboCliente = ref(null);
 const items = ref([]);
 const clienteId = ref(0);
 const clienteNombre = ref('');
-const resultadosClientes = ref([]);
-const mostrarResultadosClientes = ref(false);
 const mostrarNuevoCliente = ref(false);
-let timerCli = null;
-async function buscarCliente() {
-    resultadosClientes.value = (await buscarClientes(clienteNombre.value)).slice(0, 10);
-    mostrarResultadosClientes.value = true;
+
+function buscarProductosEnVivo(texto) {
+    return buscarProductos(texto, { limit: 15 });
 }
-function onEscribirCliente() {
-    clearTimeout(timerCli);
-    timerCli = setTimeout(buscarCliente, 220);
+
+async function buscarClientesEnVivo(texto) {
+    return (await buscarClientes(texto)).slice(0, 10);
+}
+
+function elegirCliente(c) {
+    clienteId.value = c.id;
+    clienteNombre.value = c.nombre;
+}
+
+function alEscribirCliente(texto) {
+    clienteNombre.value = texto;
+    clienteId.value = 0;
+}
+
+function onClienteCreado(c) {
+    clienteId.value = c.id;
+    clienteNombre.value = c.nombre;
+    comboCliente.value?.setQuery(c.nombre);
 }
 
 const form = useForm({
@@ -91,8 +97,6 @@ function agregarProducto(p) {
         tipo_venta: p.tipo_venta, precio: Number(p.precio_venta), precio_mayoreo: Number(p.precio_mayoreo || 0),
         cantidad: 1, descuento: 0, tipo_precio: 'normal',
     });
-    mostrarResultados.value = false;
-    buscar.value = '';
 }
 function cambiarCant(idx, delta) {
     const it = items.value[idx];
@@ -111,6 +115,7 @@ async function cancelarEdicion() {
     items.value = [];
     clienteId.value = 0;
     clienteNombre.value = '';
+    comboCliente.value?.limpiar();
     form.descuento_global = 0;
 }
 function guardar() {
@@ -230,23 +235,24 @@ function tonoEstado(estado) {
         <template v-else>
             <form @submit.prevent="guardar">
                 <section class="card">
-                    <div class="buscador">
-                        <AppField label="Buscar producto">
-                            <AppInput v-model="buscar" type="text" placeholder="Buscar producto…" autocomplete="off" @input="onEscribir">
-                                <template #prefix><Search :size="16" /></template>
-                            </AppInput>
-                        </AppField>
-                        <div v-if="mostrarResultados" class="resultados">
-                            <button v-for="p in resultados" :key="p.id" type="button" class="resultado" @click="agregarProducto(p)">
+                    <AppField label="Buscar producto">
+                        <AppCombobox
+                            ref="comboProducto"
+                            class="buscador-combo"
+                            :search="buscarProductosEnVivo"
+                            placeholder="Buscar producto…"
+                            @select="agregarProducto"
+                        >
+                            <template #prefix><Search :size="16" /></template>
+                            <template #option="{ option: p }">
                                 <span class="resultado__info">
                                     <b>{{ p.descripcion }}</b>
                                     <span class="muted text-xs">{{ p.codigo_barras || '' }}</span>
                                 </span>
                                 <b class="num text-success-text">{{ money(p.precio_venta) }}</b>
-                            </button>
-                            <p v-if="!resultados.length" class="vacio">Sin resultados</p>
-                        </div>
-                    </div>
+                            </template>
+                        </AppCombobox>
+                    </AppField>
 
                     <h3 class="card-title mt-4">Productos cotizados</h3>
                     <AppTable :columns="columnasItems" :rows="items" dense empty-title="No hay productos agregados a la cotización">
@@ -282,20 +288,26 @@ function tonoEstado(estado) {
                 <div class="grid gap-4 lg:grid-cols-2 mt-4">
                     <section class="card">
                         <h3 class="card-title">Cliente</h3>
-                        <div class="buscador">
-                            <AppField label="Buscar / nombre del cliente">
-                                <AppInput v-model="clienteNombre" type="text" placeholder="Buscar cliente o escribe el nombre…" autocomplete="off" @input="onEscribirCliente">
-                                    <template #prefix><Search :size="16" /></template>
-                                </AppInput>
-                            </AppField>
-                            <div v-if="mostrarResultadosClientes" class="resultados">
-                                <button v-for="c in resultadosClientes" :key="c.id" type="button" class="resultado" @click="clienteId = c.id; clienteNombre = c.nombre; mostrarResultadosClientes = false;">
+                        <AppField label="Buscar / nombre del cliente">
+                            <AppCombobox
+                                ref="comboCliente"
+                                :search="buscarClientesEnVivo"
+                                placeholder="Buscar cliente o escribe el nombre…"
+                                allow-free-text
+                                :clear-on-select="false"
+                                @select="elegirCliente"
+                                @update:query="alEscribirCliente"
+                            >
+                                <template #prefix><Search :size="16" /></template>
+                                <template #option="{ option: c }">
                                     <b>{{ c.nombre }}</b>
                                     <span class="muted text-xs">{{ c.telefono || '' }} · {{ c.rfc || '' }}</span>
-                                </button>
-                                <p v-if="!resultadosClientes.length" class="vacio">Sin cliente: queda como texto libre</p>
-                            </div>
-                        </div>
+                                </template>
+                                <template #empty>
+                                    <div class="vacio">Sin cliente: queda como texto libre</div>
+                                </template>
+                            </AppCombobox>
+                        </AppField>
                         <AppButton variant="secondary" size="sm" :icon="UserPlus" class="mt-2" @click="mostrarNuevoCliente = true">Nuevo cliente</AppButton>
                         <div class="grid gap-3 sm:grid-cols-2 mt-3">
                             <AppField label="Vigencia (días)"><AppInput v-model="form.vigencia_dias" type="number" min="1" /></AppField>
@@ -328,7 +340,7 @@ function tonoEstado(estado) {
             </form>
         </template>
 
-        <ClienteRapidoModal v-model="mostrarNuevoCliente" @creado="(c) => { clienteId = c.id; clienteNombre = c.nombre; }" />
+        <ClienteRapidoModal v-model="mostrarNuevoCliente" @creado="onClienteCreado" />
     </div>
 </template>
 
@@ -349,17 +361,7 @@ function tonoEstado(estado) {
 .print-card__title { margin: 0; font-size: 15px; font-weight: 700; flex: 1; }
 .filtro-q { min-width: 220px; flex: 1 1 240px; }
 .filtro-mini { width: 110px; }
-.buscador { position: relative; max-width: 560px; }
-.resultados {
-    position: absolute; left: 0; right: 0; top: 100%; z-index: 30; margin-top: 4px; max-height: 288px; overflow-y: auto;
-    background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-lg); padding: 6px;
-}
-.resultado {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%;
-    text-align: left; padding: 9px 10px; border: 0; border-radius: 8px;
-    background: transparent; color: var(--fg); font: inherit; font-size: 13px; cursor: pointer;
-}
-.resultado:hover { background: var(--surface-2); }
+.buscador-combo { max-width: 560px; }
 .resultado__info { display: flex; flex-direction: column; gap: 2px; }
 .vacio { margin: 0; padding: 10px; color: var(--muted); font-size: 13px; }
 .acciones { display: inline-flex; gap: 4px; justify-content: flex-end; flex-wrap: wrap; }
