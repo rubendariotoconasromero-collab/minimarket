@@ -1,0 +1,136 @@
+{
+  "resultados": [
+    {
+      "id": "P1.1",
+      "descripcion": "Login muestra credenciales demo y no tiene errores de consola",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P1.2",
+      "descripcion": "Login demo/demo entra al Dashboard y muestra Sucursal Centro",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P1.3",
+      "descripcion": "Abrir caja con fondo 250",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P2.1",
+      "descripcion": "Queso balanza PRUEBA existente y labels asociados",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P3.1",
+      "descripcion": "Ventas al entrar sin lista y con foco en buscarProducto",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P3.2",
+      "descripcion": "Escribir a abre lista y Escape la cierra conservando texto",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P3.3",
+      "descripcion": "Clic en Ticket actual cierra la lista",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P3.4",
+      "descripcion": "Tab cierra la lista",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P3.5",
+      "descripcion": "Backspace hasta vaciar cierra lista y no muestra Sin resultados",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P3.6",
+      "descripcion": "Clic en campo vacío no abre lista",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P3.7",
+      "descripcion": "escribir ar, ↓, ↓, Enter agrega el segundo resultado",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P3.8",
+      "descripcion": "Lector simulado: 3 códigos seguidos sin lista abierta",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P4.1",
+      "descripcion": "F12 abre Cobrar con total 22,50",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P4.2",
+      "descripcion": "Efectivo 100 muestra cambio 77,50",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P4.3",
+      "descripcion": "Confirmar cobro registra venta y descuenta stock",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    }
+  ],
+  "datos": {
+    "turnoId": "3",
+    "productoId": "10",
+    "stockAntesP4": {
+      "arroz": 115,
+      "gaseosa": 56,
+      "fideo": 85
+    },
+    "ventaEfectivoId": "9"
+  },
+  "consola": [],
+  "red": []
+}

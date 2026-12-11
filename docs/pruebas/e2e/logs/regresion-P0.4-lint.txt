@@ -1,0 +1,5 @@
+
+> lint:ui
+> node scripts/lint-ui.mjs
+
+lint:ui OK (43 archivos revisados)

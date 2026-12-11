@@ -1,0 +1,53 @@
+{
+  "resultados": [
+    {
+      "id": "R5",
+      "descripcion": "Configuración general: error visible y nombre persiste",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "R7",
+      "descripcion": "Logo desde Configuración, menú/login y respaldo con archivo roto",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": [
+        "403 http://127.0.0.1:8001/storage/uploads/config/YfJIgvm92cB5Y7zNnDTPexYm1GDPJdFIaVaAwbju.png",
+        "403 http://127.0.0.1:8001/storage/uploads/config/YfJIgvm92cB5Y7zNnDTPexYm1GDPJdFIaVaAwbju.png",
+        "403 http://127.0.0.1:8001/storage/uploads/config/YfJIgvm92cB5Y7zNnDTPexYm1GDPJdFIaVaAwbju.png",
+        "403 http://127.0.0.1:8001/storage/uploads/config/YfJIgvm92cB5Y7zNnDTPexYm1GDPJdFIaVaAwbju.png"
+      ]
+    },
+    {
+      "id": "R9",
+      "descripcion": "Editar Arroz: precio 7,80 persiste y luego vuelve a 7,50",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "R10",
+      "descripcion": "Editar producto con imagen: se guarda y se ve",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    }
+  ],
+  "datos": {
+    "nombreOriginal": "Minimarket",
+    "logo": "/storage/uploads/config/YfJIgvm92cB5Y7zNnDTPexYm1GDPJdFIaVaAwbju.png",
+    "imagenArroz": "/storage/uploads/productos/5zRi3djGoWgyi57KMXwFD0bO3uj3YhDE3ZV939kc.png"
+  },
+  "consola": [],
+  "red": [
+    "403 http://127.0.0.1:8001/storage/uploads/config/YfJIgvm92cB5Y7zNnDTPexYm1GDPJdFIaVaAwbju.png",
+    "403 http://127.0.0.1:8001/storage/uploads/config/YfJIgvm92cB5Y7zNnDTPexYm1GDPJdFIaVaAwbju.png",
+    "403 http://127.0.0.1:8001/storage/uploads/config/YfJIgvm92cB5Y7zNnDTPexYm1GDPJdFIaVaAwbju.png",
+    "403 http://127.0.0.1:8001/storage/uploads/config/YfJIgvm92cB5Y7zNnDTPexYm1GDPJdFIaVaAwbju.png"
+  ]
+}

@@ -9,9 +9,9 @@ Servidor de prueba: `http://127.0.0.1:8002`. Navegador automatizado: Edge headle
 
 | Paso | Resultado | Evidencia |
 |---|---|---|
-| 1. Normalización | **OK** | 13 tests unitarios de `CargaInicial`; `php artisan test` 110/774. |
+| 1. Normalización | **OK** | 13 tests unitarios de `CargaInicial`; `php artisan test` 111/784. |
 | 2. Configuración única | **OK** | `ConfiguracionInicialTest`: 35 claves de desarrollo idénticas; producción 38. |
-| 3. Seeders | **OK** | `CargaInicialTest`: 7 tests de integración; producción idempotente y sin sobrescritura. |
+| 3. Seeders | **OK** | `CargaInicialTest`: 8 tests de integración; producción idempotente, sin sobrescritura y con avisos de valores inseguros. |
 | 4. `.env.example`, `.gitignore`, README | **OK** | `.env.*` ignorados y `!/.env.example`; README con desarrollo/producción/respaldos. |
 | 5. Base aparte | **OK** | `migrate --seed` en `minimarket_prueba_produccion`; UI completa en 8002. |
 | 6. Verificación final | **OK** | `DemoSeeder` en base temporal; suites finales verdes. |
@@ -125,7 +125,7 @@ Suites finales:
 - `npm run lint:ui` → **OK** (43 archivos)
 - `npm run build` → **OK**
 - `npm test` → **52/52**
-- `php artisan test` → **110 passed (774 assertions)**
+- `php artisan test` → **111 passed (784 assertions)**
 
 ## Archivos y estado
 

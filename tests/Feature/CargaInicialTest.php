@@ -6,6 +6,7 @@ use App\Support\CargaInicial;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\ProduccionSeeder;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use InvalidArgumentException;
@@ -90,6 +91,48 @@ class CargaInicialTest extends TestCase
         $this->assertSame($antes['productos'], DB::table('productos')->count());
         $this->assertSame($antes['clientes'], DB::table('clientes')->count());
         $this->assertSame($antes['ventas'], DB::table('ventas')->count());
+    }
+
+    public function test_produccion_avisa_valores_inseguros_sin_cambiarlos(): void
+    {
+        $this->configurarProduccion();
+
+        $sucursalId = DB::table('sucursales')->insertGetId([
+            'nombre' => 'Sucursal heredada',
+            'direccion' => '',
+            'telefono' => '',
+            'activa' => 1,
+        ]);
+        DB::table('configuraciones')->insert([
+            ['sucursal_id' => $sucursalId, 'clave' => 'qr_simulado', 'valor' => '1'],
+            ['sucursal_id' => $sucursalId, 'clave' => 'pin_administrativo', 'valor' => '1234'],
+        ]);
+
+        $hashDemo = Hash::make('demo');
+        DB::table('usuarios')->insert([
+            'nombre' => 'Demo heredado',
+            'usuario' => 'demo',
+            'password_hash' => $hashDemo,
+            'rol' => 'cajero',
+            'sucursal_id' => $sucursalId,
+            'permisos' => null,
+            'activo' => 1,
+        ]);
+
+        $exit = Artisan::call('db:seed', ['--class' => ProduccionSeeder::class, '--force' => true]);
+        $this->assertSame(0, $exit);
+
+        $salida = Artisan::output();
+        $this->assertStringContainsString('Valores inseguros encontrados (no se modificaron)', $salida, $salida);
+        $this->assertStringContainsString('Sucursal heredada', $salida, $salida);
+        $this->assertStringContainsString('qr_simulado', $salida, $salida);
+        $this->assertStringContainsString('PIN administrativo obvio', $salida, $salida);
+        $this->assertStringContainsString('Usuario "demo"', $salida, $salida);
+
+        $this->assertSame('1', DB::table('configuraciones')->where('sucursal_id', $sucursalId)->where('clave', 'qr_simulado')->value('valor'));
+        $this->assertSame('1234', DB::table('configuraciones')->where('sucursal_id', $sucursalId)->where('clave', 'pin_administrativo')->value('valor'));
+        $this->assertSame($hashDemo, DB::table('usuarios')->where('usuario', 'demo')->value('password_hash'));
+        $this->assertTrue(Hash::check('demo', (string) DB::table('usuarios')->where('usuario', 'demo')->value('password_hash')));
     }
 
     public function test_produccion_es_idempotente_y_no_sobrescribe(): void

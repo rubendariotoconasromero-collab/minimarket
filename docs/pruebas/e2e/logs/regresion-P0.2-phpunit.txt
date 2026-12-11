@@ -1,0 +1,112 @@
+
+   PASS  Tests\Unit\ExampleTest
+  ✓ that true is true                                                                                            0.01s  
+
+   PASS  Tests\Feature\CierreCajaTest
+  ✓ cerrar caja web con efectivo real valido                                                                     0.38s  
+  ✓ cerrar caja web sin efectivo real falla validacion                                                           0.06s  
+
+   PASS  Tests\Feature\ComplementariosTest
+  ✓ cotizacion crear imprimir y convertir a venta                                                                0.15s  
+  ✓ facturas lista y ticket imprimible                                                                           0.07s  
+  ✓ compra directa actualiza stock y costo                                                                       0.08s  
+  ✓ orden manual y recepcion parcial                                                                             0.09s  
+  ✓ orden desde sugeridas                                                                                        0.06s  
+  ✓ paquete no aparece en sugeridas pero agotado sin minimo si                                                   0.10s  
+  ✓ traslado enviar recibir con perdida y lotes                                                                  0.08s  
+  ✓ traslado cancelado repone origen                                                                             0.07s  
+  ✓ baja vencido por lote y comercial contra excedente                                                           0.09s  
+  ✓ paginas complementarias renderizan y permisos                                                                0.12s  
+
+   PASS  Tests\Feature\ConfigSucursalesTest
+  ✓ invitado es redirigido al login                                                                              0.06s  
+  ✓ cajero sin permiso recibe 403                                                                                0.06s  
+  ✓ admin ve configuracion de su sucursal                                                                        0.06s  
+  ✓ prop negocio existe con y sin sesion                                                                         0.04s  
+  ✓ guardar configuracion general actualiza claves                                                               0.07s  
+  ✓ subir media pantalla guarda archivo                                                                          0.09s  
+  ✓ crear sucursal copia configuracion y catalogo                                                                0.06s  
+  ✓ no puede desactivar sucursal actual pero si otra                                                             0.05s  
+  ✓ cambiar sucursal admin si cajero fijo no                                                                     0.04s  
+
+   PASS  Tests\Feature\ExampleTest
+  ✓ the application returns a successful response                                                                0.04s  
+
+   PASS  Tests\Feature\Fase55Test
+  ✓ costo historico no cambia si luego cambia el costo actual                                                    0.06s  
+  ✓ exportar orden devuelve csv                                                                                  0.04s  
+  ✓ cola offline solo admin                                                                                      0.04s  
+  ✓ dashboard expone kpis y alertas                                                                              0.05s  
+  ✓ sugeridos ordena por mas vendidos                                                                            0.10s  
+  ✓ ventas expone config bascula                                                                                 0.06s  
+
+   PASS  Tests\Feature\NucleoComercialTest
+  ✓ permisos del nucleo                                                                                          0.10s  
+  ✓ venta efectivo descuenta stock puntos y abre caja                                                            0.05s  
+  ✓ venta sin stock es rechazada                                                                                 0.06s  
+  ✓ paquete calcula existencia por componentes y rechaza si falta uno                                            0.11s  
+  ✓ venta a credito valida limite y suma saldo                                                                   0.06s  
+  ✓ venta mixta valida suma y puntos descuentan                                                                  0.10s  
+  ✓ devolucion repone stock y monto proporcional                                                                 0.06s  
+  ✓ cancelacion requiere pin para cajero y revierte                                                              0.09s  
+  ✓ caja resumen gasto cierre y reapertura                                                                       0.09s  
+  ✓ abono reduce saldo y no excede                                                                               0.05s  
+  ✓ gasto y cliente web                                                                                          0.06s  
+  ✓ qr simulado flujo completo y venta                                                                           0.10s  
+  ✓ pantalla cliente publico                                                                                     0.04s  
+  ✓ producto con lote venta descuenta fefo                                                                       0.08s  
+
+   PASS  Tests\Feature\PermissionsTest
+  ✓ admin tiene todos los permisos                                                                               0.04s  
+  ✓ cajero respeta sus permisos json                                                                             0.02s  
+  ✓ middleware permiso bloquea y permite                                                                         0.06s  
+
+   PASS  Tests\Feature\ProductosInventarioTest
+  ✓ cajero sin permiso no accede a productos ni inventario                                                       0.07s  
+  ✓ crear producto unidad con stock inicial                                                                      0.05s  
+  ✓ producto con vencimiento exige fecha de lote inicial                                                         0.03s  
+  ✓ crear producto con lote y precios extra                                                                      0.04s  
+  ✓ crear paquete con componentes y actualizarlo                                                                 0.07s  
+  ✓ paquetes muestran stock calculado en productos e inventario                                                  0.06s  
+  ✓ desactivar y activar producto                                                                                0.06s  
+  ✓ promocion aplica en buscador                                                                                 0.04s  
+  ✓ importar csv crea producto con stock                                                                         0.05s  
+  ✓ exportar productos devuelve csv                                                                              0.04s  
+  ✓ departamentos y proveedores crud basico                                                                      0.05s  
+  ✓ inventario movimiento y ajuste masivo                                                                        0.06s  
+  ✓ conteo fisico por lote y lote nuevo                                                                          0.05s  
+  ✓ excel ajuste por codigo                                                                                      0.05s  
+  ✓ kardex del producto                                                                                          0.05s  
+
+   PASS  Tests\Feature\QaEndurecimientoTest
+  ✓ cabeceras de seguridad                                                                                       0.06s  
+  ✓ matriz de permisos en todas las rutas                                                                        0.32s  
+  ✓ busqueda resiste inyeccion sql                                                                               0.03s  
+  ✓ subida imagen invalida es rechazada                                                                          0.05s  
+  ✓ rate limit en login                                                                                          0.07s  
+  ✓ concurrencia dos cajeros folios unicos y stock                                                               0.09s  
+  ✓ comando backup crea dump                                                                                     0.35s  
+
+   PASS  Tests\Feature\ReportesConfigTest
+  ✓ reportes resumen kpis y graficos                                                                             0.08s  
+  ✓ reportes tabs ventas vendidos qr y exportaciones                                                             0.10s  
+  ✓ reportes permiso denegado                                                                                    0.04s  
+  ✓ configuracion impresora puntos facturacion bascula                                                           0.08s  
+  ✓ configuracion cajeros crud y permisos                                                                        0.07s  
+  ✓ configuracion qr y estatico                                                                                  0.09s  
+  ✓ datos sincronizar y reiniciar                                                                                0.09s  
+  ✓ limpiar conservando requiere pin y conserva catalogo                                                         0.09s  
+  ✓ idempotencia offline mismo uuid no duplica                                                                   0.08s  
+
+   PASS  Tests\Feature\StockFoliosTest
+  ✓ entrada con lote suma lote stock y kardex                                                                    0.05s  
+  ✓ salida descuenta fefo primero el lote mas proximo a vencer                                                   0.05s  
+  ✓ salida sin stock lanza excepcion y no mueve nada                                                             0.05s  
+  ✓ sin vencimiento no crea lotes                                                                                0.05s  
+  ✓ paquete descuenta sus componentes                                                                            0.06s  
+  ✓ folio es correlativo por sucursal                                                                            0.05s  
+  ✓ folio traslado usa sucursal origen                                                                           0.05s  
+
+  Tests:    84 passed (682 assertions)
+  Duration: 6.55s
+

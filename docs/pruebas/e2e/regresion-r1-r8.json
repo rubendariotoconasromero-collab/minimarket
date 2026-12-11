@@ -1,0 +1,96 @@
+{
+  "resultados": [
+    {
+      "id": "R1",
+      "descripcion": "Ventas: código inexistente no agrega nada",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "R2",
+      "descripcion": "Ventas: texto único agrega y texto ambiguo abre lista",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "R3",
+      "descripcion": "Venta de 1 Canasta descuenta sus componentes",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "R4",
+      "descripcion": "Ventas: exceder stock muestra aviso del sistema",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "R5",
+      "descripcion": "Nombre del negocio en menú, login y pestaña",
+      "ok": false,
+      "fallos": [
+        "guardar Configuración no persiste (BD=Minimarket); se verifica la identidad por BD"
+      ],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "R6",
+      "descripcion": "Compras y Ajustes: R1/R2",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "R7",
+      "descripcion": "Logo en menú/login y respaldo con URL rota",
+      "ok": false,
+      "fallos": [
+        "guardar logo en Configuración no persiste (PUT multipart)"
+      ],
+      "consola": [],
+      "red": [
+        "403 http://127.0.0.1:8001/storage/logo-roto.png",
+        "403 http://127.0.0.1:8001/storage/logo-roto.png",
+        "403 http://127.0.0.1:8001/storage/logo-roto.png",
+        "403 http://127.0.0.1:8001/storage/logo-roto.png"
+      ]
+    },
+    {
+      "id": "R8",
+      "descripcion": "Sugeridas: sin paquetes y con agotado sin mínimo",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    }
+  ],
+  "datos": {
+    "nombreOriginal": "Minimarket",
+    "logoOriginal": "",
+    "stockCanastaAntes": {
+      "arroz": 110,
+      "aceite": 2,
+      "fideo": 77
+    },
+    "ventaCanastaId": 23,
+    "logoSubido": "/storage/logo-regresion.png",
+    "productoAgotadoId": 11
+  },
+  "consola": [],
+  "red": [
+    "403 http://127.0.0.1:8001/storage/logo-roto.png",
+    "403 http://127.0.0.1:8001/storage/logo-roto.png",
+    "403 http://127.0.0.1:8001/storage/logo-roto.png",
+    "403 http://127.0.0.1:8001/storage/logo-roto.png"
+  ]
+}

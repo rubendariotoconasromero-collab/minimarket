@@ -87,6 +87,51 @@ class ProduccionSeeder extends Seeder
             $this->command->info('Categorías agregadas: ' . $resumen['categorias'] . ' · Departamento General: ' . ($resumen['departamento'] ? 'creado' : 'ya existía'));
             $this->command->warn('Borra ADMIN_PASSWORD y PIN_ADMINISTRATIVO del .env después de la instalación.');
             $this->command->warn('Carga tus productos desde Productos → Importar.');
+            $this->advertirValoresInseguros();
+        }
+    }
+
+    /**
+     * Solo lectura: avisa valores heredados o de demo sin modificarlos.
+     */
+    private function advertirValoresInseguros(): void
+    {
+        $avisos = [];
+        $sucursales = DB::table('sucursales')->orderBy('id')->get(['id', 'nombre']);
+
+        foreach ($sucursales as $sucursal) {
+            $config = DB::table('configuraciones')
+                ->where('sucursal_id', $sucursal->id)
+                ->whereIn('clave', ['qr_simulado', 'pin_administrativo'])
+                ->pluck('valor', 'clave');
+
+            if ((string) ($config['qr_simulado'] ?? '') === '1') {
+                $avisos[] = "Sucursal \"{$sucursal->nombre}\": qr_simulado = 1.";
+            }
+
+            $pin = trim((string) ($config['pin_administrativo'] ?? ''));
+            if ($pin === '') {
+                $avisos[] = "Sucursal \"{$sucursal->nombre}\": PIN administrativo vacío.";
+            } elseif (in_array($pin, ['0000', '1234', '1111', '123456'], true)) {
+                $avisos[] = "Sucursal \"{$sucursal->nombre}\": PIN administrativo obvio.";
+            }
+        }
+
+        foreach (DB::table('usuarios')->where('activo', 1)->get(['usuario', 'password_hash']) as $usuario) {
+            try {
+                if (Hash::check((string) $usuario->usuario, (string) $usuario->password_hash)) {
+                    $avisos[] = "Usuario \"{$usuario->usuario}\": contraseña igual al nombre de usuario.";
+                }
+            } catch (\Throwable) {
+                // Un hash inválido no debe impedir la carga ni el aviso del resto.
+            }
+        }
+
+        if ($avisos !== []) {
+            $this->command->warn(
+                "Valores inseguros encontrados (no se modificaron):\n- " . implode("\n- ", $avisos) .
+                "\nCámbialos en Configuración."
+            );
         }
     }
 }

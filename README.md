@@ -63,18 +63,25 @@ Sistema de punto de venta para minimarket (Laravel 12 + Inertia + Vue 3 + MySQL)
 3. Instalar:
 
    ```bat
-   composer install
+   composer install --no-dev --optimize-autoloader
    php artisan key:generate
    php artisan migrate --seed --force
    php artisan storage:link
    npm ci
    npm run build
-   php artisan config:cache
    ```
 
 4. **Borrar `ADMIN_PASSWORD` y `PIN_ADMINISTRATIVO` del `.env`** después de la instalación. El sistema no los vuelve a leer.
 
-5. Entrar con el admin creado y cargar los productos desde **Productos → Importar** (plantilla CSV). Activar báscula y pagos QR desde Configuración si corresponde.
+   > No ejecutes `php artisan config:cache` antes de borrarlos: ese comando guarda los valores del `.env` en texto plano dentro de `bootstrap/cache/config.php`. Si ya lo habías ejecutado, borra las variables y vuelve a ejecutar `php artisan config:cache` para regenerar la caché sin secretos.
+
+5. Recién ahora cachear la configuración:
+
+   ```bat
+   php artisan config:cache
+   ```
+
+6. Entrar con el admin creado y cargar los productos desde **Productos → Importar** (plantilla CSV). Activar báscula y pagos QR desde Configuración si corresponde.
 
 La carga de producción no borra ni sobrescribe datos: si ya existe una sucursal, un usuario o una clave de configuración, la conserva y solo completa lo que falta.
 
