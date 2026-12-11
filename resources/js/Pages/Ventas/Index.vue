@@ -19,6 +19,7 @@ import ScannerModal from '../../Components/pos/ScannerModal.vue';
 import AppBadge from '../../Components/ui/AppBadge.vue';
 import AppButton from '../../Components/ui/AppButton.vue';
 import AppCheckbox from '../../Components/ui/AppCheckbox.vue';
+import AppCombobox from '../../Components/ui/AppCombobox.vue';
 import AppField from '../../Components/ui/AppField.vue';
 import AppInput from '../../Components/ui/AppInput.vue';
 import AppModal from '../../Components/ui/AppModal.vue';
@@ -50,46 +51,35 @@ function mostrarToast(msg, tipo = 'success') {
 }
 
 // Buscador de productos
-const qProducto = ref('');
-const resultados = ref([]);
-const mostrarResultados = ref(false);
-let timerBusqueda = null;
-async function buscar() {
-    const bal = await pos.intentarBarcodeBalanza(qProducto.value.trim());
+const comboProducto = ref(null);
+
+async function buscarProductosEnVivo(texto) {
+    const bal = await pos.intentarBarcodeBalanza(texto.trim());
     if (bal.handled) {
         if (bal.error) mostrarToast(bal.error, 'warning');
-        qProducto.value = '';
-        resultados.value = [];
-        mostrarResultados.value = false;
-        return;
+        comboProducto.value?.limpiar();
+        return [];
     }
-    resultados.value = await buscarProductos(qProducto.value, { limit: 15 });
-    mostrarResultados.value = true;
+    return buscarProductos(texto, { limit: 15 });
 }
-function onEscribirProducto() {
-    clearTimeout(timerBusqueda);
-    timerBusqueda = setTimeout(buscar, 220);
-}
-async function onEnterProducto(e) {
-    e.preventDefault();
-    const bal = await pos.intentarBarcodeBalanza(qProducto.value.trim());
+
+async function onEnterProducto(texto) {
+    const valor = String(texto ?? '').trim();
+    const bal = await pos.intentarBarcodeBalanza(valor);
     if (bal.handled) {
         if (bal.error) mostrarToast(bal.error, 'warning');
-        qProducto.value = '';
-        mostrarResultados.value = false;
+        comboProducto.value?.limpiar();
         return;
     }
-    const rows = await buscarProductos(qProducto.value, { limit: 5 });
+    const rows = await buscarProductos(valor, { limit: 5 });
     if (rows.length) {
         pos.seleccionarProducto(rows[0]);
-        qProducto.value = '';
-        mostrarResultados.value = false;
+        comboProducto.value?.limpiar();
     }
 }
+
 function elegirProducto(p) {
     pos.seleccionarProducto(p);
-    qProducto.value = '';
-    mostrarResultados.value = false;
 }
 
 // Asignar cliente
@@ -161,11 +151,10 @@ async function onCodigoScanner(codigo) {
         if (bal.error) mostrarToast(bal.error, 'warning');
         return;
     }
-    qProducto.value = codigo;
     const rows = await buscarProductos(codigo, { limit: 5 });
     if (rows.length) {
         pos.seleccionarProducto(rows[0]);
-        qProducto.value = '';
+        comboProducto.value?.limpiar();
     } else {
         mostrarToast('Código no encontrado: ' + codigo, 'warning');
     }
@@ -344,28 +333,25 @@ const columnasDetalle = [
         <div class="ventas-grid">
             <div class="ventas-main">
                 <section class="card">
-                    <div class="search-wrap">
-                        <AppInput
-                            id="buscarProducto" v-model="qProducto" type="text" size="lg" autocomplete="off"
-                            aria-label="Buscar producto"
-                            placeholder="Escanear código o buscar producto…"
-                            @input="onEscribirProducto" @keydown.enter="onEnterProducto" @focus="buscar"
-                        >
-                            <template #prefix><Search :size="18" /></template>
-                        </AppInput>
-                        <div v-if="mostrarResultados && resultados.length" class="search-results">
-                            <button
-                                v-for="p in resultados" :key="p.id" type="button" class="search-item"
-                                @click="elegirProducto(p)"
-                            >
-                                <span class="search-item__info">
-                                    <b>{{ p.descripcion }}</b>
-                                    <span class="search-item__meta">{{ p.codigo_barras || '' }}{{ p.tipo_venta === 'granel' ? ' · x kg' : '' }}</span>
-                                </span>
-                                <b class="num text-success-text">{{ money(p.precio_venta) }}</b>
-                            </button>
-                        </div>
-                    </div>
+                    <AppCombobox
+                        id="buscarProducto"
+                        ref="comboProducto"
+                        size="lg"
+                        :search="buscarProductosEnVivo"
+                        aria-label="Buscar producto"
+                        placeholder="Escanear código o buscar producto…"
+                        @select="elegirProducto"
+                        @submit-query="onEnterProducto"
+                    >
+                        <template #prefix><Search :size="18" /></template>
+                        <template #option="{ option: p }">
+                            <span class="producto-option__info">
+                                <b>{{ p.descripcion }}</b>
+                                <span class="producto-option__meta">{{ p.codigo_barras || '' }}{{ p.tipo_venta === 'granel' ? ' · x kg' : '' }}</span>
+                            </span>
+                            <b class="num text-success-text">{{ money(p.precio_venta) }}</b>
+                        </template>
+                    </AppCombobox>
                 </section>
 
                 <section class="card">
@@ -585,22 +571,8 @@ const columnasDetalle = [
 .danger-ghost { color: var(--danger-text); }
 .danger-ghost:hover { background: var(--danger-soft); color: var(--danger-text); }
 
-.search-wrap { position: relative; }
-.search-results {
-    position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 30;
-    max-height: 320px; overflow-y: auto;
-    background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
-    box-shadow: var(--shadow-lg); padding: 6px;
-}
-.search-item {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    width: 100%; text-align: left; padding: 9px 10px; border: 0; border-radius: 10px;
-    background: transparent; color: var(--fg); font: inherit; font-size: 13.5px; cursor: pointer;
-}
-.search-item:hover { background: var(--surface-2); }
-.search-item:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--ring); }
-.search-item__info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.search-item__meta { font-size: 11.5px; color: var(--muted); }
+.producto-option__info { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.producto-option__meta { font-size: 11.5px; color: var(--muted); }
 
 .resumen-panel {
     background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg);

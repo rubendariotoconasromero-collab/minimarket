@@ -63,6 +63,26 @@ describe('AppCombobox live search', () => {
         expect(document.querySelector('[role="listbox"]')).toBeNull();
     });
 
+    it('ArrowDown mueve la opción resaltada y Enter elige la segunda', async () => {
+        const elegidos = [];
+        montar(AppCombobox, {
+            options: [{ value: 'uno', label: 'Uno' }, { value: 'dos', label: 'Dos' }],
+            onSelect: (op) => elegidos.push(op.value),
+        });
+        await nextTick();
+
+        const input = document.querySelector('input');
+        escribir(input, 'o');
+        await nextTick();
+        expect(document.querySelectorAll('[role="option"]')).toHaveLength(2);
+
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        await nextTick();
+
+        expect(elegidos).toEqual(['dos']);
+    });
+
     it('cierra con clic afuera', async () => {
         montar(AppCombobox, {
             options: [{ value: 'uno', label: 'Uno' }],
