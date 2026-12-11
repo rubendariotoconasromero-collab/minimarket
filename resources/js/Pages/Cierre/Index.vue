@@ -69,7 +69,10 @@ async function cerrarCaja() {
         textoConfirmar: 'Sí, cerrar caja',
         tono: 'danger',
     });
-    if (ok) formCerrar.post('/cierre-caja/cerrar');
+    if (ok) {
+        formCerrar.efectivo_real = efectivoReal.value;
+        formCerrar.post('/cierre-caja/cerrar');
+    }
 }
 
 const tabs = [
@@ -243,8 +246,11 @@ const columnasHistorial = [
                                     <AppInput id="den-monedas" v-model="monedas" type="number" step="any" min="0" inputmode="decimal" @input="efectivoReal = totalDenominaciones.toFixed(2)" />
                                 </div>
                             </div>
-                            <AppField label="Efectivo real (contado)" class="mt-3">
-                                <AppInput v-model="efectivoReal" type="number" step="any" min="0" required inputmode="decimal" />
+                            <AppField label="Efectivo real (contado)" class="mt-3" :error="formCerrar.errors.efectivo_real">
+                                <AppInput
+                                    v-model="efectivoReal" type="number" step="any" min="0" required inputmode="decimal"
+                                    :invalid="!!formCerrar.errors.efectivo_real"
+                                />
                             </AppField>
                             <div class="row"><span>Diferencia</span><b class="num" :class="diferencia < 0 ? 'text-danger-text' : 'text-success-text'">{{ money(diferencia) }}</b></div>
                             <AppButton type="submit" variant="danger" size="lg" block :loading="formCerrar.processing" class="mt-3">

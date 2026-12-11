@@ -10,8 +10,11 @@ const scanDirs = ['Pages', 'Components', 'Layouts'];
 const excludedPrefixes = ['Components/ui/', 'Pages/Dev/'];
 const rules = [
     { name: 'paleta fija', regex: /\b(?:bg|text|border|ring|divide)-(?:slate|gray|zinc|neutral)-\d+\b/g },
+    { name: 'paleta fija extendida', regex: /\b(?:bg|text|border|ring|divide|from|via|to|fill|stroke)-(?:red|blue|emerald|amber|orange|green|sky|violet)-\d+\b/g },
     { name: 'color hex', regex: /#[0-9a-fA-F]{3,8}\b/g },
     { name: 'confirm/alert nativo', regex: /\b(?:confirm|alert)\s*\(/g },
+    { name: 'prompt nativo', regex: /\bprompt\s*\(/g },
+    { name: 'data-confirm', regex: /data-confirm/g },
     { name: 'overlay fijo', regex: /fixed inset-0/g },
     { name: 'constante de clases', regex: /\b(?:inputCls|lblCls|cardCls|tabCls)\b/g },
 ];
@@ -82,6 +85,34 @@ function lineasDeImpresion(lines) {
     return permitidas;
 }
 
+// Líneas dentro del bloque <template> (incluye templates anidados).
+function lineasDePlantilla(lines) {
+    const dentro = new Set();
+    let depth = 0;
+    let abierto = false;
+
+    lines.forEach((raw, index) => {
+        const line = normalizar(raw);
+        const aperturas = (line.match(/<template\b(?![^>]*\/>)/g) ?? []).length;
+        const cierres = (line.match(/<\/template>/g) ?? []).length;
+
+        if (!abierto) {
+            if (aperturas === 0) return;
+            abierto = true;
+            depth = aperturas - cierres;
+            dentro.add(index + 1);
+            if (depth <= 0) abierto = false;
+            return;
+        }
+
+        dentro.add(index + 1);
+        depth += aperturas - cierres;
+        if (depth <= 0) abierto = false;
+    });
+
+    return dentro;
+}
+
 const files = scanDirs.flatMap((dir) => {
     const full = join(root, dir);
     try {
@@ -101,6 +132,7 @@ for (const file of files) {
     revisados += 1;
     const lines = readFileSync(file, 'utf8').split('\n');
     const permitidas = lineasDeImpresion(lines);
+    const plantilla = lineasDePlantilla(lines);
     const esAppLayout = path === 'Layouts/AppLayout.vue';
 
     lines.forEach((raw, index) => {
@@ -108,6 +140,10 @@ for (const file of files) {
         const n = index + 1;
         const allowPrint = permitidas.has(n);
         const allowThemeColor = esAppLayout && line.includes('meta[name="theme-color"]');
+
+        if (!allowPrint && plantilla.has(n) && /\bwindow\./.test(line)) {
+            errores.push({ path, line: n, rule: 'window en plantilla', detalle: line.trim().slice(0, 120) });
+        }
 
         for (const rule of rules) {
             if (allowPrint) continue;

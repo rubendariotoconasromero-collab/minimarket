@@ -7,9 +7,10 @@ Rama: `mejora-ui`. Sin cambios de lógica de negocio, rutas, props de Inertia ni
 
 ## Cambios por fase
 
-### Fase 0 — Red de seguridad
-- Repositorio git inicializado, rama `mejora-ui` y baseline documentado en `PLAN_MEJORA_UI.md`.
-- Suites oráculo y capturas base conservadas antes de tocar la interfaz.
+### Fase 0 — Punto de partida
+- Repositorio git inicializado, rama `mejora-ui` y plan de trabajo documentado en `PLAN_MEJORA_UI.md`.
+- Línea base visual en `docs/ui-antes/`: 2 capturas de páginas públicas (`login-oscuro.png` y `pantalla-cliente.png`) y snapshot DOM/estilos en `lineabase.md`.
+- `npm run build`, `npm test` y `php artisan test` verificados en verde antes de empezar.
 
 ### Fase 1 — Tokens y tema
 - Un único sistema de tokens semánticos en `resources/css/app.css` (`--bg`, `--surface`, `--fg`, `--line`, `--brand-*`, `--success-*`, `--danger-*`, etc.).
@@ -24,12 +25,12 @@ Rama: `mejora-ui`. Sin cambios de lógica de negocio, rutas, props de Inertia ni
 ### Fase 3 — Shell y navegación
 - Sidebar agrupada con iconos Lucide, colapsable y persistente; drawer móvil con `inert`, foco y restauración.
 - Topbar con sucursal, reloj, estado en línea, tema y cierre de sesión.
-- Búsqueda global de módulos, campana de alertas y atajos existentes preservados.
+- Campana de alertas y atajos existentes preservados.
 
 ### Fase 4 — POS y ventas
 - `CartTable`, `CobrarModal` y modales del POS reconstruidos con el kit.
 - Ventas, POS Visual y Cierre de caja migrados a tokens, `PageHeader`, tablas y confirmaciones.
-- QR local, voz/bip, devoluciones y cancelación conservados; E2E de venta `SC-00001/2`.
+- QR local, voz/bip, devoluciones y cancelación conservados.
 
 ### Fase 5 — Backoffice
 - Productos/Kardex, Inventario/Historial, Compras/ItemsCompraModal, Ajustes, Traslados, Bajas y Etiquetas migrados.
@@ -51,7 +52,11 @@ Rama: `mejora-ui`. Sin cambios de lógica de negocio, rutas, props de Inertia ni
 - Etiquetas accesibles añadidas a buscadores, filtros, selects y campos de fila; `aria-label` en botones de solo icono revisados.
 - Sin overflow horizontal de página en 390, 768, 1024, 1366 y 1920 px; navegación por teclado sin trampas y con anillo de foco en todas las pantallas.
 - `welcome.blade.php` eliminado; CSS scoped muerto retirado; 4 usos de tokens viejos migrados.
-- `scripts/lint-ui.mjs` + `npm run lint:ui` como guardia contra paletas fijas, hex, `confirm/alert`, overlays fuera del kit y constantes de clases.
+- `scripts/lint-ui.mjs` + `npm run lint:ui` como guardia contra paletas fijas, hex, `confirm/alert/prompt`, `data-confirm`, `window.` en plantillas, overlays fuera del kit y constantes de clases.
+
+### Corrección posterior — Cierre de caja
+- El cierre ahora envía el efectivo contado (`efectivoReal`) al backend y muestra el error de validación bajo el campo “Efectivo real (contado)”.
+- Cubierto por `tests/Feature/CierreCajaTest.php`: cierre con efectivo válido y rechazo sin `efectivo_real`.
 
 ---
 
@@ -74,4 +79,3 @@ Rama: `mejora-ui`. Sin cambios de lógica de negocio, rutas, props de Inertia ni
 ### Notas
 - El QR real del Banco Económico sigue pendiente de credenciales del banco; en local se usa el modo simulado.
 - La impresión física y la báscula/lector dependen del hardware del equipo de caja.
-- Hallazgo previo no corregido (lógica): `formCerrar.efectivo_real` no se sincroniza automáticamente con el arqueo en Cierre.
