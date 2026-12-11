@@ -5,46 +5,82 @@ export default { layout: AppLayout };
 
 <script setup>
 import { Link } from '@inertiajs/vue3';
+import { ArrowLeft, PackageSearch } from 'lucide-vue-next';
+import AppBadge from '../../Components/ui/AppBadge.vue';
+import AppPagination from '../../Components/ui/AppPagination.vue';
+import AppTable from '../../Components/ui/AppTable.vue';
+import PageHeader from '../../Components/ui/PageHeader.vue';
 
 const props = defineProps({
     producto: { type: Object, required: true },
     movimientos: { type: Object, required: true },
 });
+
+const columnas = [
+    { key: 'fecha', label: 'Fecha' },
+    { key: 'tipo', label: 'Tipo' },
+    { key: 'cantidad', label: 'Cantidad', align: 'right' },
+    { key: 'anterior', label: 'Anterior', align: 'right' },
+    { key: 'nuevo', label: 'Nuevo', align: 'right' },
+    { key: 'motivo', label: 'Motivo' },
+    { key: 'referencia', label: 'Ref.' },
+    { key: 'vence', label: 'Vence' },
+    { key: 'usuario', label: 'Usuario' },
+];
+
+function tono(tipo) {
+    const t = String(tipo).toLowerCase();
+    if (t.includes('entrada') || t.includes('compra')) return 'success';
+    if (t.includes('salida') || t.includes('venta') || t.includes('baja')) return 'danger';
+    return 'gray';
+}
 </script>
 
 <template>
     <div>
-        <div class="mb-5 rounded-2xl bg-gradient-to-r from-blue-800 via-blue-600 to-blue-500 p-5 text-white">
-            <h1 class="text-xl font-bold uppercase tracking-wide">Kardex de Movimientos</h1>
-            <p class="text-sm text-blue-100">{{ props.producto.descripcion }} · {{ props.producto.codigo_barras || 'sin código' }}</p>
-        </div>
+        <PageHeader
+            title="Kardex de movimientos"
+            :subtitle="`${props.producto.descripcion} · ${props.producto.codigo_barras || 'sin código'}`"
+            :icon="PackageSearch"
+        >
+            <template #actions>
+                <Link href="/productos" class="volver"><ArrowLeft :size="16" /> Volver a productos</Link>
+            </template>
+        </PageHeader>
 
-        <div class="mb-4"><Link href="/productos" class="rounded-lg border border-slate-600 px-3 py-1.5 text-sm font-bold text-slate-100">← Volver a productos</Link></div>
-
-        <div class="overflow-x-auto rounded-2xl border border-slate-700 bg-white/15">
-            <table class="w-full text-left text-sm">
-                <thead>
-                    <tr class="border-b border-slate-700 text-xs uppercase text-slate-400">
-                        <th class="px-3 py-2">Fecha</th><th class="px-3 py-2">Tipo</th><th class="px-3 py-2">Cantidad</th>
-                        <th class="px-3 py-2">Anterior</th><th class="px-3 py-2">Nuevo</th><th class="px-3 py-2">Motivo</th>
-                        <th class="px-3 py-2">Ref.</th><th class="px-3 py-2">Vence</th><th class="px-3 py-2">Usuario</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="m in props.movimientos.data" :key="m.id" class="border-b border-slate-700">
-                        <td class="px-3 py-2">{{ new Date(m.created_at).toLocaleString('es-BO') }}</td>
-                        <td class="px-3 py-2"><span class="rounded bg-blue-600 px-2 py-0.5 text-xs font-bold text-white">{{ m.tipo }}</span></td>
-                        <td class="px-3 py-2 font-bold" :class="Number(m.cantidad) < 0 ? 'text-red-400' : 'text-emerald-400'">{{ m.cantidad }}</td>
-                        <td class="px-3 py-2">{{ m.stock_anterior }}</td>
-                        <td class="px-3 py-2 font-semibold">{{ m.stock_nuevo }}</td>
-                        <td class="px-3 py-2">{{ m.motivo }}</td>
-                        <td class="px-3 py-2 text-slate-400">{{ m.referencia }}</td>
-                        <td class="px-3 py-2">{{ m.fecha_vencimiento ?? '—' }}</td>
-                        <td class="px-3 py-2">{{ m.usuario ?? '' }}</td>
-                    </tr>
-                    <tr v-if="!props.movimientos.data?.length"><td colspan="9" class="px-3 py-8 text-center text-slate-400">Sin movimientos</td></tr>
-                </tbody>
-            </table>
-        </div>
+        <section class="card">
+            <AppTable :columns="columnas" :rows="props.movimientos.data" dense empty-title="Sin movimientos">
+                <template #cell-fecha="{ row }">{{ new Date(row.created_at).toLocaleString('es-BO') }}</template>
+                <template #cell-tipo="{ row }"><AppBadge :tone="tono(row.tipo)">{{ row.tipo }}</AppBadge></template>
+                <template #cell-cantidad="{ row }">
+                    <b class="num" :class="Number(row.cantidad) < 0 ? 'text-danger-text' : 'text-success-text'">{{ row.cantidad }}</b>
+                </template>
+                <template #cell-anterior="{ row }"><span class="num">{{ row.stock_anterior }}</span></template>
+                <template #cell-nuevo="{ row }"><b class="num">{{ row.stock_nuevo }}</b></template>
+                <template #cell-motivo="{ row }">{{ row.motivo }}</template>
+                <template #cell-referencia="{ row }"><span class="muted">{{ row.referencia }}</span></template>
+                <template #cell-vence="{ row }">{{ row.fecha_vencimiento ?? '—' }}</template>
+                <template #cell-usuario="{ row }">{{ row.usuario ?? '' }}</template>
+            </AppTable>
+            <AppPagination
+                v-if="props.movimientos.links?.length"
+                :links="props.movimientos.links"
+                :from="props.movimientos.from ?? 0"
+                :to="props.movimientos.to ?? 0"
+                :total="props.movimientos.total ?? 0"
+            />
+        </section>
     </div>
 </template>
+
+<style scoped>
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 14px; box-shadow: var(--shadow-sm); }
+.volver {
+    display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px;
+    border: 1px solid var(--line-strong); border-radius: 10px;
+    color: var(--fg); font-size: 13px; font-weight: 700; text-decoration: none; background: var(--surface);
+}
+.volver:hover { background: var(--surface-2); text-decoration: none; }
+.muted { color: var(--muted); }
+.num { font-variant-numeric: tabular-nums; }
+</style>

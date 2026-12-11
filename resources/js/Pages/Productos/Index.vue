@@ -5,7 +5,21 @@ export default { layout: AppLayout };
 
 <script setup>
 import { Link, router, useForm } from '@inertiajs/vue3';
+import { Download, FileSpreadsheet, History, Package, Pencil, Plus, Power, Trash2, Upload } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
+import AppBadge from '../../Components/ui/AppBadge.vue';
+import AppButton from '../../Components/ui/AppButton.vue';
+import AppCheckbox from '../../Components/ui/AppCheckbox.vue';
+import AppField from '../../Components/ui/AppField.vue';
+import AppInput from '../../Components/ui/AppInput.vue';
+import AppModal from '../../Components/ui/AppModal.vue';
+import AppPagination from '../../Components/ui/AppPagination.vue';
+import AppSelect from '../../Components/ui/AppSelect.vue';
+import AppTable from '../../Components/ui/AppTable.vue';
+import FilterBar from '../../Components/ui/FilterBar.vue';
+import PageHeader from '../../Components/ui/PageHeader.vue';
+import { useConfirm } from '../../lib/useConfirm';
+import { useUiStore } from '../../stores/ui';
 
 const props = defineProps({
     productos: { type: Object, required: true },
@@ -18,11 +32,10 @@ const props = defineProps({
     sucursalActualId: { type: Number, required: true },
 });
 
-const inputCls = 'w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 text-slate-100 outline-none focus:border-blue-500';
-const lblCls = 'mb-1 block text-xs font-bold uppercase tracking-wide text-slate-400';
-const cardCls = 'rounded-2xl border border-slate-700 bg-slate-800 p-5';
+const ui = useUiStore();
+const { confirmar } = useConfirm();
 const money = (n) => 'Bs ' + Number(n || 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const fmtCant = (n) => { const v = Number(n || 0); return Number.isInteger(v) ? String(v) : String(v); };
+const fmtCant = (n) => String(Number(n || 0));
 
 const fQ = ref(props.filtros.q ?? '');
 const fDepto = ref(props.filtros.departamento_id ?? 0);
@@ -105,7 +118,7 @@ async function abrirEdicion(id) {
         calcDesdeVenta();
         mostrarProducto.value = true;
     } catch (_) {
-        alert('No se pudo cargar el producto.');
+        ui.error('No se pudo cargar el producto.');
     }
 }
 
@@ -115,8 +128,14 @@ function guardarProducto() {
     else form.post('/productos', opts);
 }
 
-function eliminarProducto(id) {
-    if (confirm('¿Desactivar este producto?')) router.delete(`/productos/${id}`);
+async function eliminarProducto(id) {
+    const ok = await confirmar({
+        titulo: 'Desactivar producto',
+        mensaje: '¿Desactivar este producto?',
+        textoConfirmar: 'Sí, desactivar',
+        tono: 'danger',
+    });
+    if (ok) router.delete(`/productos/${id}`);
 }
 function activarProducto(id) {
     router.post(`/productos/${id}/activar`);
@@ -128,11 +147,15 @@ function aplicarMasiva() {
     masivaForm.transform((d) => ({ ...d, ids: seleccionados.value }))
         .post('/productos/actualizacion-masiva', { preserveScroll: true });
 }
-function eliminarVarios() {
+async function eliminarVarios() {
     if (!seleccionados.value.length) return;
-    if (confirm(`¿Desactivar ${seleccionados.value.length} producto(s)?`)) {
-        router.post('/productos/eliminar-varios', { ids: seleccionados.value }, { preserveScroll: true });
-    }
+    const ok = await confirmar({
+        titulo: 'Desactivar productos',
+        mensaje: `¿Desactivar ${seleccionados.value.length} producto(s)?`,
+        textoConfirmar: 'Sí, desactivar',
+        tono: 'danger',
+    });
+    if (ok) router.post('/productos/eliminar-varios', { ids: seleccionados.value }, { preserveScroll: true });
 }
 
 // ---------- Importar / departamentos / proveedores / promos ----------
@@ -143,266 +166,346 @@ const promoForm = useForm({
     producto_id: '', tipo: 'porcentaje', valor: '', fecha_inicio: '', fecha_fin: '', activa: true,
 });
 
+async function eliminarDepartamento(id) {
+    const ok = await confirmar({ titulo: 'Eliminar departamento', mensaje: '¿Eliminar este departamento?', textoConfirmar: 'Sí, eliminar', tono: 'danger' });
+    if (ok) router.delete(`/departamentos/${id}`);
+}
+async function eliminarPromocion(id) {
+    const ok = await confirmar({ titulo: 'Eliminar promoción', mensaje: '¿Eliminar promoción?', textoConfirmar: 'Sí, eliminar', tono: 'danger' });
+    if (ok) router.delete(`/promociones/${id}`);
+}
+
 const pag = computed(() => props.productos);
+const linksPaginacion = computed(() => {
+    const l = [];
+    if (pag.value.prev_page_url) l.push({ url: pageUrl(pag.value.current_page - 1), label: 'Anterior' });
+    l.push({ url: null, label: String(pag.value.current_page ?? 1), active: true });
+    if (pag.value.next_page_url) l.push({ url: pageUrl(pag.value.current_page + 1), label: 'Siguiente' });
+    return l;
+});
+
+const columnas = [
+    { key: 'sel', label: '', width: '36px' },
+    { key: 'codigo', label: 'Código' },
+    { key: 'descripcion', label: 'Descripción' },
+    { key: 'departamento', label: 'Departamento' },
+    { key: 'proveedor', label: 'Proveedor' },
+    { key: 'costo', label: 'Costo', align: 'right' },
+    { key: 'venta', label: 'Venta', align: 'right' },
+    { key: 'mayoreo', label: 'Mayoreo', align: 'right' },
+    { key: 'paquete', label: 'P. paquete' },
+    { key: 'stock', label: 'Stock' },
+    { key: 'acciones', label: 'Acciones', align: 'right' },
+];
+
+function estadoStock(p) {
+    if (!p.usa_inventario) return 'stock__dot--off';
+    const s = Number(p.stock ?? 0);
+    return s <= 0 || s <= Number(p.minimo ?? 0) ? 'stock__dot--danger' : 'stock__dot--ok';
+}
 </script>
 
 <template>
     <div>
-        <div class="mb-5 flex flex-wrap items-center gap-3 rounded-2xl bg-gradient-to-r from-blue-800 via-blue-600 to-blue-500 p-5 text-white">
-            <div>
-                <h1 class="text-xl font-bold uppercase tracking-wide">Productos</h1>
-                <p class="text-sm text-blue-100">{{ props.totalActivos }} productos registrados · {{ pag.total }} en el filtro</p>
-            </div>
-            <div class="ml-auto flex flex-wrap gap-2">
-                <button type="button" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold hover:brightness-110" @click="abrirNuevo">+ Nuevo</button>
-                <a href="/productos#departamentos" class="rounded-lg bg-white/15 border border-slate-700 px-3 py-2 text-sm font-bold hover:bg-white/25">Departamentos</a>
-                <a href="/productos#promos" class="rounded-lg bg-white/15 border border-slate-700 px-3 py-2 text-sm font-bold hover:bg-white/25">Promociones</a>
-                <button type="button" class="rounded-lg bg-white/15 px-3 py-2 text-sm font-bold hover:bg-white/25" @click="mostrarImportar = true">⬆ Importar</button>
-                <a href="/productos/exportar" class="rounded-lg bg-white/15 px-3 py-2 text-sm font-bold hover:bg-white/25">⬇ Exportar</a>
-                <a href="/productos/plantilla" class="rounded-lg bg-white/15 px-3 py-2 text-sm font-bold hover:bg-white/25">Plantilla</a>
-            </div>
-        </div>
+        <PageHeader
+            title="Productos"
+            :subtitle="`${props.totalActivos} productos registrados · ${pag.total} en el filtro`"
+            :icon="Package"
+        >
+            <template #actions>
+                <AppButton :icon="Plus" @click="abrirNuevo">Nuevo</AppButton>
+                <AppButton as="a" href="/productos#departamentos" variant="secondary" :icon="FileSpreadsheet">Departamentos</AppButton>
+                <AppButton as="a" href="/productos#promos" variant="secondary">Promociones</AppButton>
+                <AppButton variant="secondary" :icon="Upload" @click="mostrarImportar = true">Importar</AppButton>
+                <AppButton as="a" href="/productos/exportar" variant="secondary" :icon="Download">Exportar</AppButton>
+                <AppButton as="a" href="/productos/plantilla" variant="ghost">Plantilla</AppButton>
+            </template>
+        </PageHeader>
 
-        <form class="mb-4 flex flex-wrap items-center gap-2" @submit.prevent="aplicarFiltros">
-            <input v-model="fQ" type="text" placeholder="Buscar por código o descripción…" class="min-w-[220px] flex-1 rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 text-slate-100 outline-none focus:border-blue-500">
-            <select v-model="fDepto" :class="inputCls" style="width:auto" @change="aplicarFiltros">
-                <option :value="0">Todos los Departamentos</option>
+        <FilterBar as-form @submit="aplicarFiltros">
+            <AppInput v-model="fQ" type="text" placeholder="Buscar por código o descripción…" class="filtro-q" />
+            <AppSelect v-model="fDepto" class="filtro-sel" @change="aplicarFiltros">
+                <option :value="0">Todos los departamentos</option>
                 <option v-for="d in props.departamentos" :key="d.id" :value="d.id">{{ d.nombre }}</option>
-            </select>
-            <select v-model="fProv" :class="inputCls" style="width:auto" @change="aplicarFiltros">
-                <option :value="0">Todos los Proveedores</option>
+            </AppSelect>
+            <AppSelect v-model="fProv" class="filtro-sel" @change="aplicarFiltros">
+                <option :value="0">Todos los proveedores</option>
                 <option v-for="p in props.proveedores" :key="p.id" :value="p.id">{{ p.nombre }}</option>
-            </select>
-            <select v-model="fEstado" :class="inputCls" style="width:auto" @change="aplicarFiltros">
+            </AppSelect>
+            <AppSelect v-model="fEstado" class="filtro-mini" @change="aplicarFiltros">
                 <option value="activos">Activos</option><option value="inactivos">Inactivos</option><option value="todos">Todos</option>
-            </select>
-            <select v-model="fLimit" :class="inputCls" style="width:auto" @change="aplicarFiltros">
+            </AppSelect>
+            <AppSelect v-model="fLimit" class="filtro-mini" @change="aplicarFiltros">
                 <option :value="10">10</option><option :value="25">25</option><option :value="50">50</option><option :value="100">100</option>
-            </select>
-            <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2.5 font-bold text-white hover:bg-blue-500">Buscar</button>
-        </form>
+            </AppSelect>
+            <AppButton type="submit">Buscar</AppButton>
+        </FilterBar>
 
-        <div :class="cardCls">
-            <div class="mb-3 flex flex-wrap items-center gap-2">
-                <span class="text-sm text-slate-400">{{ seleccionados.length }} seleccionados</span>
-                <button type="button" class="rounded-lg border border-slate-600 px-3 py-1.5 text-xs font-bold" @click="mostrarMasiva = !mostrarMasiva">Actualización Masiva</button>
-                <button type="button" class="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-500" @click="eliminarVarios">Eliminar Varios</button>
+        <section class="card">
+            <div class="card-head">
+                <span class="muted">{{ seleccionados.length }} seleccionados</span>
+                <AppButton variant="secondary" size="sm" @click="mostrarMasiva = !mostrarMasiva">Actualización masiva</AppButton>
+                <AppButton variant="danger" size="sm" @click="eliminarVarios">Eliminar varios</AppButton>
             </div>
 
-            <div v-if="mostrarMasiva" class="mb-4 rounded-xl border border-slate-600 p-3">
-                <form class="flex flex-wrap items-end gap-3" @submit.prevent="aplicarMasiva">
-                    <div><label :class="lblCls">Costo</label><input v-model="masivaForm.precio_costo" type="number" step="any" min="0" class="w-28 rounded-lg border border-slate-600 bg-slate-900 px-2 py-2"></div>
-                    <div><label :class="lblCls">Venta</label><input v-model="masivaForm.precio_venta" type="number" step="any" min="0" class="w-28 rounded-lg border border-slate-600 bg-slate-900 px-2 py-2"></div>
-                    <div><label :class="lblCls">Mayoreo</label><input v-model="masivaForm.precio_mayoreo" type="number" step="any" min="0" class="w-28 rounded-lg border border-slate-600 bg-slate-900 px-2 py-2"></div>
-                    <div><label :class="lblCls">Departamento</label>
-                        <select v-model="masivaForm.departamento_id" class="rounded-lg border border-slate-600 bg-slate-900 px-2 py-2">
+            <div v-if="mostrarMasiva" class="masiva">
+                <form class="masiva__form" @submit.prevent="aplicarMasiva">
+                    <AppField label="Costo"><AppInput v-model="masivaForm.precio_costo" type="number" step="any" min="0" class="w-28" /></AppField>
+                    <AppField label="Venta"><AppInput v-model="masivaForm.precio_venta" type="number" step="any" min="0" class="w-28" /></AppField>
+                    <AppField label="Mayoreo"><AppInput v-model="masivaForm.precio_mayoreo" type="number" step="any" min="0" class="w-28" /></AppField>
+                    <AppField label="Departamento">
+                        <AppSelect v-model="masivaForm.departamento_id">
                             <option value="">Sin cambio</option>
                             <option v-for="d in props.departamentos" :key="d.id" :value="d.id">{{ d.nombre }}</option>
-                        </select></div>
-                    <button type="submit" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold text-white">Aplicar</button>
+                        </AppSelect>
+                    </AppField>
+                    <AppButton type="submit">Aplicar</AppButton>
                 </form>
             </div>
 
-            <div class="overflow-x-auto">
-                <table class="w-full text-left text-sm">
-                    <thead>
-                        <tr class="border-b border-slate-700 text-xs uppercase tracking-wide text-slate-400">
-                            <th class="px-3 py-2"></th><th class="px-3 py-2">Código</th><th class="px-3 py-2">Descripción</th>
-                            <th class="px-3 py-2">Departamento</th><th class="px-3 py-2">Proveedor</th><th class="px-3 py-2">Costo</th>
-                            <th class="px-3 py-2">Venta</th><th class="px-3 py-2">Mayoreo</th><th class="px-3 py-2">P. Paquete</th>
-                            <th class="px-3 py-2">Stock</th><th class="px-3 py-2">Acciones</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-for="p in pag.data" :key="p.id" class="border-b border-slate-700 hover:bg-blue-500/5">
-                            <td class="px-3 py-2"><input v-model="seleccionados" type="checkbox" :value="p.id" class="h-4 w-4 accent-blue-500"></td>
-                            <td class="px-3 py-2 text-slate-400">{{ p.codigo_barras || '—' }}</td>
-                            <td class="px-3 py-2">
-                                <div class="flex items-center gap-2">
-                                    <img v-if="p.imagen" :src="p.imagen" class="h-9 w-9 rounded-lg object-cover" alt="" @error="$event.target.remove()">
-                                    <span class="font-semibold">{{ p.descripcion }}</span>
-                                    <span v-if="p.tipo_venta === 'granel'" class="rounded bg-cyan-600 px-1.5 py-0.5 text-[10px] font-bold text-white">Granel</span>
-                                    <span v-if="p.tipo_venta === 'paquete'" class="rounded bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold">Paquete</span>
-                                    <span v-if="p.precio_vigente < p.precio_venta" class="rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white">Promo</span>
-                                </div>
-                            </td>
-                            <td class="px-3 py-2">{{ p.departamento || 'Sin departamento' }}</td>
-                            <td class="px-3 py-2">{{ p.proveedor || 'Sin proveedor' }}</td>
-                            <td class="px-3 py-2">{{ money(p.precio_costo) }}</td>
-                            <td class="px-3 py-2 font-semibold">{{ money(p.precio_vigente) }}</td>
-                            <td class="px-3 py-2">{{ Number(p.precio_mayoreo) > 0 ? money(p.precio_mayoreo) : '—' }}</td>
-                            <td class="px-3 py-2"><span v-if="p.n_componentes > 0" class="rounded bg-blue-600 px-2 py-0.5 text-xs font-bold text-white">{{ p.n_componentes }} comp.</span><span v-else class="text-slate-400">—</span></td>
-                            <td class="px-3 py-2">
-                                <span class="mr-1 inline-block h-2.5 w-2.5 rounded-full" :class="!p.usa_inventario ? 'bg-slate-500' : (Number(p.stock ?? 0) <= 0 || Number(p.stock ?? 0) <= Number(p.minimo ?? 0) ? 'bg-red-500' : 'bg-emerald-500')"></span>
-                                {{ p.usa_inventario ? fmtCant(p.stock) : '—' }}
-                                <span class="text-xs text-slate-400">(mín {{ fmtCant(p.minimo) }} / máx {{ fmtCant(p.maximo) }})</span>
-                            </td>
-                            <td class="whitespace-nowrap px-3 py-2">
-                                <button type="button" class="rounded-lg border border-slate-600 px-2 py-1 text-xs font-bold" @click="abrirEdicion(p.id)">✏️</button>
-                                <Link :href="`/productos/${p.id}/kardex`" class="ml-1 rounded-lg border border-slate-600 px-2 py-1 text-xs font-bold">📜</Link>
-                                <button v-if="p.activo" type="button" class="ml-1 rounded-lg bg-red-600 px-2 py-1 text-xs font-bold text-white" @click="eliminarProducto(p.id)">✕</button>
-                                <button v-else type="button" class="ml-1 rounded-lg bg-emerald-600 px-2 py-1 text-xs font-bold text-white" @click="activarProducto(p.id)">Activar</button>
-                            </td>
-                        </tr>
-                        <tr v-if="!pag.data?.length"><td colspan="11" class="px-3 py-8 text-center text-slate-400">No se encontraron productos</td></tr>
-                    </tbody>
-                </table>
-            </div>
-            <div class="mt-3 flex items-center justify-end gap-2 text-sm text-slate-400">
-                <span>Total {{ pag.total }} · Página {{ pag.current_page }} de {{ pag.last_page }}</span>
-                <Link v-if="pag.prev_page_url" :href="pageUrl(pag.current_page - 1)" class="rounded-lg border border-slate-600 px-3 py-1.5 font-bold">Anterior</Link>
-                <Link v-if="pag.next_page_url" :href="pageUrl(pag.current_page + 1)" class="rounded-lg border border-slate-600 px-3 py-1.5 font-bold">Siguiente</Link>
-            </div>
-        </div>
+            <AppTable :columns="columnas" :rows="pag.data" row-key="id" dense empty-title="No se encontraron productos">
+                <template #cell-sel="{ row }">
+                    <input v-model="seleccionados" type="checkbox" :value="row.id" class="check" :aria-label="`Seleccionar ${row.descripcion}`">
+                </template>
+                <template #cell-codigo="{ row }"><span class="muted">{{ row.codigo_barras || '—' }}</span></template>
+                <template #cell-descripcion="{ row }">
+                    <div class="prod-cell">
+                        <img v-if="row.imagen" :src="row.imagen" class="prod-cell__img" alt="" @error="$event.target.remove()">
+                        <span class="prod-cell__name">{{ row.descripcion }}</span>
+                        <AppBadge v-if="row.tipo_venta === 'granel'" tone="info">Granel</AppBadge>
+                        <AppBadge v-if="row.tipo_venta === 'paquete'" tone="warning">Paquete</AppBadge>
+                        <AppBadge v-if="Number(row.precio_vigente) < Number(row.precio_venta)" tone="danger">Promo</AppBadge>
+                    </div>
+                </template>
+                <template #cell-departamento="{ row }">{{ row.departamento || 'Sin departamento' }}</template>
+                <template #cell-proveedor="{ row }">{{ row.proveedor || 'Sin proveedor' }}</template>
+                <template #cell-costo="{ row }"><span class="num">{{ money(row.precio_costo) }}</span></template>
+                <template #cell-venta="{ row }"><b class="num">{{ money(row.precio_vigente) }}</b></template>
+                <template #cell-mayoreo="{ row }"><span class="num">{{ Number(row.precio_mayoreo) > 0 ? money(row.precio_mayoreo) : '—' }}</span></template>
+                <template #cell-paquete="{ row }">
+                    <AppBadge v-if="row.n_componentes > 0" tone="brand">{{ row.n_componentes }} comp.</AppBadge>
+                    <span v-else class="muted">—</span>
+                </template>
+                <template #cell-stock="{ row }">
+                    <span class="stock">
+                        <span class="stock__dot" :class="estadoStock(row)"></span>
+                        <span class="num">{{ row.usa_inventario ? fmtCant(row.stock) : '—' }}</span>
+                        <span class="muted text-xs">(mín {{ fmtCant(row.minimo) }} / máx {{ fmtCant(row.maximo) }})</span>
+                    </span>
+                </template>
+                <template #cell-acciones="{ row }">
+                    <span class="acciones">
+                        <AppButton variant="secondary" size="sm" icon-only :icon="Pencil" :aria-label="`Editar ${row.descripcion}`" @click="abrirEdicion(row.id)" />
+                        <AppButton as="link" :href="`/productos/${row.id}/kardex`" variant="secondary" size="sm" icon-only :icon="History" aria-label="Ver kardex" />
+                        <AppButton v-if="row.activo" variant="danger" size="sm" icon-only :icon="Power" :aria-label="`Desactivar ${row.descripcion}`" @click="eliminarProducto(row.id)" />
+                        <AppButton v-else variant="success" size="sm" @click="activarProducto(row.id)">Activar</AppButton>
+                    </span>
+                </template>
+            </AppTable>
 
-        <div class="mt-5 grid gap-5 lg:grid-cols-2">
-            <div id="departamentos" :class="cardCls">
-                <h3 class="mb-3 font-semibold">Departamentos</h3>
-                <form class="mb-3 flex gap-2" @submit.prevent="deptoForm.post('/departamentos', { preserveScroll: true, onSuccess: () => deptoForm.reset() })">
-                    <input v-model="deptoForm.nombre" type="text" required placeholder="Nombre del departamento" :class="inputCls">
-                    <button class="rounded-xl bg-blue-600 px-4 font-bold text-white">+ Agregar</button>
-                </form>
-                <table class="w-full text-sm">
-                    <tbody>
-                        <tr v-for="d in props.departamentos" :key="d.id" class="border-b border-slate-700">
-                            <td class="py-2 font-semibold">{{ d.nombre }}</td>
-                            <td class="py-2 text-right"><Link :href="`/departamentos/${d.id}`" method="delete" as="button" class="rounded-lg bg-red-600 px-2 py-1 text-xs font-bold text-white" @click="confirm('¿Eliminar este departamento?') || $event.preventDefault()">✕</Link></td>
-                        </tr>
-                    </tbody>
-                </table>
-                <h3 class="mb-3 mt-5 font-semibold">Proveedores</h3>
-                <form class="mb-3 grid gap-2 sm:grid-cols-2" @submit.prevent="provForm.post('/proveedores', { preserveScroll: true, onSuccess: () => provForm.reset() })">
-                    <input v-model="provForm.nombre" type="text" required placeholder="Nombre *" :class="inputCls">
-                    <input v-model="provForm.telefono" type="text" placeholder="Teléfono" :class="inputCls">
-                    <input v-model="provForm.rfc" type="text" placeholder="NIT/CI" :class="inputCls">
-                    <input v-model="provForm.email" type="email" placeholder="Email" :class="inputCls">
-                    <button class="rounded-xl bg-emerald-600 px-4 py-2.5 font-bold text-white">+ Agregar Proveedor</button>
-                </form>
-                <table class="w-full text-sm">
-                    <tbody>
-                        <tr v-for="p in props.proveedores" :key="p.id" class="border-b border-slate-700">
-                            <td class="py-2 font-semibold">{{ p.nombre }}</td>
-                            <td class="py-2 text-right"><Link :href="`/proveedores/${p.id}`" method="delete" as="button" class="rounded-lg bg-red-600 px-2 py-1 text-xs font-bold text-white">Desactivar</Link></td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+            <AppPagination :links="linksPaginacion" :from="pag.from ?? 0" :to="pag.to ?? 0" :total="pag.total ?? 0" />
+        </section>
 
-            <div id="promos" :class="cardCls">
-                <h3 class="mb-3 font-semibold">Promociones</h3>
+        <div class="grid gap-5 lg:grid-cols-2 mt-5">
+            <section id="departamentos" class="card">
+                <h3 class="card-title">Departamentos</h3>
+                <form class="inline-form" @submit.prevent="deptoForm.post('/departamentos', { preserveScroll: true, onSuccess: () => deptoForm.reset() })">
+                    <AppInput v-model="deptoForm.nombre" type="text" required placeholder="Nombre del departamento" />
+                    <AppButton type="submit" :icon="Plus">Agregar</AppButton>
+                </form>
+                <ul class="simple-list">
+                    <li v-for="d in props.departamentos" :key="d.id">
+                        <span>{{ d.nombre }}</span>
+                        <AppButton variant="danger" size="sm" icon-only :icon="Trash2" :aria-label="`Eliminar ${d.nombre}`" @click="eliminarDepartamento(d.id)" />
+                    </li>
+                </ul>
+
+                <h3 class="card-title mt-4">Proveedores</h3>
+                <form class="inline-form" @submit.prevent="provForm.post('/proveedores', { preserveScroll: true, onSuccess: () => provForm.reset() })" style="flex-wrap: wrap">
+                    <AppInput v-model="provForm.nombre" type="text" required placeholder="Nombre *" class="prov-input" />
+                    <AppInput v-model="provForm.telefono" type="text" placeholder="Teléfono" class="prov-input" />
+                    <AppInput v-model="provForm.rfc" type="text" placeholder="NIT/CI" class="prov-input" />
+                    <AppInput v-model="provForm.email" type="email" placeholder="Email" class="prov-input" />
+                    <AppButton type="submit" variant="success" :icon="Plus">Agregar proveedor</AppButton>
+                </form>
+                <ul class="simple-list">
+                    <li v-for="p in props.proveedores" :key="p.id">
+                        <span>{{ p.nombre }}</span>
+                        <Link :href="`/proveedores/${p.id}`" method="delete" as="button" class="link-danger">Desactivar</Link>
+                    </li>
+                </ul>
+            </section>
+
+            <section id="promos" class="card">
+                <h3 class="card-title">Promociones</h3>
                 <form @submit.prevent="promoForm.post('/promociones', { preserveScroll: true, onSuccess: () => promoForm.reset() })">
                     <div class="grid gap-3 sm:grid-cols-2">
-                        <div class="sm:col-span-2"><label :class="lblCls">Producto</label>
-                            <select v-model="promoForm.producto_id" required :class="inputCls">
+                        <AppField label="Producto" class="sm:col-span-2">
+                            <AppSelect v-model="promoForm.producto_id" required>
                                 <option value="">— Seleccionar —</option>
                                 <option v-for="p in props.productosSelect" :key="p.id" :value="p.id">{{ p.descripcion }}</option>
-                            </select></div>
-                        <div><label :class="lblCls">Tipo</label><select v-model="promoForm.tipo" :class="inputCls"><option value="porcentaje">% Descuento</option><option value="monto">Bs Descuento</option></select></div>
-                        <div><label :class="lblCls">Valor</label><input v-model="promoForm.valor" type="number" step="any" min="0" required :class="inputCls"></div>
-                        <div><label :class="lblCls">Desde</label><input v-model="promoForm.fecha_inicio" type="date" :class="inputCls"></div>
-                        <div><label :class="lblCls">Hasta</label><input v-model="promoForm.fecha_fin" type="date" :class="inputCls"></div>
+                            </AppSelect>
+                        </AppField>
+                        <AppField label="Tipo">
+                            <AppSelect v-model="promoForm.tipo"><option value="porcentaje">% descuento</option><option value="monto">Bs descuento</option></AppSelect>
+                        </AppField>
+                        <AppField label="Valor"><AppInput v-model="promoForm.valor" type="number" step="any" min="0" required /></AppField>
+                        <AppField label="Desde"><AppInput v-model="promoForm.fecha_inicio" type="date" /></AppField>
+                        <AppField label="Hasta"><AppInput v-model="promoForm.fecha_fin" type="date" /></AppField>
                     </div>
-                    <label class="mt-2 flex items-center gap-2 text-sm"><input v-model="promoForm.activa" type="checkbox" class="h-4 w-4 accent-blue-500"> Promoción activa</label>
-                    <button class="mt-3 rounded-xl bg-blue-600 px-4 py-2 font-bold text-white">Guardar Promoción</button>
+                    <AppCheckbox v-model="promoForm.activa" label="Promoción activa" class="mt-2" />
+                    <AppButton type="submit" class="mt-3">Guardar promoción</AppButton>
                 </form>
-                <table class="mt-4 w-full text-sm">
-                    <tbody>
-                        <tr v-for="pr in props.promociones" :key="pr.id" class="border-b border-slate-700">
-                            <td class="py-2">{{ pr.producto }}</td>
-                            <td class="py-2 font-bold">{{ pr.tipo === 'porcentaje' ? pr.valor + '%' : 'Bs ' + pr.valor }} <span v-if="!pr.activa" class="rounded bg-slate-600 px-1 text-[10px]">off</span></td>
-                            <td class="py-2 text-slate-400">{{ pr.fecha_inicio ?? '…' }} → {{ pr.fecha_fin ?? '…' }}</td>
-                            <td class="py-2 text-right"><Link :href="`/promociones/${pr.id}`" method="delete" as="button" class="rounded-lg bg-red-600 px-2 py-1 text-xs font-bold text-white" @click="confirm('¿Eliminar promoción?') || $event.preventDefault()">✕</Link></td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+                <ul class="simple-list mt-4">
+                    <li v-for="pr in props.promociones" :key="pr.id">
+                        <span>
+                            <b>{{ pr.producto }}</b>
+                            <span class="muted text-xs"> · {{ pr.tipo === 'porcentaje' ? pr.valor + '%' : 'Bs ' + pr.valor }}</span>
+                            <AppBadge v-if="!pr.activa" tone="gray">off</AppBadge>
+                            <span class="block muted text-xs">{{ pr.fecha_inicio ?? '…' }} → {{ pr.fecha_fin ?? '…' }}</span>
+                        </span>
+                        <AppButton variant="danger" size="sm" icon-only :icon="Trash2" aria-label="Eliminar promoción" @click="eliminarPromocion(pr.id)" />
+                    </li>
+                </ul>
+            </section>
         </div>
 
-        <!-- Modal producto -->
-        <div v-if="mostrarProducto" class="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-slate-950/70 p-4" @click.self="mostrarProducto = false">
-            <div class="my-6 w-full max-w-4xl rounded-2xl border border-slate-700 bg-slate-800 p-6 text-slate-100">
-                <h3 class="mb-4 text-lg font-semibold">{{ form.id ? 'Editar Producto' : 'Nuevo Producto' }}</h3>
-                <form @submit.prevent="guardarProducto">
-                    <div class="grid gap-3 sm:grid-cols-2">
-                        <div><label :class="lblCls">Tipo de venta</label>
-                            <select v-model="form.tipo_venta" :class="inputCls"><option value="unidad">Unidad</option><option value="granel">A Granel</option><option value="paquete">Paquete</option></select></div>
-                        <div><label :class="lblCls">Código de barras</label><input v-model="form.codigo_barras" type="text" :class="inputCls" placeholder="Escanear o escribir"><p v-if="form.errors.codigo_barras" class="mt-1 text-sm text-red-400">{{ form.errors.codigo_barras }}</p></div>
-                        <div><label :class="lblCls">Departamento</label>
-                            <select v-model="form.departamento_id" :class="inputCls"><option value="">Sin departamento</option><option v-for="d in props.departamentos" :key="d.id" :value="d.id">{{ d.nombre }}</option></select></div>
-                        <div><label :class="lblCls">Proveedor</label>
-                            <select v-model="form.proveedor_id" :class="inputCls"><option value="">Sin proveedor</option><option v-for="p in props.proveedores" :key="p.id" :value="p.id">{{ p.nombre }}</option></select></div>
-                        <div class="sm:col-span-2"><label :class="lblCls">Descripción *</label><input v-model="form.descripcion" type="text" required :class="inputCls"><p v-if="form.errors.descripcion" class="mt-1 text-sm text-red-400">{{ form.errors.descripcion }}</p></div>
-                        <div><label :class="lblCls">Costo Bs</label><input v-model="form.precio_costo" type="number" step="any" min="0" :class="inputCls" @input="calcDesdeMargen"></div>
-                        <div><label :class="lblCls">Margen %</label><input v-model="gananciaPct" type="number" step="any" min="0" :class="inputCls" @input="calcDesdeMargen"></div>
-                        <div><label :class="lblCls">Precio Venta Bs</label><input v-model="form.precio_venta" type="number" step="any" min="0" :class="inputCls" @input="calcDesdeVenta"></div>
-                        <div><label :class="lblCls">Mayoreo Bs</label><input v-model="form.precio_mayoreo" type="number" step="any" min="0" :class="inputCls"></div>
-                    </div>
+        <AppModal v-model="mostrarProducto" :title="form.id ? 'Editar producto' : 'Nuevo producto'" size="xl">
+            <form id="producto-form" @submit.prevent="guardarProducto">
+                <h4 class="seccion">Datos básicos</h4>
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <AppField label="Tipo de venta">
+                        <AppSelect v-model="form.tipo_venta"><option value="unidad">Unidad</option><option value="granel">A granel</option><option value="paquete">Paquete</option></AppSelect>
+                    </AppField>
+                    <AppField label="Código de barras" :error="form.errors.codigo_barras">
+                        <AppInput v-model="form.codigo_barras" type="text" placeholder="Escanear o escribir" />
+                    </AppField>
+                    <AppField label="Departamento">
+                        <AppSelect v-model="form.departamento_id"><option value="">Sin departamento</option><option v-for="d in props.departamentos" :key="d.id" :value="d.id">{{ d.nombre }}</option></AppSelect>
+                    </AppField>
+                    <AppField label="Proveedor">
+                        <AppSelect v-model="form.proveedor_id"><option value="">Sin proveedor</option><option v-for="p in props.proveedores" :key="p.id" :value="p.id">{{ p.nombre }}</option></AppSelect>
+                    </AppField>
+                    <AppField label="Descripción *" class="sm:col-span-2" :error="form.errors.descripcion">
+                        <AppInput v-model="form.descripcion" type="text" required />
+                    </AppField>
+                </div>
 
-                    <div v-if="form.tipo_venta === 'paquete'" class="mt-4 rounded-xl border border-slate-600 p-3">
-                        <div class="mb-2 text-sm font-bold">Estructura del Paquete (componentes)</div>
-                        <div v-for="(c, i) in form.componentes" :key="i" class="mb-2 flex gap-2">
-                            <select v-model="c.componente_id" :class="inputCls">
-                                <option value="">— Seleccionar producto —</option>
-                                <option v-for="p in props.productosSelect" :key="p.id" :value="p.id">{{ p.descripcion }}</option>
-                            </select>
-                            <input v-model="c.cantidad" type="number" step="any" min="0" class="w-28 rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5" placeholder="Cant.">
-                            <button type="button" class="rounded-lg bg-red-600 px-2 font-bold text-white" @click="form.componentes.splice(i, 1)">✕</button>
-                        </div>
-                        <button type="button" class="rounded-lg border border-slate-600 px-3 py-1.5 text-xs font-bold" @click="form.componentes.push({ componente_id: '', cantidad: 1 })">+ Agregar componente</button>
-                    </div>
+                <h4 class="seccion">Precios y margen</h4>
+                <div class="grid gap-3 sm:grid-cols-4">
+                    <AppField label="Costo (Bs)"><AppInput v-model="form.precio_costo" type="number" step="any" min="0" @input="calcDesdeMargen" /></AppField>
+                    <AppField label="Margen %"><AppInput v-model="gananciaPct" type="number" step="any" min="0" @input="calcDesdeMargen" /></AppField>
+                    <AppField label="Precio venta (Bs)"><AppInput v-model="form.precio_venta" type="number" step="any" min="0" @input="calcDesdeVenta" /></AppField>
+                    <AppField label="Mayoreo (Bs)"><AppInput v-model="form.precio_mayoreo" type="number" step="any" min="0" /></AppField>
+                </div>
 
-                    <h4 class="mb-2 mt-4 font-semibold">Precios Diferentes (adicionales)</h4>
-                    <div v-for="(x, i) in form.precios_extra" :key="i" class="mb-2 flex gap-2">
-                        <input v-model="x.nombre" type="text" placeholder="Nombre (ej. Docena)" :class="inputCls">
-                        <input v-model="x.multiplicador" type="number" step="any" min="0" class="w-28 rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5" placeholder="x Mult.">
-                        <input v-model="x.precio" type="number" step="any" min="0" class="w-32 rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5" placeholder="Bs">
-                        <button type="button" class="rounded-lg bg-red-600 px-2 font-bold text-white" @click="form.precios_extra.splice(i, 1)">✕</button>
+                <div v-if="form.tipo_venta === 'paquete'" class="sub-card">
+                    <div class="sub-title">Estructura del paquete (componentes)</div>
+                    <div v-for="(c, i) in form.componentes" :key="i" class="row-line">
+                        <AppSelect v-model="c.componente_id">
+                            <option value="">— Seleccionar producto —</option>
+                            <option v-for="p in props.productosSelect" :key="p.id" :value="p.id">{{ p.descripcion }}</option>
+                        </AppSelect>
+                        <AppInput v-model="c.cantidad" type="number" step="any" min="0" class="w-28" placeholder="Cant." />
+                        <AppButton variant="danger" size="sm" icon-only :icon="Trash2" aria-label="Quitar componente" @click="form.componentes.splice(i, 1)" />
                     </div>
-                    <button type="button" class="rounded-lg border border-slate-600 px-3 py-1.5 text-xs font-bold" @click="form.precios_extra.push({ nombre: '', multiplicador: 1, precio: '' })">+ AGREGAR PRECIO</button>
+                    <AppButton variant="secondary" size="sm" :icon="Plus" @click="form.componentes.push({ componente_id: '', cantidad: 1 })">Agregar componente</AppButton>
+                </div>
 
-                    <div class="mt-4 grid gap-3 sm:grid-cols-2">
-                        <div><label :class="lblCls">Imagen (archivo)</label>
-                            <input type="file" accept="image/*" :class="inputCls" @change="form.imagen_file = $event.target.files[0] ?? null">
-                            <input v-model="form.imagen_url" type="text" placeholder="…o URL de imagen" class="mt-2 w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5"></div>
-                        <div><label :class="lblCls">Vista previa</label>
-                            <img v-if="form.imagen_actual" :src="form.imagen_actual" class="max-h-28 rounded-lg" alt="">
-                            <span v-else class="text-sm text-slate-400">Sin imagen</span></div>
-                    </div>
+                <h4 class="seccion">Precios adicionales</h4>
+                <div v-for="(x, i) in form.precios_extra" :key="i" class="row-line">
+                    <AppInput v-model="x.nombre" type="text" placeholder="Nombre (ej. Docena)" />
+                    <AppInput v-model="x.multiplicador" type="number" step="any" min="0" class="w-28" placeholder="x Mult." />
+                    <AppInput v-model="x.precio" type="number" step="any" min="0" class="w-32" placeholder="Bs" />
+                    <AppButton variant="danger" size="sm" icon-only :icon="Trash2" aria-label="Quitar precio" @click="form.precios_extra.splice(i, 1)" />
+                </div>
+                <AppButton variant="secondary" size="sm" :icon="Plus" @click="form.precios_extra.push({ nombre: '', multiplicador: 1, precio: '' })">Agregar precio</AppButton>
 
-                    <label class="mt-3 flex items-center justify-between gap-4 border-b border-slate-700 py-2"><span><b>Controlar Inventario</b></span><input v-model="form.usa_inventario" type="checkbox" class="h-5 w-5 accent-emerald-500"></label>
-                    <label class="flex items-center justify-between gap-4 border-b border-slate-700 py-2"><span><b>Rastrear Vencimiento (lotes)</b></span><input v-model="form.usa_vencimiento" type="checkbox" class="h-5 w-5 accent-emerald-500"></label>
+                <h4 class="seccion">Imagen</h4>
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <AppField label="Imagen (archivo)">
+                        <input type="file" accept="image/*" class="file-input" @change="form.imagen_file = $event.target.files[0] ?? null">
+                        <AppInput v-model="form.imagen_url" type="text" placeholder="…o URL de imagen" class="mt-2" />
+                    </AppField>
+                    <AppField label="Vista previa">
+                        <img v-if="form.imagen_actual" :src="form.imagen_actual" class="preview" alt="">
+                        <span v-else class="muted text-sm">Sin imagen</span>
+                    </AppField>
+                </div>
 
-                    <div class="mt-3 grid gap-3 sm:grid-cols-2">
-                        <div v-if="!form.id"><label :class="lblCls">Existencia Actual (solo al crear)</label><input v-model="form.existencia" type="number" step="any" :class="inputCls"></div>
-                        <div><label :class="lblCls">Vencimiento (lote / próximo)</label><input v-model="form.fecha_vencimiento" type="date" :class="inputCls"><input v-model="form.fecha_vencimiento_inicial" type="hidden"></div>
-                        <div><label :class="lblCls">Stock Mínimo</label><input v-model="form.minimo" type="number" step="any" min="0" :class="inputCls"></div>
-                        <div><label :class="lblCls">Stock Máximo</label><input v-model="form.maximo" type="number" step="any" min="0" :class="inputCls"></div>
-                    </div>
-                    <p v-if="form.errors.fecha_vencimiento_inicial" class="mt-1 text-sm text-red-400">{{ form.errors.fecha_vencimiento_inicial }}</p>
-                    <label v-if="!form.id" class="mt-2 flex items-center gap-2 text-sm"><input v-model="form.crear_en_todas" type="checkbox" class="h-4 w-4 accent-blue-500"> Crear en todas las sucursales (con la existencia indicada en cada una)</label>
+                <h4 class="seccion">Inventario y vencimiento</h4>
+                <AppCheckbox v-model="form.usa_inventario" label="Controlar inventario" />
+                <AppCheckbox v-model="form.usa_vencimiento" label="Rastrear vencimiento (lotes)" class="mt-1" />
+                <div class="grid gap-3 sm:grid-cols-2 mt-2">
+                    <AppField v-if="!form.id" label="Existencia actual (solo al crear)">
+                        <AppInput v-model="form.existencia" type="number" step="any" />
+                    </AppField>
+                    <AppField label="Vencimiento (lote / próximo)" :error="form.errors.fecha_vencimiento_inicial">
+                        <AppInput v-model="form.fecha_vencimiento" type="date" />
+                        <input v-model="form.fecha_vencimiento_inicial" type="hidden">
+                    </AppField>
+                    <AppField label="Stock mínimo"><AppInput v-model="form.minimo" type="number" step="any" min="0" /></AppField>
+                    <AppField label="Stock máximo"><AppInput v-model="form.maximo" type="number" step="any" min="0" /></AppField>
+                </div>
+                <AppCheckbox v-if="!form.id" v-model="form.crear_en_todas" label="Crear en todas las sucursales (con la existencia indicada en cada una)" class="mt-2" />
+            </form>
+            <template #footer>
+                <AppButton variant="ghost" @click="mostrarProducto = false">Cancelar</AppButton>
+                <AppButton type="submit" form="producto-form" :loading="form.processing">Guardar producto</AppButton>
+            </template>
+        </AppModal>
 
-                    <div class="mt-5 flex justify-end gap-2">
-                        <button type="button" class="rounded-lg border border-slate-600 px-4 py-2 text-sm font-bold" @click="mostrarProducto = false">Cancelar</button>
-                        <button type="submit" :disabled="form.processing" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-60">Guardar Producto</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-
-        <!-- Modal importar -->
-        <div v-if="mostrarImportar" class="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/70 p-4" @click.self="mostrarImportar = false">
-            <div class="mt-16 w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-800 p-6 text-slate-100">
-                <h3 class="mb-2 text-lg font-semibold">Importar CSV</h3>
-                <p class="mb-3 text-sm text-slate-400">Formato: <code>codigo_barras,descripcion,precio_costo,precio_venta,precio_mayoreo,stock_inicial</code></p>
-                <form @submit.prevent="importarForm.post('/productos/importar', { forceFormData: true, onSuccess: () => { mostrarImportar = false; importarForm.reset(); } })">
-                    <input type="file" accept=".csv" required :class="inputCls" @change="importarForm.archivo = $event.target.files[0] ?? null">
-                    <div class="mt-4 flex justify-end gap-2">
-                        <a href="/productos/plantilla" class="rounded-lg border border-slate-600 px-4 py-2 text-sm font-bold">⬇ Plantilla</a>
-                        <button type="button" class="rounded-lg border border-slate-600 px-4 py-2 text-sm font-bold" @click="mostrarImportar = false">Cancelar</button>
-                        <button type="submit" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold text-white">Importar</button>
-                    </div>
-                </form>
-            </div>
-        </div>
+        <AppModal v-model="mostrarImportar" title="Importar CSV" size="sm">
+            <p class="muted text-sm">Formato: <code>codigo_barras,descripcion,precio_costo,precio_venta,precio_mayoreo,stock_inicial</code></p>
+            <form id="importar-form" @submit.prevent="importarForm.post('/productos/importar', { forceFormData: true, onSuccess: () => { mostrarImportar = false; importarForm.reset(); } })">
+                <input type="file" accept=".csv" required class="file-input" @change="importarForm.archivo = $event.target.files[0] ?? null">
+            </form>
+            <template #footer>
+                <AppButton as="a" href="/productos/plantilla" variant="secondary" :icon="Download">Plantilla</AppButton>
+                <AppButton variant="ghost" @click="mostrarImportar = false">Cancelar</AppButton>
+                <AppButton type="submit" form="importar-form">Importar</AppButton>
+            </template>
+        </AppModal>
     </div>
 </template>
+
+<style scoped>
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 18px; box-shadow: var(--shadow-sm); }
+.card-head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.card-title { margin: 0 0 10px; font-size: 15px; font-weight: 700; }
+.muted { color: var(--muted); }
+.text-xs { font-size: 12px; }
+.filtro-q { min-width: 240px; flex: 1 1 260px; }
+.filtro-sel { width: 190px; }
+.filtro-mini { width: 110px; }
+.masiva { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 14px; }
+.masiva__form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.check { width: 16px; height: 16px; accent-color: var(--brand); }
+.prod-cell { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.prod-cell__img { width: 36px; height: 36px; border-radius: 8px; object-fit: cover; }
+.prod-cell__name { font-weight: 650; }
+.stock { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.stock__dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.acciones { display: inline-flex; gap: 4px; justify-content: flex-end; }
+.num { font-variant-numeric: tabular-nums; }
+.inline-form { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+.prov-input { width: 150px; }
+.simple-list { list-style: none; margin: 0; padding: 0; }
+.simple-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.simple-list li:last-child { border-bottom: 0; }
+.link-danger { color: var(--danger-text); font-size: 12px; font-weight: 700; background: none; border: 0; cursor: pointer; }
+.seccion { margin: 18px 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.seccion:first-child { margin-top: 0; }
+.sub-card { margin-top: 14px; border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.sub-title { font-size: 13px; font-weight: 700; margin-bottom: 8px; }
+.row-line { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; }
+.file-input { width: 100%; font-size: 13px; color: var(--fg); }
+.file-input::file-selector-button {
+    margin-right: 10px; border: 1px solid var(--line-strong); border-radius: 9px;
+    background: var(--surface); color: var(--fg); padding: 7px 10px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+}
+.preview { max-height: 112px; border-radius: 10px; }
+.stock__dot--off { background: var(--muted); }
+.stock__dot--danger { background: var(--danger); }
+.stock__dot--ok { background: var(--success); }
+</style>
