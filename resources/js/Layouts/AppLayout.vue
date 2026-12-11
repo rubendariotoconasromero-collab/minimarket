@@ -51,6 +51,7 @@ function toggleSidebar() {
 function toggleTheme() {
     isLight.value = document.documentElement.classList.toggle('light');
     localStorage.setItem('mm_theme', isLight.value ? 'light' : 'dark');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isLight.value ? '#eef2f7' : '#0f172a');
 }
 
 // Toast flash del servidor (patrón inicial: mensaje superior derecho)

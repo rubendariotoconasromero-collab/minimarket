@@ -8,7 +8,14 @@
 
 /* Fase 1 (PLAN_MEJORA_UI): único sistema de tokens semánticos.
    Oscuro por defecto; html.light = claro. Los alias --mm-* y --text/--border
-   apuntan a los nuevos mientras dura la migración (se retiran en Fase 8). */
+   apuntan a los nuevos mientras dura la migración (se retiran en Fase 8).
+   Contraste (WCAG AA >= 4.5:1, verificado):
+   - --brand-fg sobre --brand-solid: 5.17 (ambos temas)
+   - --success-fg (blanco) sobre --success-solid: 5.48 · --danger-fg sobre --danger-solid: 4.83
+   - --muted sobre --surface: 5.71 oscuro / 5.44 claro · sobre --bg claro: 4.84 · sobre --surface-2 claro: 4.97
+   - --warning-fg sobre --surface: 8.76 oscuro / 5.02 claro (4.58 sobre --surface-2 claro)
+   Los fondos sólidos de botón son más oscuros que --brand/--success/--danger porque
+   esos se usan como color de TEXTO y ahí sí cumplen sobre las superficies. */
 :root {
     color-scheme: dark;
 
@@ -29,12 +36,18 @@
     --brand-hover: #2563eb;
     --brand-soft: rgba(59, 130, 246, 0.15);
     --brand-fg: #ffffff;
+    --brand-solid: #2563eb;
     --success: #10b981;
     --success-soft: rgba(16, 185, 129, 0.14);
+    --success-solid: #047857;
+    --success-fg: #ffffff;
     --danger: #ef4444;
     --danger-soft: rgba(239, 68, 68, 0.14);
+    --danger-solid: #dc2626;
+    --danger-fg: #ffffff;
     --warning: #f59e0b;
     --warning-soft: rgba(245, 158, 11, 0.16);
+    --warning-fg: #fbbf24;
     --info: #38bdf8;
     --info-soft: rgba(56, 189, 248, 0.14);
 
@@ -71,7 +84,7 @@ html.light {
 
     --fg: #0f172a;
     --fg-2: #334155;
-    --muted: #64748b;
+    --muted: #5b6b80;
 
     --line: #cbd5e1;
     --line-strong: #94a3b8;
@@ -80,13 +93,19 @@ html.light {
     --brand-hover: #1d4ed8;
     --brand-soft: rgba(37, 99, 235, 0.08);
     --brand-fg: #ffffff;
+    --brand-solid: #2563eb;
     --success: #059669;
     --success-soft: rgba(5, 150, 105, 0.1);
+    --success-solid: #047857;
+    --success-fg: #ffffff;
     --danger: #dc2626;
     --danger-soft: rgba(220, 38, 38, 0.08);
+    --danger-solid: #dc2626;
+    --danger-fg: #ffffff;
     --warning: #d97706;
     --warning-soft: rgba(217, 119, 6, 0.12);
-    --info: #0284c7;
+    --warning-fg: #b45309;
+    --info: #0369a1;
     --info-soft: rgba(2, 132, 199, 0.1);
 
     --ring: rgba(37, 99, 235, 0.3);
@@ -95,26 +114,28 @@ html.light {
     --shadow-lg: 0 20px 45px rgba(15, 23, 42, 0.18);
 }
 
-body {
-    background: var(--bg);
-    color: var(--fg);
-}
+@layer base {
+    body {
+        background: var(--bg);
+        color: var(--fg);
+    }
 
-/* Números tabulares para importes/cantidades */
-.num {
-    font-variant-numeric: tabular-nums;
-}
+    /* Números tabulares para importes/cantidades */
+    .num {
+        font-variant-numeric: tabular-nums;
+    }
 
-/* Foco visible global */
-:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 3px var(--ring);
-}
+    /* Foco visible (solo elementos interactivos; :where = especificidad 0, las utilidades ganan) */
+    :where(a, button, [tabindex], summary):focus-visible {
+        outline: none;
+        box-shadow: 0 0 0 3px var(--ring);
+    }
 
-/* Scrollbar discreta */
-::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 8px; }
-::-webkit-scrollbar-track { background: transparent; }
+    /* Scrollbar discreta */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+}
 
 /* Tokens expuestos a Tailwind v4: bg-surface, text-fg, border-line, bg-brand/10… */
 @theme inline {
@@ -132,12 +153,18 @@ body {
     --color-brand-hover: var(--brand-hover);
     --color-brand-soft: var(--brand-soft);
     --color-brand-fg: var(--brand-fg);
+    --color-brand-solid: var(--brand-solid);
     --color-success: var(--success);
     --color-success-soft: var(--success-soft);
+    --color-success-solid: var(--success-solid);
+    --color-success-fg: var(--success-fg);
     --color-danger: var(--danger);
     --color-danger-soft: var(--danger-soft);
+    --color-danger-solid: var(--danger-solid);
+    --color-danger-fg: var(--danger-fg);
     --color-warning: var(--warning);
     --color-warning-soft: var(--warning-soft);
+    --color-warning-fg: var(--warning-fg);
     --color-info: var(--info);
     --color-info-soft: var(--info-soft);
     --radius-card: var(--radius-lg);
