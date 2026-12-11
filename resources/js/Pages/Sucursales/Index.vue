@@ -4,14 +4,24 @@ export default { layout: AppLayout };
 </script>
 
 <script setup>
-import { Link, useForm } from '@inertiajs/vue3';
+import { Link, router, useForm } from '@inertiajs/vue3';
+import { Building2, Pencil, Plus, Power } from 'lucide-vue-next';
 import { ref } from 'vue';
+import AppBadge from '../../Components/ui/AppBadge.vue';
+import AppButton from '../../Components/ui/AppButton.vue';
+import AppField from '../../Components/ui/AppField.vue';
+import AppInput from '../../Components/ui/AppInput.vue';
+import AppModal from '../../Components/ui/AppModal.vue';
+import AppTable from '../../Components/ui/AppTable.vue';
+import PageHeader from '../../Components/ui/PageHeader.vue';
+import { useConfirm } from '../../lib/useConfirm';
 
 const props = defineProps({
     sucursales: { type: Array, required: true },
     sucursalActualId: { type: Number, required: true },
 });
 
+const { confirmar } = useConfirm();
 const mostrandoModal = ref(false);
 const form = useForm({ id: null, nombre: '', direccion: '', telefono: '' });
 
@@ -36,75 +46,77 @@ function guardar() {
         form.post('/sucursales', { onSuccess: () => { mostrandoModal.value = false; } });
     }
 }
+
+async function alternar(s) {
+    const ok = await confirmar({
+        titulo: s.activa ? 'Desactivar sucursal' : 'Activar sucursal',
+        mensaje: `¿${s.activa ? 'Desactivar' : 'Activar'} la sucursal ${s.nombre}?`,
+        textoConfirmar: s.activa ? 'Sí, desactivar' : 'Sí, activar',
+        tono: 'danger',
+    });
+    if (ok) router.post(`/sucursales/${s.id}/toggle`);
+}
+
+const columnas = [
+    { key: 'nombre', label: 'Nombre' }, { key: 'direccion', label: 'Dirección' },
+    { key: 'telefono', label: 'Teléfono' }, { key: 'estado', label: 'Estado' },
+    { key: 'acciones', label: 'Acciones', align: 'right' },
+];
 </script>
 
 <template>
     <div>
-        <div class="mb-5 flex flex-wrap items-center gap-3 rounded-2xl bg-gradient-to-r from-blue-800 via-blue-600 to-blue-500 p-5 text-white">
-            <div>
-                <h1 class="text-xl font-bold uppercase tracking-wide">Sucursales</h1>
-                <p class="text-sm text-blue-100">Administración de sucursales del negocio</p>
-            </div>
-            <button type="button" class="ml-auto rounded-lg bg-white px-4 py-2 text-sm font-bold text-blue-700 hover:bg-blue-50" @click="abrirNueva">
-                + Nueva Sucursal
-            </button>
-        </div>
+        <PageHeader title="Sucursales" subtitle="Administración de sucursales del negocio" :icon="Building2">
+            <template #actions>
+                <AppButton :icon="Plus" @click="abrirNueva">Nueva sucursal</AppButton>
+            </template>
+        </PageHeader>
 
-        <div class="overflow-x-auto rounded-2xl border border-slate-700 bg-white/15">
-            <table class="w-full text-left text-sm">
-                <thead>
-                    <tr class="border-b border-slate-700 text-xs uppercase tracking-wide text-slate-400">
-                        <th class="px-4 py-3">Nombre</th>
-                        <th class="px-4 py-3">Dirección</th>
-                        <th class="px-4 py-3">Teléfono</th>
-                        <th class="px-4 py-3">Estado</th>
-                        <th class="px-4 py-3">Acciones</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="s in props.sucursales" :key="s.id" class="border-b border-slate-700 hover:bg-blue-500/5">
-                        <td class="px-4 py-3 font-semibold">{{ s.nombre }} <span v-if="s.id === props.sucursalActualId" class="ml-1 rounded bg-blue-500 px-2 py-0.5 text-xs text-white">activa</span></td>
-                        <td class="px-4 py-3">{{ s.direccion || '—' }}</td>
-                        <td class="px-4 py-3">{{ s.telefono || '—' }}</td>
-                        <td class="px-4 py-3">
-                            <span class="rounded-full px-2 py-0.5 text-xs font-bold text-white" :class="s.activa ? 'bg-emerald-600' : 'bg-slate-500'">{{ s.activa ? 'Activa' : 'Inactiva' }}</span>
-                        </td>
-                        <td class="space-x-2 px-4 py-3 whitespace-nowrap">
-                            <button type="button" class="rounded-lg border border-slate-600 px-3 py-1.5 text-xs font-bold hover:bg-slate-700" @click="abrirEdicion(s)">✏️ Editar</button>
-                            <Link
-                                v-if="s.id !== props.sucursalActualId"
-                                :href="`/sucursales/${s.id}/toggle`"
-                                method="post"
-                                as="button"
-                                class="rounded-lg border border-slate-600 px-3 py-1.5 text-xs font-bold hover:bg-slate-700"
-                            >
-                                {{ s.activa ? 'Desactivar' : 'Activar' }}
-                            </Link>
-                        </td>
-                    </tr>
-                    <tr v-if="!props.sucursales.length"><td colspan="5" class="px-4 py-8 text-center text-slate-400">Sin sucursales registradas</td></tr>
-                </tbody>
-            </table>
-        </div>
+        <section class="card">
+            <AppTable :columns="columnas" :rows="props.sucursales" empty-title="Sin sucursales registradas">
+                <template #cell-nombre="{ row }">
+                    <b>{{ row.nombre }}</b>
+                    <AppBadge v-if="row.id === props.sucursalActualId" tone="brand" class="ml-2">activa</AppBadge>
+                </template>
+                <template #cell-direccion="{ row }">{{ row.direccion || '—' }}</template>
+                <template #cell-telefono="{ row }">{{ row.telefono || '—' }}</template>
+                <template #cell-estado="{ row }"><AppBadge :tone="row.activa ? 'success' : 'gray'">{{ row.activa ? 'Activa' : 'Inactiva' }}</AppBadge></template>
+                <template #cell-acciones="{ row }">
+                    <span class="acciones">
+                        <AppButton variant="secondary" size="sm" :icon="Pencil" @click="abrirEdicion(row)">Editar</AppButton>
+                        <AppButton
+                            v-if="row.id !== props.sucursalActualId"
+                            variant="secondary" size="sm" :icon="Power" @click="alternar(row)"
+                        >{{ row.activa ? 'Desactivar' : 'Activar' }}</AppButton>
+                    </span>
+                </template>
+            </AppTable>
+        </section>
 
-        <div v-if="mostrandoModal" class="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-slate-950/70 p-4" @click.self="mostrandoModal = false">
-            <div class="mt-10 w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-800 p-6 text-slate-100">
-                <h3 class="mb-4 text-lg font-semibold">{{ form.id ? 'Editar Sucursal' : 'Nueva Sucursal' }}</h3>
-                <form @submit.prevent="guardar">
-                    <label class="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-400">Nombre *</label>
-                    <input v-model="form.nombre" type="text" required class="mb-1 w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 outline-none focus:border-blue-500">
-                    <p v-if="form.errors.nombre" class="mb-2 text-sm text-red-400">{{ form.errors.nombre }}</p>
-                    <label class="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-400">Dirección</label>
-                    <input v-model="form.direccion" type="text" class="mb-3 w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 outline-none focus:border-blue-500">
-                    <label class="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-400">Teléfono</label>
-                    <input v-model="form.telefono" type="text" class="mb-3 w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 outline-none focus:border-blue-500">
-                    <p class="mb-3 text-xs text-slate-400">Al crear se copia la configuración de la sucursal actual y, si está activado en Datos, todo el catálogo con stock 0.</p>
-                    <div class="flex justify-end gap-2">
-                        <button type="button" class="rounded-lg border border-slate-600 px-4 py-2 text-sm font-bold" @click="mostrandoModal = false">Cancelar</button>
-                        <button type="submit" :disabled="form.processing" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-500 disabled:opacity-60">Guardar</button>
-                    </div>
-                </form>
-            </div>
-        </div>
+        <AppModal v-model="mostrandoModal" :title="form.id ? 'Editar sucursal' : 'Nueva sucursal'" size="sm">
+            <form id="sucursal-form" @submit.prevent="guardar">
+                <AppField label="Nombre *" :error="form.errors.nombre" class="mb-3">
+                    <AppInput v-model="form.nombre" type="text" required />
+                </AppField>
+                <AppField label="Dirección" class="mb-3">
+                    <AppInput v-model="form.direccion" type="text" />
+                </AppField>
+                <AppField label="Teléfono" class="mb-3">
+                    <AppInput v-model="form.telefono" type="text" />
+                </AppField>
+                <p class="muted text-xs">Al crear se copia la configuración de la sucursal actual y, si está activado en Datos, todo el catálogo con stock 0.</p>
+            </form>
+            <template #footer>
+                <AppButton variant="ghost" @click="mostrandoModal = false">Cancelar</AppButton>
+                <AppButton type="submit" form="sucursal-form" :loading="form.processing">Guardar</AppButton>
+            </template>
+        </AppModal>
     </div>
 </template>
+
+<style scoped>
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 14px; box-shadow: var(--shadow-sm); }
+.acciones { display: inline-flex; gap: 4px; justify-content: flex-end; flex-wrap: wrap; }
+.muted { color: var(--muted); }
+.text-xs { font-size: 12px; }
+</style>
