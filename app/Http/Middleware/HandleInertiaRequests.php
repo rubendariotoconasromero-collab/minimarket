@@ -53,12 +53,30 @@ class HandleInertiaRequests extends Middleware
                 'permisos' => $permisos,
             ],
             'sucursal' => $sucursal,
+            'negocio' => $this->negocio($configuracion),
             'alertas' => $usuario ? $this->alertasInventario($configuracion->sucursalActualId()) : ['stock_bajo' => 0, 'por_vencer' => 0, 'total' => 0],
             'flash' => [
                 'success' => $request->session()->get('success'),
                 'error' => $request->session()->get('error'),
             ],
         ]);
+    }
+
+    /** Nombre y logo configurados; en el login se usa la primera sucursal activa. */
+    private function negocio(ConfiguracionService $configuracion): array
+    {
+        try {
+            $sucursalId = $configuracion->sucursalActualId();
+            $nombre = trim((string) $configuracion->get('nombre_negocio', 'Minimarket POS', $sucursalId));
+            $logo = trim((string) $configuracion->get('ticket_logo', '', $sucursalId));
+
+            return [
+                'nombre' => $nombre !== '' ? $nombre : 'Minimarket POS',
+                'logo' => $logo,
+            ];
+        } catch (\Throwable) {
+            return ['nombre' => 'Minimarket POS', 'logo' => ''];
+        }
     }
 
     /** Conteos para la campana de alertas del topbar (0 si la BD aún no está lista). */

@@ -1,13 +1,14 @@
 <script setup>
-import { useForm, usePage } from '@inertiajs/vue3';
+import { Head, useForm, usePage } from '@inertiajs/vue3';
 import { Eye, EyeOff, ShoppingCart } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import AppButton from '../../Components/ui/AppButton.vue';
 import AppCard from '../../Components/ui/AppCard.vue';
 import AppField from '../../Components/ui/AppField.vue';
 import AppInput from '../../Components/ui/AppInput.vue';
 
 const page = usePage();
+const negocio = computed(() => page.props.negocio ?? { nombre: 'Minimarket POS', logo: '' });
 const form = useForm({
     usuario: '',
     contrasena: '',
@@ -23,10 +24,14 @@ function submit() {
 
 <template>
     <div class="login-shell">
+        <Head :title="`Iniciar sesión · ${negocio.nombre}`" />
         <div class="login-box">
             <div class="login-brand">
-                <span class="login-brand__icon"><ShoppingCart :size="30" /></span>
-                <h1 class="login-brand__title">Minimarket POS</h1>
+                <span class="login-brand__icon">
+                    <img v-if="negocio.logo" :src="negocio.logo" alt="" class="login-brand__logo">
+                    <ShoppingCart v-else :size="30" />
+                </span>
+                <h1 class="login-brand__title">{{ negocio.nombre }}</h1>
                 <p class="login-brand__sub">Sistema de punto de venta</p>
             </div>
 
@@ -80,7 +85,7 @@ function submit() {
                 </p>
             </AppCard>
 
-            <p class="login-foot">Minimarket POS v1.0 — Sistema local</p>
+            <p class="login-foot">{{ negocio.nombre }} v1.0 — Sistema local</p>
         </div>
     </div>
 </template>
@@ -103,6 +108,7 @@ function submit() {
     display: flex; align-items: center; justify-content: center;
     box-shadow: var(--shadow-lg);
 }
+.login-brand__logo { width: 42px; height: 42px; object-fit: contain; }
 .login-brand__title { margin: 0; font-size: 28px; font-weight: 750; letter-spacing: -0.02em; }
 .login-brand__sub { margin: 5px 0 0; font-size: 13.5px; color: var(--muted); }
 .login-card { padding: 28px; }

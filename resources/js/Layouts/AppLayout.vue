@@ -1,5 +1,5 @@
 <script setup>
-import { Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import {
     ArrowRightLeft, BarChart3, Barcode, Bell, Boxes, Building2, ClipboardCheck, CloudOff,
     CreditCard, FileText, LayoutDashboard, Lock, LogOut, Menu, MonitorSmartphone, Moon,
@@ -19,6 +19,7 @@ const page = usePage();
 const user = computed(() => page.props.auth?.user);
 const permisos = computed(() => page.props.auth?.permisos ?? []);
 const sucursal = computed(() => page.props.sucursal);
+const negocio = computed(() => page.props.negocio ?? { nombre: 'Minimarket POS', logo: '' });
 const alertas = computed(() => page.props.alertas ?? { stock_bajo: 0, por_vencer: 0, total: 0 });
 
 const collapsed = ref(localStorage.getItem('mm_sidebar') === '1');
@@ -95,7 +96,8 @@ function esActivo(href) {
 }
 
 const itemActual = computed(() => itemsVisibles.value.find((i) => esActivo(i.href)));
-const tituloPagina = computed(() => itemActual.value?.label ?? 'Minimarket POS');
+const tituloPagina = computed(() => itemActual.value?.label ?? negocio.value.nombre);
+const tituloDocumento = computed(() => (itemActual.value ? `${tituloPagina.value} · ${negocio.value.nombre}` : negocio.value.nombre));
 const grupoPagina = computed(() => itemActual.value?.grupo ?? 'Sistema');
 
 // En móvil el cajón siempre muestra etiquetas; en escritorio respeta el contraído.
@@ -214,6 +216,7 @@ onBeforeUnmount(() => {
 
 <template>
     <div class="layout">
+        <Head :title="tituloDocumento" />
         <aside
             class="sidebar"
             :class="{ collapsed, 'sidebar--open': mobileOpen }"
@@ -221,9 +224,12 @@ onBeforeUnmount(() => {
             aria-label="Navegación principal"
         >
             <div class="brand">
-                <span class="brand-icon" aria-hidden="true"><ShoppingCart :size="20" /></span>
+                <span class="brand-icon" aria-hidden="true">
+                    <img v-if="negocio.logo" :src="negocio.logo" alt="" class="brand-logo">
+                    <ShoppingCart v-else :size="20" />
+                </span>
                 <span v-if="!compacto" class="brand-text">
-                    <span class="brand-name">Minimarket POS</span>
+                    <span class="brand-name">{{ negocio.nombre }}</span>
                     <span class="brand-sub">Sistema de ventas</span>
                 </span>
                 <button v-if="esMovil" ref="closeBtn" type="button" class="brand-close" aria-label="Cerrar menú" @click="cerrarDrawer()">
@@ -399,6 +405,7 @@ onBeforeUnmount(() => {
     background: var(--brand-solid); color: var(--brand-fg);
     display: flex; align-items: center; justify-content: center;
 }
+.brand-logo { width: 24px; height: 24px; object-fit: contain; }
 .brand-text { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
 .brand-name { font-size: 15px; font-weight: 700; color: var(--fg); }
 .brand-sub { font-size: 11px; color: var(--muted); }

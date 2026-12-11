@@ -89,6 +89,18 @@ class ConfigSucursalesTest extends TestCase
             );
     }
 
+    public function test_prop_negocio_existe_con_y_sin_sesion(): void
+    {
+        $this->get('/login')->assertInertia(fn (Assert $page) => $page
+            ->component('Auth/Login')
+            ->has('negocio.nombre')
+            ->has('negocio.logo'));
+
+        $this->comoAdmin()->get('/dashboard')->assertInertia(fn (Assert $page) => $page
+            ->where('negocio.nombre', 'Minimarket Test')
+            ->where('negocio.logo', ''));
+    }
+
     public function test_guardar_configuracion_general_actualiza_claves(): void
     {
         $this->comoAdmin()->put('/configuracion/general', [
