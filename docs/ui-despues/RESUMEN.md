@@ -58,6 +58,31 @@ Rama: `mejora-ui`. Sin cambios de lógica de negocio, rutas, props de Inertia ni
 - El cierre ahora envía el efectivo contado (`efectivoReal`) al backend y muestra el error de validación bajo el campo “Efectivo real (contado)”.
 - Cubierto por `tests/Feature/CierreCajaTest.php`: cierre con efectivo válido y rechazo sin `efectivo_real`.
 
+### Buscadores (live search)
+
+- `lib/useBusquedaEnVivo.js` centraliza debounce cancelable, secuencia de respuestas, estados `cargando`/`buscado` y cierre al limpiar.
+- `AppCombobox` incorpora búsqueda remota con `:search`, cierre por Escape/clic fuera/Tab/elegir, navegación ↑/↓/Home/End y `clearOnSelect`/`keepFocus`.
+- Migrados los 10 buscadores: Ventas, POS (cliente), Cotizaciones (producto y cliente), Compras (`ItemsCompraModal`), Ajustes, Traslados, Bajas (comercial y modal) y Etiquetas.
+- Las funciones `:search` son solo de búsqueda; las acciones (agregar, asignar, toasts) viven en `@select`/`@submit-query`.
+- El Enter del lector cancela el debounce pendiente; la balanza ya no se ejecuta durante la búsqueda y no puede duplicar el agregado.
+- Regla `lint:ui` nueva contra `mostrarResultados` y clases `resultados`/`search-results`/`cliente-results`.
+- Tests: **39 Vitest** (composable, combobox, doble agregado) y **80 PHPUnit**.
+
+Pruebas manuales de buscadores:
+
+1. Ventas al entrar: sin lista abierta; el foco está en el buscador.
+2. Ventas: escribir “a” → lista; Escape, clic en el ticket y Tab cierran a la primera.
+3. Ventas: escanear 3 productos seguidos → se agregan y la lista no queda abierta.
+4. Ventas: “ar”, ↓, Enter → agrega el resultado marcado.
+5. Ventas: código de balanza → agrega una sola vez y sin lista.
+6. POS: buscar cliente, cerrar fuera y elegir uno.
+7. Cotizaciones: producto agrega; cliente registrado o texto libre.
+8. Compras → Nueva orden: Escape cierra solo la lista; el segundo Escape cierra el modal.
+9. Ajustes: clic en el buscador vacío no abre nada; Enter agrega el primero.
+10. Traslados, Bajas (comercial y modal) y Etiquetas: buscar, elegir y cerrar fuera.
+11. Móvil 390 px: tocar fuera cierra la lista.
+12. Tema claro/oscuro: la lista se ve correctamente en ambos.
+
 ---
 
 ## Pruebas manuales sugeridas

@@ -42,7 +42,23 @@ const activo = ref(false);
 const radio = ref('b');
 const select = ref('uno');
 const combo = ref('uno');
+const comboRemoto = ref('');
 const busqueda = ref('');
+const resultadosRemotosBase = [
+    { id: 1, label: 'Arroz 1 kg', detalle: '775000000001 · Bs 7,50' },
+    { id: 2, label: 'Aceite 900 ml', detalle: '775000000002 · Bs 11,00' },
+    { id: 3, label: 'Leche 1 L', detalle: '775000000004 · Bs 6,50' },
+];
+
+async function buscarRemoto(texto) {
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    const q = String(texto ?? '').trim().toLowerCase();
+    return resultadosRemotosBase.filter((o) => o.label.toLowerCase().includes(q));
+}
+
+function seleccionarRemoto(op) {
+    comboRemoto.value = op.label;
+}
 const modalAbierto = ref(false);
 const tab = ref('resumen');
 const ui = useUiStore();
@@ -161,6 +177,18 @@ async function probarConfirm() {
                         <template #prefix><Search :size="16" /></template>
                     </AppCombobox>
                 </AppField>
+                <AppField label="Búsqueda remota simulada" hint="Escribe «ar» o «le»; espera 450 ms">
+                    <AppCombobox :search="buscarRemoto" placeholder="Buscar en el servidor…" @select="seleccionarRemoto">
+                        <template #prefix><Search :size="16" /></template>
+                        <template #option="{ option }">
+                            <span class="resultado__info">
+                                <b>{{ option.label }}</b>
+                                <span class="text-sm" style="color: var(--muted)">{{ option.detalle }}</span>
+                            </span>
+                        </template>
+                    </AppCombobox>
+                </AppField>
+                <p v-if="comboRemoto" class="text-sm" style="color: var(--muted)">Elegido: <b>{{ comboRemoto }}</b></p>
                 <AppDropdown :items="[{ label: 'Exportar', icon: Download }, { label: 'Eliminar', icon: Trash2, danger: true }]">
                     <template #trigger="{ toggle }">
                         <AppButton variant="secondary" @click="toggle">Acciones <ChevronDown :size="16" /></AppButton>

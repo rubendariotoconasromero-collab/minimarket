@@ -192,6 +192,28 @@ describe('AppCombobox live search', () => {
         expect(elegidos).toEqual([]);
     });
 
+    it('en remoto, clearOnSelect=false deja escrito el nombre elegido', async () => {
+        vi.useFakeTimers();
+        montar(AppCombobox, {
+            search: async () => [{ id: 1, label: 'Arroz 1 kg' }],
+            clearOnSelect: false,
+        });
+        await nextTick();
+
+        const input = document.querySelector('input');
+        escribir(input, 'arr');
+        await vi.advanceTimersByTimeAsync(220);
+        await nextTick();
+
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        await nextTick();
+        await nextTick();
+
+        expect(input.value).toBe('Arroz 1 kg');
+        expect(document.querySelector('[role="listbox"]')).toBeNull();
+    });
+
     it('clearOnSelect=false conserva el texto elegido', async () => {
         const elegidos = [];
         montar(AppCombobox, {
