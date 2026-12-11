@@ -1,66 +1,102 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Minimarket POS
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Sistema de punto de venta para minimarket (Laravel 12 + Inertia + Vue 3 + MySQL).
 
-## About Laravel
+## Requisitos
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- PHP 8.2+ con extensiones habituales de Laravel.
+- Composer.
+- Node.js 20+ y npm.
+- MySQL/MariaDB (Laragon en Windows).
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Desarrollo
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+1. Crear la base de datos:
 
-## Learning Laravel
+   ```sql
+   CREATE DATABASE minimarket_laravel CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   ```
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+2. Preparar el entorno (PowerShell/CMD):
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+   ```bat
+   copy .env.example .env
+   composer install
+   php artisan key:generate
+   ```
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+   En bash: `cp .env.example .env`.
 
-## Laravel Sponsors
+3. Revisar en `.env` la conexión MySQL y dejar `CARGA_INICIAL=desarrollo`. Después:
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+   ```bat
+   php artisan migrate --seed
+   php artisan storage:link
+   npm install
+   npm run build
+   php artisan serve --port=8000
+   ```
 
-### Premium Partners
+4. Abrir `http://127.0.0.1:8000`. Credenciales demo: `demo/demo`, `admin/admin`, cajeros `elias/elias` y `roger/roger`. El PIN administrativo demo es `1234`.
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[WebReinvent](https://webreinvent.com/)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Jump24](https://jump24.co.uk)**
-- **[Redberry](https://redberry.international/laravel/)**
-- **[Active Logic](https://activelogic.com)**
-- **[byte5](https://byte5.de)**
-- **[OP.GG](https://op.gg)**
+`php artisan migrate --seed` carga los datos de prueba. También se puede ejecutar solo con `php artisan db:seed` o `php artisan db:seed --class=DemoSeeder`.
 
-## Contributing
+## Producción (negocio nuevo)
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+1. Crear la base:
 
-## Code of Conduct
+   ```sql
+   CREATE DATABASE minimarket_laravel CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   ```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+2. Copiar `.env.example` a `.env` y configurar:
+   - `APP_ENV=production`
+   - `APP_DEBUG=false`
+   - `APP_URL` con la dirección real.
+   - Conexión MySQL.
+   - `CARGA_INICIAL=produccion`.
+   - `NEGOCIO_NOMBRE`, `NEGOCIO_NIT`, `NEGOCIO_DIRECCION`, `NEGOCIO_TELEFONO`, `SUCURSAL_NOMBRE`.
+   - `ADMIN_NOMBRE`, `ADMIN_USUARIO` y `ADMIN_PASSWORD` (mínimo 8 caracteres, no obvia).
+   - `PIN_ADMINISTRATIVO` (4 a 6 dígitos, no `1234` ni similares).
+   - `FONDO_INICIAL_CAJA`.
 
-## Security Vulnerabilities
+3. Instalar:
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+   ```bat
+   composer install
+   php artisan key:generate
+   php artisan migrate --seed --force
+   php artisan storage:link
+   npm ci
+   npm run build
+   php artisan config:cache
+   ```
 
-## License
+4. **Borrar `ADMIN_PASSWORD` y `PIN_ADMINISTRATIVO` del `.env`** después de la instalación. El sistema no los vuelve a leer.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+5. Entrar con el admin creado y cargar los productos desde **Productos → Importar** (plantilla CSV). Activar báscula y pagos QR desde Configuración si corresponde.
+
+La carga de producción no borra ni sobrescribe datos: si ya existe una sucursal, un usuario o una clave de configuración, la conserva y solo completa lo que falta.
+
+## Respaldos
+
+Crear el respaldo con `--result-file` (no usar `>` en PowerShell: guarda en UTF-16 y daña los acentos):
+
+```bat
+mysqldump -u root --default-character-set=utf8mb4 --result-file=storage\app\private\backups\respaldo.sql minimarket_laravel
+```
+
+Restaurar:
+
+```bat
+mysql -u root --default-character-set=utf8mb4 minimarket_laravel -e "source storage/app/private/backups/respaldo.sql"
+```
+
+## Verificación
+
+```bat
+npm run lint:ui
+npm run build
+npm test
+php artisan test
+```
