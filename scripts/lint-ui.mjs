@@ -24,11 +24,11 @@ const rules = [
     },
 ];
 
-function walk(dir, files = []) {
+function walk(dir, files = [], extension = '.vue') {
     for (const entry of readdirSync(dir)) {
         const full = join(dir, entry);
-        if (statSync(full).isDirectory()) walk(full, files);
-        else if (entry.endsWith('.vue')) files.push(full);
+        if (statSync(full).isDirectory()) walk(full, files, extension);
+        else if (entry.endsWith(extension)) files.push(full);
     }
     return files;
 }
@@ -127,6 +127,16 @@ const files = scanDirs.flatMap((dir) => {
     }
 });
 
+// En stores/lib solo se vigilan los diálogos nativos (confirm/alert/prompt).
+for (const dir of ['stores', 'lib']) {
+    const full = join(root, dir);
+    try {
+        files.push(...walk(full, [], '.js'));
+    } catch {
+        // La carpeta puede no existir en instalaciones parciales.
+    }
+}
+
 const errores = [];
 let revisados = 0;
 
@@ -134,10 +144,11 @@ for (const file of files) {
     const path = relativePath(file);
     if (excludedPrefixes.some((prefix) => path.startsWith(prefix))) continue;
 
+    const esScript = file.endsWith('.js');
     revisados += 1;
     const lines = readFileSync(file, 'utf8').split('\n');
-    const permitidas = lineasDeImpresion(lines);
-    const plantilla = lineasDePlantilla(lines);
+    const permitidas = esScript ? new Set() : lineasDeImpresion(lines);
+    const plantilla = esScript ? new Set() : lineasDePlantilla(lines);
     const esAppLayout = path === 'Layouts/AppLayout.vue';
 
     lines.forEach((raw, index) => {
@@ -146,12 +157,13 @@ for (const file of files) {
         const allowPrint = permitidas.has(n);
         const allowThemeColor = esAppLayout && line.includes('meta[name="theme-color"]');
 
-        if (!allowPrint && plantilla.has(n) && /\bwindow\./.test(line)) {
+        if (!esScript && !allowPrint && plantilla.has(n) && /\bwindow\./.test(line)) {
             errores.push({ path, line: n, rule: 'window en plantilla', detalle: line.trim().slice(0, 120) });
         }
 
         for (const rule of rules) {
             if (allowPrint) continue;
+            if (esScript && !['confirm/alert nativo', 'prompt nativo'].includes(rule.name)) continue;
             if (allowThemeColor && rule.name === 'color hex') continue;
             if (allowThemeColor && rule.name === 'paleta fija') continue;
 

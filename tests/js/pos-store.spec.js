@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePosStore } from '../../resources/js/stores/pos';
+import { useUiStore } from '../../resources/js/stores/ui';
 
 const productoUnidad = {
     id: 1, descripcion: 'Arroz 1kg', codigo_barras: '7751', tipo_venta: 'unidad',
@@ -40,9 +41,14 @@ describe('POS store', () => {
     });
 
     it('respeta el stock disponible', () => {
+        const ui = useUiStore();
         pos.seleccionarProducto(productoUnidad);
         pos.fijarCantidad(0, 11); // solo hay 10: debe rechazar
         expect(pos.ticket.items[0].cantidad).toBe(1);
+        expect(window.alert).not.toHaveBeenCalled();
+        expect(ui.toasts).toHaveLength(1);
+        expect(ui.toasts[0].tipo).toBe('warning');
+        expect(ui.toasts[0].mensaje).toContain('No hay stock suficiente');
         pos.fijarCantidad(0, 5);
         expect(pos.ticket.items[0].cantidad).toBe(5);
     });

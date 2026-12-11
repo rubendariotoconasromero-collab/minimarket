@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { apiGet, apiPost, buscarProductos } from '../lib/api';
 import { LocalDB } from '../lib/db';
+import { useUiStore } from './ui';
 
 const STORAGE_KEY = 'mm_pos_tickets_v1';
 
@@ -104,7 +105,7 @@ export const usePosStore = defineStore('pos', () => {
     function validarStock(item, nuevaCant) {
         if (!item.usa_inventario || config.value.permitir_sin_stock) return true;
         if (typeof item.existencia === 'number' && nuevaCant > item.existencia) {
-            alert(`No hay stock suficiente de "${item.descripcion}" (disp. ${item.existencia})`);
+            useUiStore().warning(`No hay stock suficiente de "${item.descripcion}" (disp. ${item.existencia})`);
             return false;
         }
         return true;
