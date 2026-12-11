@@ -4,9 +4,22 @@ export default { layout: AppLayout };
 </script>
 
 <script setup>
-import { Link, useForm } from '@inertiajs/vue3';
+import { Link, router, useForm } from '@inertiajs/vue3';
+import { ArrowRightLeft, Check, Minus, Plus, Search, Trash2 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
+import AppBadge from '../../Components/ui/AppBadge.vue';
+import AppButton from '../../Components/ui/AppButton.vue';
+import AppCheckbox from '../../Components/ui/AppCheckbox.vue';
+import AppField from '../../Components/ui/AppField.vue';
+import AppInput from '../../Components/ui/AppInput.vue';
+import AppModal from '../../Components/ui/AppModal.vue';
+import AppSelect from '../../Components/ui/AppSelect.vue';
+import AppTable from '../../Components/ui/AppTable.vue';
+import AppTabs from '../../Components/ui/AppTabs.vue';
+import PageHeader from '../../Components/ui/PageHeader.vue';
+import StatusBadge from '../../Components/ui/StatusBadge.vue';
 import { apiGet, buscarProductos } from '../../lib/api';
+import { useConfirm } from '../../lib/useConfirm';
 
 const props = defineProps({
     tab: { type: String, default: 'nuevo' },
@@ -15,9 +28,8 @@ const props = defineProps({
     sucursalActualId: { type: Number, required: true },
 });
 
-const inputCls = 'w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 text-slate-100 outline-none focus:border-blue-500';
-const lblCls = 'mb-1 block text-xs font-bold uppercase tracking-wide text-slate-400';
 const fmtCant = (n) => String(Number(n || 0));
+const { confirmar } = useConfirm();
 
 // Nuevo traslado
 const form = useForm({
@@ -76,150 +88,197 @@ async function abrirRecepcion(id) {
 function confirmarRecepcion() {
     recForm.post(`/traslados/${recForm._id}/recibir`, { preserveScroll: true, onSuccess: () => { mostrarRecepcion.value = false; } });
 }
+async function cancelarTraslado(id) {
+    const ok = await confirmar({ titulo: 'Cancelar traslado', mensaje: '¿Cancelar este traslado?', textoConfirmar: 'Sí, cancelar', tono: 'danger' });
+    if (ok) router.post(`/traslados/${id}/cancelar`);
+}
+
+const tabs = [
+    { value: 'nuevo', label: 'Nuevo traslado', href: '/traslados?tab=nuevo' },
+    { value: 'historial', label: 'Historial', href: '/traslados?tab=historial' },
+];
+
+const columnasItems = [
+    { key: 'producto', label: 'Producto' },
+    { key: 'cantidad', label: 'Cantidad' },
+    { key: 'acciones', label: '', align: 'right' },
+];
+const columnasHist = [
+    { key: 'folio', label: 'Folio / fecha' }, { key: 'ruta', label: 'Ruta' },
+    { key: 'comentarios', label: 'Comentarios' }, { key: 'cantidades', label: 'Env./rec.' },
+    { key: 'estado', label: 'Estado' }, { key: 'usuario', label: 'Responsable' },
+    { key: 'acciones', label: 'Acciones', align: 'right' },
+];
+const columnasDetalle = [
+    { key: 'producto', label: 'Producto' }, { key: 'enviada', label: 'Cant. enviada', align: 'right' },
+    { key: 'recibida', label: 'Recibida', align: 'right' }, { key: 'perdida', label: 'Pérdida', align: 'right' },
+];
+const columnasRec = [
+    { key: 'producto', label: 'Producto' }, { key: 'enviado', label: 'Enviado', align: 'right' },
+    { key: 'recibido', label: 'Recibido (real)' },
+];
 </script>
 
 <template>
     <div>
-        <div class="mb-5 rounded-2xl bg-gradient-to-r from-blue-800 via-blue-600 to-blue-500 p-5 text-white">
-            <h1 class="text-xl font-bold uppercase tracking-wide">Traslados</h1>
-            <p class="text-sm text-blue-100">Movimientos de stock entre sucursales (lotes con su vencimiento)</p>
-        </div>
+        <PageHeader title="Traslados" subtitle="Movimientos de stock entre sucursales (lotes con su vencimiento)" :icon="ArrowRightLeft" />
 
-        <div class="mb-4 flex gap-2">
-            <Link href="/traslados?tab=nuevo" class="rounded-xl border border-slate-600 px-4 py-2 text-sm font-bold" :class="props.tab === 'nuevo' ? 'bg-blue-600 text-white' : 'text-slate-300'">+ Nuevo Traslado</Link>
-            <Link href="/traslados?tab=historial" class="rounded-xl border border-slate-600 px-4 py-2 text-sm font-bold" :class="props.tab === 'historial' ? 'bg-blue-600 text-white' : 'text-slate-300'">Historial</Link>
-        </div>
+        <AppTabs mode="url" :model-value="props.tab" :tabs="tabs" />
 
         <template v-if="props.tab === 'nuevo'">
-            <form @submit.prevent="guardar" class="rounded-2xl border border-slate-700 bg-white/15 p-5">
+            <form class="card" @submit.prevent="guardar">
                 <div class="grid gap-3 sm:grid-cols-2">
-                    <div><label :class="lblCls">Sucursal Origen</label><input type="text" :value="props.destinos.length ? 'Esta sucursal' : 'Esta sucursal'" disabled :class="inputCls"></div>
-                    <div><label :class="lblCls">Sucursal Destino</label>
-                        <select v-model="form.sucursal_destino_id" required :class="inputCls">
-                            <option value="">Seleccionar Sucursal…</option>
+                    <AppField label="Sucursal origen">
+                        <AppInput type="text" value="Esta sucursal" disabled />
+                    </AppField>
+                    <AppField label="Sucursal destino" :error="form.errors.sucursal_destino_id">
+                        <AppSelect v-model="form.sucursal_destino_id" required>
+                            <option value="">Seleccionar sucursal…</option>
                             <option v-for="d in props.destinos" :key="d.id" :value="d.id">{{ d.nombre }}</option>
-                        </select>
-                        <p v-if="form.errors.sucursal_destino_id" class="mt-1 text-sm text-red-400">{{ form.errors.sucursal_destino_id }}</p>
+                        </AppSelect>
+                    </AppField>
+                </div>
+
+                <div class="opciones">
+                    <AppCheckbox v-model="form.enviar_ahora" label="Enviar inmediatamente — deduce stock del origen al guardar (FEFO por lotes)" />
+                    <AppCheckbox v-model="form.auto_recibir" label="Traslado directo (auto-recibir) — aumenta stock en destino conservando lotes" />
+                </div>
+
+                <div class="buscador">
+                    <AppField label="Agregar productos">
+                        <AppInput v-model="buscar" type="text" placeholder="Buscar producto…" autocomplete="off" @input="onEscribir">
+                            <template #prefix><Search :size="16" /></template>
+                        </AppInput>
+                    </AppField>
+                    <div v-if="mostrarResultados" class="resultados">
+                        <button v-for="p in resultados" :key="p.id" type="button" class="resultado" @click="agregar(p)">
+                            <b>{{ p.descripcion }}</b>
+                            <span class="muted text-xs">{{ p.codigo_barras || '' }} · Stock origen: {{ p.existencia }}</span>
+                        </button>
+                        <p v-if="!resultados.length" class="vacio">Sin resultados</p>
                     </div>
                 </div>
 
-                <label class="mt-3 flex items-center justify-between gap-4 border-b border-slate-700 py-2.5">
-                    <span><b>Enviar inmediatamente</b><br><span class="text-sm text-slate-400">Deduce stock del origen al guardar (FEFO por lotes)</span></span>
-                    <input v-model="form.enviar_ahora" type="checkbox" class="h-5 w-5 accent-emerald-500">
-                </label>
-                <label class="flex items-center justify-between gap-4 border-b border-slate-700 py-2.5">
-                    <span><b>Traslado Directo (Auto-recibir)</b><br><span class="text-sm text-slate-400">Aumenta stock en destino automáticamente, conservando lotes</span></span>
-                    <input v-model="form.auto_recibir" type="checkbox" class="h-5 w-5 accent-emerald-500">
-                </label>
+                <AppTable :columns="columnasItems" :rows="items" dense empty-title="No has agregado productos al traslado">
+                    <template #cell-producto="{ row }">
+                        <b>{{ row.descripcion }}</b><br>
+                        <span class="muted text-xs">{{ row.codigo_barras || '' }} · Stock origen: {{ row.existencia ?? 0 }}</span>
+                    </template>
+                    <template #cell-cantidad="{ row }">
+                        <span class="qty">
+                            <AppButton variant="secondary" size="sm" icon-only :icon="Minus" aria-label="Disminuir cantidad" @click="cambiarCant(items.indexOf(row), -1)" />
+                            <AppInput v-model="row.cantidad" type="number" step="any" min="0" class="qty__input" :aria-label="`Cantidad de ${row.descripcion}`" />
+                            <AppButton variant="secondary" size="sm" icon-only :icon="Plus" aria-label="Aumentar cantidad" @click="cambiarCant(items.indexOf(row), 1)" />
+                        </span>
+                    </template>
+                    <template #cell-acciones="{ row }">
+                        <AppButton variant="danger" size="sm" icon-only :icon="Trash2" aria-label="Quitar producto" @click="items.splice(items.indexOf(row), 1)" />
+                    </template>
+                </AppTable>
 
-                <div class="relative mt-4 max-w-xl">
-                    <label :class="lblCls">Agregar Productos</label>
-                    <input v-model="buscar" type="text" placeholder="Buscar producto…" :class="inputCls" autocomplete="off" @input="onEscribir">
-                    <div v-if="mostrarResultados" class="absolute left-0 right-0 top-full z-30 mt-1 max-h-64 overflow-auto rounded-xl border border-slate-600 bg-slate-900 shadow-2xl">
-                        <div v-for="p in resultados" :key="p.id" class="cursor-pointer border-b border-slate-700 px-3 py-2 hover:bg-blue-500/10" @click="agregar(p)">
-                            <b>{{ p.descripcion }}</b> <span class="text-xs text-slate-400">{{ p.codigo_barras || '' }} · Stock origen: {{ p.existencia }}</span>
-                        </div>
-                        <div v-if="!resultados.length" class="px-3 py-3 text-slate-400">Sin resultados</div>
-                    </div>
-                </div>
+                <p class="muted text-sm mt-2">Total: <b class="text-fg">{{ totalUnidades }} unidades</b></p>
+                <p v-if="form.errors.items_json" class="error-text">{{ form.errors.items_json }}</p>
 
-                <div class="mt-3 overflow-x-auto">
-                    <table class="w-full text-left text-sm">
-                        <thead><tr class="border-b border-slate-700 text-xs uppercase text-slate-400"><th class="px-2 py-2">Producto</th><th class="px-2 py-2">Cantidad</th><th class="px-2 py-2"></th></tr></thead>
-                        <tbody>
-                            <tr v-for="(it, i) in items" :key="i" class="border-b border-slate-700">
-                                <td class="px-2 py-2"><b>{{ it.descripcion }}</b><br><span class="text-xs text-slate-400">{{ it.codigo_barras || '' }} · Stock origen: {{ it.existencia ?? 0 }}</span></td>
-                                <td class="px-2 py-2 whitespace-nowrap">
-                                    <span class="inline-flex items-center gap-1">
-                                        <button type="button" class="rounded-lg border border-slate-600 px-2 py-1 font-bold" @click="cambiarCant(i, -1)">−</button>
-                                        <input v-model="it.cantidad" type="number" step="any" min="0" class="w-20 rounded-lg border border-slate-600 bg-slate-900 px-1 py-1 text-center">
-                                        <button type="button" class="rounded-lg border border-slate-600 px-2 py-1 font-bold" @click="cambiarCant(i, 1)">+</button>
-                                    </span>
-                                </td>
-                                <td class="px-2 py-2"><button type="button" class="rounded-lg bg-red-600 px-2 py-1 text-xs font-bold text-white" @click="items.splice(i, 1)">✕</button></td>
-                            </tr>
-                            <tr v-if="!items.length"><td colspan="3" class="px-2 py-6 text-center text-slate-400">No has agregado productos al traslado</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-                <p class="mt-2 text-sm text-slate-400">Total: <b class="text-slate-100">{{ totalUnidades }} unidades</b></p>
-                <p v-if="form.errors.items_json" class="mt-1 text-sm text-red-400">{{ form.errors.items_json }}</p>
-
-                <div class="mt-3"><label :class="lblCls">Comentarios / Observaciones</label><input v-model="form.comentarios" type="text" placeholder="Sin comentarios" :class="inputCls"></div>
-                <button type="submit" :disabled="form.processing || !items.length" class="mt-4 rounded-xl bg-blue-600 px-5 py-2.5 font-bold text-white disabled:opacity-50">GUARDAR TRASLADO</button>
+                <AppField label="Comentarios / observaciones" class="mt-3 max-w-xl">
+                    <AppInput v-model="form.comentarios" type="text" placeholder="Sin comentarios" />
+                </AppField>
+                <AppButton type="submit" class="mt-4" :disabled="!items.length" :loading="form.processing">Guardar traslado</AppButton>
             </form>
         </template>
 
         <template v-else>
-            <div class="overflow-x-auto rounded-2xl border border-slate-700 bg-slate-800">
-                <div class="flex items-center gap-2 p-4 pb-0">
-                    <h3 class="font-semibold">Historial</h3><span class="flex-1"></span>
-                    <Link href="/traslados?tab=nuevo" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white">+ Nuevo Traslado</Link>
+            <section class="card">
+                <div class="card-head">
+                    <h3 class="card-title">Historial</h3>
+                    <AppButton as="link" href="/traslados?tab=nuevo" variant="success" size="sm" :icon="Plus">Nuevo traslado</AppButton>
                 </div>
-                <table class="w-full text-left text-sm">
-                    <thead><tr class="border-b border-slate-700 text-xs uppercase text-slate-400"><th class="px-3 py-2">Folio / Fecha</th><th class="px-3 py-2">Ruta</th><th class="px-3 py-2">Comentarios</th><th class="px-3 py-2">Env./Rec.</th><th class="px-3 py-2">Estado</th><th class="px-3 py-2">Responsable</th><th class="px-3 py-2">Acciones</th></tr></thead>
-                    <tbody>
-                        <tr v-for="t in props.historial" :key="t.id" class="border-b border-slate-700 hover:bg-blue-500/5">
-                            <td class="px-3 py-2"><b>{{ t.folio || ('TR-' + t.id) }}</b><br><span class="text-xs text-slate-400">{{ new Date(t.created_at).toLocaleString('es-BO') }}</span></td>
-                            <td class="px-3 py-2">{{ t.origen }} → {{ t.destino }}</td>
-                            <td class="px-3 py-2">{{ t.comentarios || 'Sin comentarios' }}</td>
-                            <td class="px-3 py-2">{{ fmtCant(t.cant_env) }} / {{ fmtCant(t.cant_rec) }}</td>
-                            <td class="px-3 py-2"><span class="rounded-full px-2 py-0.5 text-xs font-bold text-white" :class="t.estado === 'recibido' ? 'bg-emerald-600' : t.estado === 'enviado' ? 'bg-amber-500 text-slate-900' : 'bg-slate-500'">{{ t.estado }}</span></td>
-                            <td class="px-3 py-2">{{ t.usuario }}</td>
-                            <td class="whitespace-nowrap px-3 py-2">
-                                <button type="button" class="rounded-lg border border-slate-600 px-2 py-1 text-xs font-bold" @click="verDetalle(t.id)">Detalle</button>
-                                <button v-if="t.estado === 'enviado' && Number(t.sucursal_destino_id) === Number(props.sucursalActualId)" type="button" class="ml-1 rounded-lg bg-emerald-600 px-2 py-1 text-xs font-bold text-white" @click="abrirRecepcion(t.id)">Verificar Recepción</button>
-                                <Link v-if="t.estado === 'enviado'" :href="`/traslados/${t.id}/cancelar`" method="post" as="button" class="ml-1 rounded-lg bg-red-600 px-2 py-1 text-xs font-bold text-white" @click="confirm('¿Cancelar este traslado?') || $event.preventDefault()">✕</Link>
-                            </td>
-                        </tr>
-                        <tr v-if="!props.historial.length"><td colspan="7" class="px-3 py-8 text-center text-slate-400">Sin traslados</td></tr>
-                    </tbody>
-                </table>
-            </div>
+                <AppTable :columns="columnasHist" :rows="props.historial" dense empty-title="Sin traslados">
+                    <template #cell-folio="{ row }">
+                        <b>{{ row.folio || ('TR-' + row.id) }}</b><br>
+                        <span class="muted text-xs">{{ new Date(row.created_at).toLocaleString('es-BO') }}</span>
+                    </template>
+                    <template #cell-ruta="{ row }">{{ row.origen }} → {{ row.destino }}</template>
+                    <template #cell-comentarios="{ row }">{{ row.comentarios || 'Sin comentarios' }}</template>
+                    <template #cell-cantidades="{ row }"><span class="num">{{ fmtCant(row.cant_env) }} / {{ fmtCant(row.cant_rec) }}</span></template>
+                    <template #cell-estado="{ row }"><StatusBadge :status="row.estado" /></template>
+                    <template #cell-usuario="{ row }">{{ row.usuario }}</template>
+                    <template #cell-acciones="{ row }">
+                        <span class="acciones">
+                            <AppButton variant="secondary" size="sm" @click="verDetalle(row.id)">Detalle</AppButton>
+                            <AppButton
+                                v-if="row.estado === 'enviado' && Number(row.sucursal_destino_id) === Number(props.sucursalActualId)"
+                                variant="success" size="sm" :icon="Check" @click="abrirRecepcion(row.id)"
+                            >Verificar recepción</AppButton>
+                            <AppButton v-if="row.estado === 'enviado'" variant="danger" size="sm" icon-only :icon="Trash2" aria-label="Cancelar traslado" @click="cancelarTraslado(row.id)" />
+                        </span>
+                    </template>
+                </AppTable>
+            </section>
         </template>
 
-        <div v-if="mostrarDetalle" class="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-slate-950/70 p-4" @click.self="mostrarDetalle = false">
-            <div class="my-6 w-full max-w-3xl rounded-2xl border border-slate-700 bg-slate-800 p-6 text-slate-100">
-                <h3 class="mb-2 text-lg font-semibold">Detalle de Traslado {{ detalle?.folio || '' }}</h3>
-                <template v-if="detalle">
-                    <p class="mb-3 text-sm text-slate-300"><b>Estado:</b> {{ detalle.estado }} · <b>Fecha:</b> {{ detalle.created_at }}</p>
-                    <table class="w-full text-left text-sm">
-                        <thead><tr class="border-b border-slate-700 text-xs uppercase text-slate-400"><th class="px-2 py-2">Producto</th><th class="px-2 py-2">Cantidad Enviada</th><th class="px-2 py-2">Recibida</th><th class="px-2 py-2">Pérdida</th></tr></thead>
-                        <tbody>
-                            <tr v-for="i in detalle.items" :key="i.id" class="border-b border-slate-700">
-                                <td class="px-2 py-2">{{ i.descripcion }}</td><td class="px-2 py-2">{{ i.cantidad_enviada }}</td>
-                                <td class="px-2 py-2">{{ i.cantidad_recibida ?? '—' }}</td>
-                                <td class="px-2 py-2" :class="i.cantidad_recibida !== null && Number(i.cantidad_recibida) < Number(i.cantidad_enviada) ? 'font-bold text-red-400' : ''">{{ i.cantidad_recibida !== null ? (Number(i.cantidad_enviada) - Number(i.cantidad_recibida)) : '—' }}</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </template>
-                <p v-else class="py-6 text-center text-slate-400">Cargando…</p>
-                <div class="mt-4 flex justify-end"><button type="button" class="rounded-lg border border-slate-600 px-4 py-2 text-sm font-bold" @click="mostrarDetalle = false">Cerrar</button></div>
-            </div>
-        </div>
+        <AppModal v-model="mostrarDetalle" :title="`Detalle de traslado ${detalle?.folio || ''}`" size="lg">
+            <template v-if="detalle">
+                <p class="muted text-sm"><b>Estado:</b> {{ detalle.estado }} · <b>Fecha:</b> {{ detalle.created_at }}</p>
+                <AppTable :columns="columnasDetalle" :rows="detalle.items" dense>
+                    <template #cell-producto="{ row }">{{ row.descripcion }}</template>
+                    <template #cell-enviada="{ row }"><span class="num">{{ row.cantidad_enviada }}</span></template>
+                    <template #cell-recibida="{ row }"><span class="num">{{ row.cantidad_recibida ?? '—' }}</span></template>
+                    <template #cell-perdida="{ row }">
+                        <b class="num" :class="row.cantidad_recibida !== null && Number(row.cantidad_recibida) < Number(row.cantidad_enviada) ? 'text-danger-text' : ''">
+                            {{ row.cantidad_recibida !== null ? (Number(row.cantidad_enviada) - Number(row.cantidad_recibida)) : '—' }}
+                        </b>
+                    </template>
+                </AppTable>
+            </template>
+            <p v-else class="muted py-6 text-center">Cargando…</p>
+            <template #footer>
+                <AppButton variant="secondary" @click="mostrarDetalle = false">Cerrar</AppButton>
+            </template>
+        </AppModal>
 
-        <div v-if="mostrarRecepcion" class="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-slate-950/70 p-4" @click.self="mostrarRecepcion = false">
-            <div class="my-6 w-full max-w-3xl rounded-2xl border border-slate-700 bg-slate-800 p-6 text-slate-100">
-                <h3 class="mb-1 text-lg font-semibold">Verificar Recepción</h3>
-                <p class="mb-3 text-sm text-slate-400">Instrucciones: Revisa físicamente los productos recibidos e ingresa la cantidad real. La diferencia se registra como pérdida. Los lotes conservan su vencimiento.</p>
-                <form @submit.prevent="confirmarRecepcion">
-                    <table class="w-full text-left text-sm">
-                        <thead><tr class="border-b border-slate-700 text-xs uppercase text-slate-400"><th class="px-2 py-2">Producto</th><th class="px-2 py-2">Enviado</th><th class="px-2 py-2">Recibido (real)</th></tr></thead>
-                        <tbody>
-                            <tr v-for="i in recItems" :key="i.id" class="border-b border-slate-700">
-                                <td class="px-2 py-2 font-semibold">{{ i.descripcion }}</td>
-                                <td class="px-2 py-2">{{ i.cantidad_enviada }}</td>
-                                <td class="px-2 py-2"><input v-model="recForm['rec_' + i.id]" type="number" step="any" min="0" class="w-36 rounded-lg border border-slate-600 bg-slate-900 px-2 py-1.5"></td>
-                            </tr>
-                        </tbody>
-                    </table>
-                    <div class="mt-4 flex justify-end gap-2">
-                        <button type="button" class="rounded-lg border border-slate-600 px-4 py-2 text-sm font-bold" @click="mostrarRecepcion = false">Cancelar</button>
-                        <button type="submit" :disabled="recForm.processing" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-60">CONFIRMAR RECEPCIÓN</button>
-                    </div>
-                </form>
-            </div>
-        </div>
+        <AppModal v-model="mostrarRecepcion" title="Verificar recepción" size="lg">
+            <p class="muted text-sm">Revisa físicamente los productos recibidos e ingresa la cantidad real. La diferencia se registra como pérdida. Los lotes conservan su vencimiento.</p>
+            <form id="rec-form" @submit.prevent="confirmarRecepcion">
+                <AppTable :columns="columnasRec" :rows="recItems" dense>
+                    <template #cell-producto="{ row }"><b>{{ row.descripcion }}</b></template>
+                    <template #cell-enviado="{ row }"><span class="num">{{ row.cantidad_enviada }}</span></template>
+                    <template #cell-recibido="{ row }">
+                        <AppInput v-model="recForm['rec_' + row.id]" type="number" step="any" min="0" class="w-36" :aria-label="`Recibido de ${row.descripcion}`" />
+                    </template>
+                </AppTable>
+            </form>
+            <template #footer>
+                <AppButton variant="ghost" @click="mostrarRecepcion = false">Cancelar</AppButton>
+                <AppButton type="submit" form="rec-form" variant="success" :loading="recForm.processing">Confirmar recepción</AppButton>
+            </template>
+        </AppModal>
     </div>
 </template>
+
+<style scoped>
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 18px; box-shadow: var(--shadow-sm); }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.card-title { margin: 0; font-size: 15px; font-weight: 700; }
+.opciones { display: flex; flex-direction: column; gap: 4px; margin: 12px 0; }
+.buscador { position: relative; max-width: 560px; margin: 12px 0; }
+.resultados {
+    position: absolute; left: 0; right: 0; top: 100%; z-index: 30; margin-top: 4px; max-height: 256px; overflow-y: auto;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-lg); padding: 6px;
+}
+.resultado {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%;
+    text-align: left; padding: 9px 10px; border: 0; border-radius: 8px;
+    background: transparent; color: var(--fg); font: inherit; font-size: 13px; cursor: pointer;
+}
+.resultado:hover { background: var(--surface-2); }
+.vacio { margin: 0; padding: 10px; color: var(--muted); font-size: 13px; }
+.qty { display: inline-flex; align-items: center; gap: 4px; }
+.qty__input { width: 84px; text-align: center; }
+.acciones { display: inline-flex; gap: 4px; justify-content: flex-end; flex-wrap: wrap; }
+.muted { color: var(--muted); }
+.text-xs { font-size: 12px; }
+.text-sm { font-size: 13px; }
+.text-fg { color: var(--fg); }
+.num { font-variant-numeric: tabular-nums; }
+.error-text { color: var(--danger-text); font-size: 13px; font-weight: 700; }
+</style>
