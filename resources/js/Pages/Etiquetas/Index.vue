@@ -9,17 +9,13 @@ import JsBarcode from 'jsbarcode';
 import { computed, nextTick, ref } from 'vue';
 import AppCheckbox from '../../Components/ui/AppCheckbox.vue';
 import AppButton from '../../Components/ui/AppButton.vue';
+import AppCombobox from '../../Components/ui/AppCombobox.vue';
 import AppField from '../../Components/ui/AppField.vue';
 import AppInput from '../../Components/ui/AppInput.vue';
 import AppSelect from '../../Components/ui/AppSelect.vue';
 import AppTable from '../../Components/ui/AppTable.vue';
 import PageHeader from '../../Components/ui/PageHeader.vue';
 import { apiGet, buscarProductos, money } from '../../lib/api';
-
-const buscar = ref('');
-const resultados = ref([]);
-const mostrarResultados = ref(false);
-let timer = null;
 
 const producto = ref(null);
 const variantes = ref([]);
@@ -29,16 +25,12 @@ const alto = ref(25);
 const cantidad = ref(1);
 const mostrarPrecio = ref(true);
 
-async function buscarProducto() {
-    resultados.value = await buscarProductos(buscar.value, { limit: 15 });
-    mostrarResultados.value = true;
+function buscarProductosEnVivo(texto) {
+    return buscarProductos(texto, { limit: 15 });
 }
-function onEscribir() { clearTimeout(timer); timer = setTimeout(buscarProducto, 220); }
 
 async function seleccionar(p) {
     producto.value = p;
-    mostrarResultados.value = false;
-    buscar.value = p.descripcion;
     varianteSel.value = '';
     variantes.value = [{ valor: '', etiqueta: 'Precio normal', precio: Number(p.precio_venta) }];
     if (Number(p.precio_mayoreo) > 0) variantes.value.push({ valor: '__mayoreo', etiqueta: 'Mayoreo', precio: Number(p.precio_mayoreo) });
@@ -101,23 +93,23 @@ const filasResumen = computed(() => [{
 
         <div class="grid gap-4 lg:grid-cols-2">
             <section class="card">
-                <div class="buscador">
-                    <AppField label="Buscar producto">
-                        <AppInput v-model="buscar" type="text" placeholder="Buscar producto…" autocomplete="off" @input="onEscribir">
-                            <template #prefix><Search :size="16" /></template>
-                        </AppInput>
-                    </AppField>
-                    <div v-if="mostrarResultados" class="resultados">
-                        <button v-for="p in resultados" :key="p.id" type="button" class="resultado" @click="seleccionar(p)">
+                <AppField label="Buscar producto">
+                    <AppCombobox
+                        :search="buscarProductosEnVivo"
+                        placeholder="Buscar producto…"
+                        :clear-on-select="false"
+                        @select="seleccionar"
+                    >
+                        <template #prefix><Search :size="16" /></template>
+                        <template #option="{ option: p }">
                             <span class="resultado__info">
                                 <b>{{ p.descripcion }}</b>
                                 <span class="muted text-xs">{{ p.codigo_barras || '' }}</span>
                             </span>
                             <b class="num text-success-text">{{ money(p.precio_venta) }}</b>
-                        </button>
-                        <p v-if="!resultados.length" class="vacio">Sin resultados</p>
-                    </div>
-                </div>
+                        </template>
+                    </AppCombobox>
+                </AppField>
 
                 <AppField label="Seleccionar talla / color (precio especial)" class="mt-3">
                     <AppSelect v-model="varianteSel" @change="dibujarBarras">
@@ -190,19 +182,7 @@ const filasResumen = computed(() => [{
 <style scoped>
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 18px; box-shadow: var(--shadow-sm); }
 .card-title { margin: 0 0 10px; font-size: 15px; font-weight: 700; }
-.buscador { position: relative; }
-.resultados {
-    position: absolute; left: 0; right: 0; top: 100%; z-index: 30; margin-top: 4px; max-height: 256px; overflow-y: auto;
-    background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-lg); padding: 6px;
-}
-.resultado {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%;
-    text-align: left; padding: 9px 10px; border: 0; border-radius: 8px;
-    background: transparent; color: var(--fg); font: inherit; font-size: 13px; cursor: pointer;
-}
-.resultado:hover { background: var(--surface-2); }
-.resultado__info { display: flex; flex-direction: column; gap: 2px; }
-.vacio { margin: 0; padding: 10px; color: var(--muted); font-size: 13px; }
+.resultado__info { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
 .preview-wrap { display: flex; justify-content: center; padding: 12px 0; }
 .qty { display: inline-flex; align-items: center; gap: 4px; }
 .qty__input { width: 90px; text-align: center; }
