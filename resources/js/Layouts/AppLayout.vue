@@ -94,10 +94,7 @@ function onOnline() { online.value = true; }
 function onOffline() { online.value = false; }
 
 onMounted(() => {
-    if (localStorage.getItem('mm_theme') === 'light') {
-        document.documentElement.classList.add('light');
-        isLight.value = true;
-    }
+    // El tema guardado ya lo aplicó el script inline de app.blade.php (sin parpadeo).
     actividades.forEach((ev) => window.addEventListener(ev, resetInactivity, { passive: true }));
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);

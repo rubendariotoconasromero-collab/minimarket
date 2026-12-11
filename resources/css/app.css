@@ -6,73 +6,145 @@
 @source "../**/*.js";
 @source "../**/*.vue";
 
-/* Paleta del diseño inicial (fiel al demo ElevateWeb): slate azulado oscuro
-   por defecto; html.light aclara solo el shell, como en el sistema de referencia. */
+/* Fase 1 (PLAN_MEJORA_UI): único sistema de tokens semánticos.
+   Oscuro por defecto; html.light = claro. Los alias --mm-* y --text/--border
+   apuntan a los nuevos mientras dura la migración (se retiran en Fase 8). */
 :root {
-    --mm-bg: #0f172a;
-    --mm-card: #1e293b;
-    --mm-card2: #111c30;
-    --mm-text: #f8fafc;
-    --mm-muted: #94a3b8;
-    --mm-border: #334155;
-    --mm-input: #0f172a;
+    color-scheme: dark;
+
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --surface-2: #263449;
+    --surface-sunken: #0f172a;
     --sidebar: #111c30;
 
-    /* Alias semánticos históricos (mismos valores slate, por compatibilidad) */
-    --surface: #1e293b;
-    --surface-2: #1e293b;
-    --surface-sunken: #0f172a;
-    --border: #334155;
-    --border-strong: #475569;
-    --text: #f8fafc;
-    --text-2: #e2e8f0;
+    --fg: #f8fafc;
+    --fg-2: #cbd5e1;
     --muted: #94a3b8;
+
+    --line: #334155;
+    --line-strong: #475569;
+
     --brand: #3b82f6;
     --brand-hover: #2563eb;
     --brand-soft: rgba(59, 130, 246, 0.15);
+    --brand-fg: #ffffff;
     --success: #10b981;
+    --success-soft: rgba(16, 185, 129, 0.14);
     --danger: #ef4444;
+    --danger-soft: rgba(239, 68, 68, 0.14);
     --warning: #f59e0b;
-    --ring: rgba(59, 130, 246, 0.35);
+    --warning-soft: rgba(245, 158, 11, 0.16);
+    --info: #38bdf8;
+    --info-soft: rgba(56, 189, 248, 0.14);
+
+    --ring: rgba(59, 130, 246, 0.45);
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.35);
     --shadow-lg: 0 20px 45px rgba(0, 0, 0, 0.45);
+    --radius-sm: 8px;
+    --radius: 12px;
+    --radius-lg: 16px;
+
+    /* Alias de compatibilidad (migración en curso) */
+    --mm-bg: var(--bg);
+    --mm-card: var(--surface);
+    --mm-card2: var(--sidebar);
+    --mm-text: var(--fg);
+    --mm-muted: var(--muted);
+    --mm-border: var(--line);
+    --mm-input: var(--surface-sunken);
+    --text: var(--fg);
+    --text-2: var(--fg-2);
+    --border: var(--line);
+    --border-strong: var(--line-strong);
 }
 
 html.light {
-    --mm-bg: #eef2f7;
-    --mm-card: #ffffff;
-    --mm-card2: #f8fafc;
-    --mm-text: #0f172a;
-    --mm-muted: #64748b;
-    --mm-border: #cbd5e1;
-    --mm-input: #ffffff;
-    --sidebar: #ffffff;
+    color-scheme: light;
 
+    --bg: #eef2f7;
     --surface: #ffffff;
     --surface-2: #f1f5f9;
     --surface-sunken: #f8fafc;
-    --border: #cbd5e1;
-    --border-strong: #94a3b8;
-    --text: #0f172a;
-    --text-2: #334155;
+    --sidebar: #ffffff;
+
+    --fg: #0f172a;
+    --fg-2: #334155;
     --muted: #64748b;
+
+    --line: #cbd5e1;
+    --line-strong: #94a3b8;
+
     --brand: #2563eb;
     --brand-hover: #1d4ed8;
     --brand-soft: rgba(37, 99, 235, 0.08);
+    --brand-fg: #ffffff;
     --success: #059669;
+    --success-soft: rgba(5, 150, 105, 0.1);
     --danger: #dc2626;
+    --danger-soft: rgba(220, 38, 38, 0.08);
     --warning: #d97706;
-    --ring: rgba(37, 99, 235, 0.25);
+    --warning-soft: rgba(217, 119, 6, 0.12);
+    --info: #0284c7;
+    --info-soft: rgba(2, 132, 199, 0.1);
+
+    --ring: rgba(37, 99, 235, 0.3);
     --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+    --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.1);
     --shadow-lg: 0 20px 45px rgba(15, 23, 42, 0.18);
 }
 
 body {
-    background: var(--mm-bg);
-    color: var(--mm-text);
+    background: var(--bg);
+    color: var(--fg);
+}
+
+/* Números tabulares para importes/cantidades */
+.num {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Foco visible global */
+:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--ring);
+}
+
+/* Scrollbar discreta */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* Tokens expuestos a Tailwind v4: bg-surface, text-fg, border-line, bg-brand/10… */
+@theme inline {
+    --color-bg: var(--bg);
+    --color-surface: var(--surface);
+    --color-surface-2: var(--surface-2);
+    --color-surface-sunken: var(--surface-sunken);
+    --color-sidebar: var(--sidebar);
+    --color-fg: var(--fg);
+    --color-fg-2: var(--fg-2);
+    --color-muted: var(--muted);
+    --color-line: var(--line);
+    --color-line-strong: var(--line-strong);
+    --color-brand: var(--brand);
+    --color-brand-hover: var(--brand-hover);
+    --color-brand-soft: var(--brand-soft);
+    --color-brand-fg: var(--brand-fg);
+    --color-success: var(--success);
+    --color-success-soft: var(--success-soft);
+    --color-danger: var(--danger);
+    --color-danger-soft: var(--danger-soft);
+    --color-warning: var(--warning);
+    --color-warning-soft: var(--warning-soft);
+    --color-info: var(--info);
+    --color-info-soft: var(--info-soft);
+    --radius-card: var(--radius-lg);
+    --radius-control: var(--radius);
 }
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+    --font-sans: 'Instrument Sans Variable', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Noto Color Emoji';
 }

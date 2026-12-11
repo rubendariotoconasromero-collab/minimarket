@@ -1,3 +1,4 @@
+import '@fontsource-variable/instrument-sans';
 import { createApp, h } from 'vue';
 import { createInertiaApp } from '@inertiajs/vue3';
 import { createPinia } from 'pinia';
