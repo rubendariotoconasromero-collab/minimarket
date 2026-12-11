@@ -41,7 +41,7 @@
 
 | ID | Paso | Resultado esperado |
 |---|---|---|
-| P0.1 | Respaldo: `mkdir storage\app\private\backups` y `mysqldump -u root minimarket_laravel > storage\app\private\backups\minimarket_laravel_antes_pruebas.sql` (en la terminal de Laragon). | Archivo creado y de tamaño > 0. `storage/app` ya está ignorado por git: confirmar con `git status` que no aparece. Anotar en RESULTADOS el comando para restaurar: `mysql -u root minimarket_laravel < storage\app\private\backups\minimarket_laravel_antes_pruebas.sql`. |
+| P0.1 | Respaldo: `mkdir storage\app\private\backups` y `mysqldump -u root --default-character-set=utf8mb4 --result-file=storage\app\private\backups\minimarket_laravel_antes_pruebas.sql minimarket_laravel` (usar `--result-file`, **no** `>`: en PowerShell `>` guarda en UTF-16 y daña los acentos) (en la terminal de Laragon). | Archivo creado y de tamaño > 0. `storage/app` ya está ignorado por git: confirmar con `git status` que no aparece. Anotar en RESULTADOS el comando para restaurar: `mysql -u root --default-character-set=utf8mb4 minimarket_laravel -e "source storage/app/private/backups/minimarket_laravel_antes_pruebas.sql"`. |
 | P0.2 | `php artisan test` | **80** tests pasan (78 de antes + 2 de `CierreCajaTest`). Pegar la salida completa. |
 | P0.3 | `npm test` | **39** tests pasan. |
 | P0.4 | `npm run lint:ui` y `npm run build` | Ambos sin errores. |

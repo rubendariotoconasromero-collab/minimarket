@@ -148,8 +148,9 @@ Solo después de que la revisión de la Etapa 4 esté aprobada.
 1. Unir: `git checkout main` y `git merge pendientes`. Si hay remoto, `git push`.
 2. Restaurar la base al estado anterior a todas las pruebas:
    ```
-   mysql -u root minimarket_laravel < storage\app\private\backups\minimarket_laravel_antes_pruebas.sql
+   mysql -u root --default-character-set=utf8mb4 minimarket_laravel -e "source storage/app/private/backups/minimarket_laravel_antes_pruebas_utf8.sql"
    ```
+   > Usar el archivo **`_utf8`**: el respaldo original se generó con `>` en PowerShell, que lo guardó en UTF-16 y dañó los acentos. La copia `_utf8` es la versión reparada (verificada). Este comando funciona igual en PowerShell y en CMD.
 3. Ejecutar **obligatoriamente** `php artisan storage:link` después de instalar o restaurar. Sin ese enlace, los logos guardados en `/storage/...` devuelven 404 (el menú y el login muestran el icono del carrito como respaldo).
 4. En Configuración: cargar el nombre del negocio, el logo y los datos reales. Revisar en **Báscula** el prefijo y el tipo de etiqueta (precio o peso) que imprime tu balanza.
 5. Crear (o revisar) los productos que se pesan, con su **PLU exacto** como código, porque desde la Etapa 2 ya no se aceptan PLU aproximados.
