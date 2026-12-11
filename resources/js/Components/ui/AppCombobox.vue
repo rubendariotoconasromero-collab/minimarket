@@ -193,6 +193,11 @@ function onKeydown(e) {
             elegir(filtradas.value[activo.value]);
         } else {
             const texto = consulta.value;
+            // Un CR+LF del lector o un Enter de más no deben buscar vacío.
+            if (!texto.trim()) {
+                cerrar();
+                return;
+            }
             // El debounce pendiente no debe ejecutarse después del Enter
             // (lector de códigos / balanza): la acción la hace el submit.
             if (props.clearOnSubmit) limpiar();

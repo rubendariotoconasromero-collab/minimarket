@@ -63,6 +63,7 @@ const encolarProducto = crearColaSecuencial();
 
 function onEnterProducto(texto) {
     const valor = String(texto ?? '').trim();
+    if (!valor) return;
     encolarProducto(() => procesarCodigoProducto(valor));
 }
 

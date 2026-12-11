@@ -53,6 +53,7 @@ function agregar(p) {
 
 function onEnterBuscar(texto) {
     const valor = String(texto ?? '').trim();
+    if (!valor) return;
     encolarEnter(() => procesarEnter(valor));
 }
 

@@ -57,6 +57,28 @@ describe('fix lector rápido', () => {
         expect(procesados).toEqual(['775000000001', '775000000003', '775000000016']);
     });
 
+    it('un segundo Enter vacío no emite submit-query', async () => {
+        vi.useFakeTimers();
+        const enviados = [];
+        montar(AppCombobox, {
+            search: async () => [],
+            clearOnSubmit: true,
+            'onSubmit-query': (texto) => enviados.push(texto),
+        });
+        await nextTick();
+
+        const input = document.querySelector('input');
+        escribir(input, '775000000001');
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        await nextTick();
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        await nextTick();
+
+        expect(enviados).toEqual(['775000000001']);
+        expect(input.value).toBe('');
+        expect(document.querySelector('[role="listbox"]')).toBeNull();
+    });
+
     it('dos códigos seguidos en el patrón Compras/Ajustes se procesan en orden', async () => {
         vi.useFakeTimers();
         const procesados = [];
