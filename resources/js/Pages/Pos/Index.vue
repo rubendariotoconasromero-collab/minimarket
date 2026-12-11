@@ -14,6 +14,7 @@ import PricePickerModal from '../../Components/pos/PricePickerModal.vue';
 import ScannerModal from '../../Components/pos/ScannerModal.vue';
 import AppBadge from '../../Components/ui/AppBadge.vue';
 import AppButton from '../../Components/ui/AppButton.vue';
+import AppCombobox from '../../Components/ui/AppCombobox.vue';
 import AppField from '../../Components/ui/AppField.vue';
 import AppInput from '../../Components/ui/AppInput.vue';
 import AppSkeleton from '../../Components/ui/AppSkeleton.vue';
@@ -67,18 +68,10 @@ function onEscribir() {
 }
 
 // Cliente POS
-const qCliente = ref('');
-const resultadosClientes = ref([]);
-const mostrarResultadosCliente = ref(false);
+const comboCliente = ref(null);
 const mostrarNuevoCliente = ref(false);
-let timerCliente = null;
-async function buscarCliente() {
-    resultadosClientes.value = (await buscarClientes(qCliente.value)).slice(0, 10);
-    mostrarResultadosCliente.value = true;
-}
-function onEscribirCliente() {
-    clearTimeout(timerCliente);
-    timerCliente = setTimeout(buscarCliente, 220);
+async function buscarClientesEnVivo(texto) {
+    return (await buscarClientes(texto)).slice(0, 10);
 }
 
 const mostrarCobrar = ref(false);
@@ -215,18 +208,19 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onF12));
             <aside class="pos-panel">
                 <div class="pos-cliente">
                     <AppField label="Cliente">
-                        <AppInput v-model="qCliente" type="text" placeholder="Buscar cliente…" autocomplete="off" @input="onEscribirCliente">
-                            <template #prefix><Search :size="16" /></template>
-                        </AppInput>
-                    </AppField>
-                    <div v-if="mostrarResultadosCliente && resultadosClientes.length" class="cliente-results">
-                        <button
-                            v-for="c in resultadosClientes" :key="c.id" type="button" class="cliente-item"
-                            @click="pos.asignarCliente(c); mostrarResultadosCliente = false; qCliente = '';"
+                        <AppCombobox
+                            ref="comboCliente"
+                            :search="buscarClientesEnVivo"
+                            aria-label="Buscar cliente"
+                            placeholder="Buscar cliente…"
+                            @select="pos.asignarCliente"
                         >
-                            <b>{{ c.nombre }}</b> <span class="cliente-item__meta">{{ c.telefono || '' }}</span>
-                        </button>
-                    </div>
+                            <template #prefix><Search :size="16" /></template>
+                            <template #option="{ option: c }">
+                                <b>{{ c.nombre }}</b> <span class="cliente-option__meta">{{ c.telefono || '' }}</span>
+                            </template>
+                        </AppCombobox>
+                    </AppField>
                     <div class="pos-cliente-actual">
                         <span class="pos-cliente-actual__nombre">{{ pos.ticket.cliente?.nombre ?? 'Público General' }}</span>
                         <AppButton variant="secondary" size="sm" @click="mostrarNuevoCliente = true">+ Crear</AppButton>
@@ -310,20 +304,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onF12));
     display: flex; flex-direction: column; gap: 8px;
 }
 @media (min-width: 1280px) { .pos-panel { position: sticky; top: 82px; } }
-.pos-cliente { position: relative; }
-.cliente-results {
-    position: absolute; left: 0; right: 0; top: 100%; z-index: 30;
-    margin-top: 4px; max-height: 240px; overflow-y: auto;
-    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
-    box-shadow: var(--shadow-lg); padding: 6px;
-}
-.cliente-item {
-    display: block; width: 100%; text-align: left; padding: 8px 10px;
-    border: 0; border-radius: 8px; background: transparent; color: var(--fg);
-    font: inherit; font-size: 13px; cursor: pointer;
-}
-.cliente-item:hover { background: var(--surface-2); }
-.cliente-item__meta { font-size: 11.5px; color: var(--muted); }
+.pos-cliente { display: flex; flex-direction: column; gap: 2px; }
+.cliente-option__meta { font-size: 11.5px; color: var(--muted); }
 .pos-cliente-actual { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 .pos-cliente-actual__nombre { font-size: 13.5px; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pos-hint { margin: 0; font-size: 11.5px; color: var(--muted); }
