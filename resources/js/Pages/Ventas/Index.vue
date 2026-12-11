@@ -8,7 +8,7 @@ import { Link, useForm, usePage } from '@inertiajs/vue3';
 import {
     CloudUpload, FileText, Lock, MonitorSmartphone, Printer, RefreshCw, ScanLine,
     Search, ShoppingCart, Store, Trash2, UserRound, Wallet, X,
-} from 'lucide-vue-next';
+} from '@lucide/vue';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import CantidadModal from '../../Components/pos/CantidadModal.vue';
 import CartTable from '../../Components/pos/CartTable.vue';

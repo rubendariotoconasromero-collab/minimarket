@@ -1,5 +1,5 @@
 <script setup>
-import { X } from 'lucide-vue-next';
+import { X } from '@lucide/vue';
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { pilaModales, registrarApertura, registrarCierre } from '../../lib/modalStack';
 

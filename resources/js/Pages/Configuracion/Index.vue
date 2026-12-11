@@ -5,7 +5,7 @@ export default { layout: AppLayout };
 
 <script setup>
 import { Link, router, useForm } from '@inertiajs/vue3';
-import { Building2, Download, Pencil, Plus, Printer, RefreshCw, Settings, Trash2 } from 'lucide-vue-next';
+import { Building2, Download, Pencil, Plus, Printer, RefreshCw, Settings, Trash2 } from '@lucide/vue';
 import QRCode from 'qrcode';
 import { computed, onMounted, ref, watch } from 'vue';
 import AppBadge from '../../Components/ui/AppBadge.vue';

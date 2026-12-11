@@ -4,7 +4,7 @@ export default { layout: AppLayout };
 </script>
 
 <script setup>
-import { Barcode, Minus, Plus, Printer, Search } from 'lucide-vue-next';
+import { Barcode, Minus, Plus, Printer, Search } from '@lucide/vue';
 import JsBarcode from 'jsbarcode';
 import { computed, nextTick, ref } from 'vue';
 import AppCheckbox from '../../Components/ui/AppCheckbox.vue';

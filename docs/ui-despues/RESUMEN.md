@@ -8,7 +8,7 @@ Rama: `mejora-ui`. Sin cambios de lógica de negocio, rutas, props de Inertia ni
 ## Cambios por fase
 
 ### Fase 0 — Punto de partida
-- Repositorio git inicializado, rama `mejora-ui` y plan de trabajo documentado en `PLAN_MEJORA_UI.md`.
+- Repositorio git inicializado, rama `mejora-ui` y plan de trabajo documentado en `docs/PLAN_MEJORA_UI.md`.
 - Línea base visual en `docs/ui-antes/`: 2 capturas de páginas públicas (`login-oscuro.png` y `pantalla-cliente.png`) y snapshot DOM/estilos en `lineabase.md`.
 - `npm run build`, `npm test` y `php artisan test` verificados en verde antes de empezar.
 

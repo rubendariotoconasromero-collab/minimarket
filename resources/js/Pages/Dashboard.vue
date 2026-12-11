@@ -5,7 +5,7 @@ export default { layout: AppLayout };
 
 <script setup>
 import { Link, usePage } from '@inertiajs/vue3';
-import { BarChart3, Bell, CheckCircle2, LayoutDashboard, Lock, MonitorSmartphone, Package, Settings, ShoppingCart, TrendingUp, Users } from 'lucide-vue-next';
+import { BarChart3, Bell, CheckCircle2, LayoutDashboard, Lock, MonitorSmartphone, Package, Settings, ShoppingCart, TrendingUp, Users } from '@lucide/vue';
 import { computed } from 'vue';
 import AppBadge from '../Components/ui/AppBadge.vue';
 import AppButton from '../Components/ui/AppButton.vue';

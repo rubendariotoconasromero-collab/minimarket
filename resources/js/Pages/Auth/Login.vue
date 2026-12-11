@@ -1,6 +1,6 @@
 <script setup>
 import { Head, useForm, usePage } from '@inertiajs/vue3';
-import { Eye, EyeOff, ShoppingCart } from 'lucide-vue-next';
+import { Eye, EyeOff, ShoppingCart } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import AppButton from '../../Components/ui/AppButton.vue';
 import AppCard from '../../Components/ui/AppCard.vue';

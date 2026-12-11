@@ -5,7 +5,7 @@ export default { layout: AppLayout };
 
 <script setup>
 import { Link, router, useForm } from '@inertiajs/vue3';
-import { Banknote, Lock, Printer, Wallet } from 'lucide-vue-next';
+import { Banknote, Lock, Printer, Wallet } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import AppButton from '../../Components/ui/AppButton.vue';
 import AppField from '../../Components/ui/AppField.vue';

@@ -1,5 +1,5 @@
 <script setup>
-import { Loader2 } from 'lucide-vue-next';
+import { Loader2 } from '@lucide/vue';
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, useAttrs, useId, watch } from 'vue';
 import { invocarHandler } from '../../lib/eventHandlers';
 import { useBusquedaEnVivo } from '../../lib/useBusquedaEnVivo';

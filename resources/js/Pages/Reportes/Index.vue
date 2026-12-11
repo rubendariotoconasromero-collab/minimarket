@@ -9,7 +9,7 @@ import {
     ArcElement, BarElement, CategoryScale, Chart as ChartJS, Filler, Legend,
     LineElement, LinearScale, PointElement, Title, Tooltip,
 } from 'chart.js';
-import { BarChart3, Boxes, Download, Package, Printer, Receipt, TrendingUp, Wallet } from 'lucide-vue-next';
+import { BarChart3, Boxes, Download, Package, Printer, Receipt, TrendingUp, Wallet } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Bar, Doughnut, Line } from 'vue-chartjs';
 import AppButton from '../../Components/ui/AppButton.vue';

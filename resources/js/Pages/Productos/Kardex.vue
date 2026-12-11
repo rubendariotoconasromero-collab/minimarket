@@ -5,7 +5,7 @@ export default { layout: AppLayout };
 
 <script setup>
 import { Link } from '@inertiajs/vue3';
-import { ArrowLeft, PackageSearch } from 'lucide-vue-next';
+import { ArrowLeft, PackageSearch } from '@lucide/vue';
 import AppBadge from '../../Components/ui/AppBadge.vue';
 import AppPagination from '../../Components/ui/AppPagination.vue';
 import AppTable from '../../Components/ui/AppTable.vue';

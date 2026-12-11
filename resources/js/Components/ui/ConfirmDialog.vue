@@ -1,5 +1,5 @@
 <script setup>
-import { AlertTriangle } from 'lucide-vue-next';
+import { AlertTriangle } from '@lucide/vue';
 import { estadoConfirmacion, resolverConfirmacion } from '../../lib/useConfirm';
 import AppButton from './AppButton.vue';
 import AppModal from './AppModal.vue';

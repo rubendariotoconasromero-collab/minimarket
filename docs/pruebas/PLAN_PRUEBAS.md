@@ -1,7 +1,7 @@
 # Plan de pruebas — Minimarket POS (rediseño UI + buscadores)
 
 > Para el modelo que ejecutará las pruebas. Proyecto: `C:\laragon\www\minimarket\laravel-app`, rama `main`.
-> Objetivo: verificar que **todo sigue funcionando** después del rediseño (`PLAN_MEJORA_UI.md`) y de los buscadores (`PLAN_LIVESEARCH.md`).
+> Objetivo: verificar que **todo sigue funcionando** después del rediseño (`docs/PLAN_MEJORA_UI.md`) y de los buscadores (`docs/PLAN_LIVESEARCH.md`).
 > Al terminar, otro revisor (Claude) leerá los resultados: la evidencia tiene que permitir comprobar cada punto sin repetir la prueba.
 
 ---

@@ -1,5 +1,5 @@
 <script setup>
-import { Minus, Plus } from 'lucide-vue-next';
+import { Minus, Plus } from '@lucide/vue';
 import { ref, watch } from 'vue';
 import { money } from '../../lib/api';
 import { usePosStore } from '../../stores/pos';

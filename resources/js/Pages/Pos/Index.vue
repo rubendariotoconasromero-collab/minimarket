@@ -4,7 +4,7 @@ export default { layout: AppLayout };
 </script>
 
 <script setup>
-import { CloudUpload, MonitorSmartphone, Package, ScanLine, Search, Star, Store } from 'lucide-vue-next';
+import { CloudUpload, MonitorSmartphone, Package, ScanLine, Search, Star, Store } from '@lucide/vue';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import CantidadModal from '../../Components/pos/CantidadModal.vue';
 import CartTable from '../../Components/pos/CartTable.vue';

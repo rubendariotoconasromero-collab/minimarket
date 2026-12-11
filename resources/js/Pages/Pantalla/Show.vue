@@ -1,5 +1,5 @@
 <script setup>
-import { CheckCircle2 } from 'lucide-vue-next';
+import { CheckCircle2 } from '@lucide/vue';
 import QRCode from 'qrcode';
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 

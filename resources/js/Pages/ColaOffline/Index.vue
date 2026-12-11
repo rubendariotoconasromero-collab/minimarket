@@ -5,7 +5,7 @@ export default { layout: AppLayout };
 
 <script setup>
 import { onMounted, ref } from 'vue';
-import { CloudUpload, RefreshCw, Trash2 } from 'lucide-vue-next';
+import { CloudUpload, RefreshCw, Trash2 } from '@lucide/vue';
 import AppBadge from '../../Components/ui/AppBadge.vue';
 import AppButton from '../../Components/ui/AppButton.vue';
 import AppTable from '../../Components/ui/AppTable.vue';

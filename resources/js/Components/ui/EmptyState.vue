@@ -1,5 +1,5 @@
 <script setup>
-import { Inbox } from 'lucide-vue-next';
+import { Inbox } from '@lucide/vue';
 
 defineProps({
     title: { type: String, required: true },

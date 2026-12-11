@@ -1,6 +1,6 @@
 # Plan de pendientes — Minimarket POS
 
-> Hecho el 2026-12-11, después del rediseño (`PLAN_MEJORA_UI.md`), los buscadores (`PLAN_LIVESEARCH.md`), las pruebas (`docs/pruebas/`) y la rama `fix-lector`.
+> Hecho el 2026-12-11, después del rediseño (`docs/PLAN_MEJORA_UI.md`), los buscadores (`docs/PLAN_LIVESEARCH.md`), las pruebas (`docs/pruebas/`) y la rama `fix-lector`.
 > Cada etapa dice **quién** la hace: **[Usuario]**, **[Modelo]** (el modelo que desarrolla) o **[Revisión]** (Claude revisa).
 > No pasar a una etapa sin cerrar la anterior.
 

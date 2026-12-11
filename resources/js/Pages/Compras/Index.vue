@@ -5,7 +5,7 @@ export default { layout: AppLayout };
 
 <script setup>
 import { Link, router, useForm } from '@inertiajs/vue3';
-import { Download, Factory, FileText, Lightbulb, PackageCheck, Pencil, Plus, Trash2, Truck } from 'lucide-vue-next';
+import { Download, Factory, FileText, Lightbulb, PackageCheck, Pencil, Plus, Trash2, Truck } from '@lucide/vue';
 import { computed, onMounted, ref, watch } from 'vue';
 import ItemsCompraModal from '../../Components/compras/ItemsCompraModal.vue';
 import AppBadge from '../../Components/ui/AppBadge.vue';

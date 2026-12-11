@@ -6,7 +6,7 @@ export default { layout: AppLayout };
 <script setup>
 import {
     Bell, Check, ChevronDown, Download, Package, Plus, Search, ShoppingCart, Trash2,
-} from 'lucide-vue-next';
+} from '@lucide/vue';
 import { ref } from 'vue';
 import AppBadge from '../../Components/ui/AppBadge.vue';
 import AppButton from '../../Components/ui/AppButton.vue';

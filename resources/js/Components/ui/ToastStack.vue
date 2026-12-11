@@ -1,5 +1,5 @@
 <script setup>
-import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from 'lucide-vue-next';
+import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from '@lucide/vue';
 import { useUiStore } from '../../stores/ui';
 
 const ui = useUiStore();

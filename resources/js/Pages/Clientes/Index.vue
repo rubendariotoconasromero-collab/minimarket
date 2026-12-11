@@ -5,7 +5,7 @@ export default { layout: AppLayout };
 
 <script setup>
 import { Link, router, useForm } from '@inertiajs/vue3';
-import { Pencil, Plus, Power, Users, Wallet } from 'lucide-vue-next';
+import { Pencil, Plus, Power, Users, Wallet } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import AppBadge from '../../Components/ui/AppBadge.vue';
 import AppButton from '../../Components/ui/AppButton.vue';

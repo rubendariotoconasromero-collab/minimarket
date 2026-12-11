@@ -5,7 +5,7 @@ export default { layout: AppLayout };
 
 <script setup>
 import { Link, router, useForm } from '@inertiajs/vue3';
-import { FileText, Minus, Plus, Printer, Search, Trash2, UserPlus } from 'lucide-vue-next';
+import { FileText, Minus, Plus, Printer, Search, Trash2, UserPlus } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import ClienteRapidoModal from '../../Components/pos/ClienteRapidoModal.vue';
 import AppBadge from '../../Components/ui/AppBadge.vue';

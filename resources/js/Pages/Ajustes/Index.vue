@@ -5,7 +5,7 @@ export default { layout: AppLayout };
 
 <script setup>
 import { useForm } from '@inertiajs/vue3';
-import { ClipboardCheck, FileSpreadsheet, History, Plus, Search, Trash2 } from 'lucide-vue-next';
+import { ClipboardCheck, FileSpreadsheet, History, Plus, Search, Trash2 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import AppBadge from '../../Components/ui/AppBadge.vue';

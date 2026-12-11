@@ -5,7 +5,7 @@ import {
     CreditCard, FileText, LayoutDashboard, Lock, LogOut, Menu, MonitorSmartphone, Moon,
     Package, PackageX, PanelLeftClose, PanelLeftOpen, Receipt, Settings, ShoppingCart,
     Sun, Truck, Users, Wallet, X,
-} from 'lucide-vue-next';
+} from '@lucide/vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { registrarApertura, registrarCierre } from '../lib/modalStack';
 import ConfirmDialog from '../Components/ui/ConfirmDialog.vue';

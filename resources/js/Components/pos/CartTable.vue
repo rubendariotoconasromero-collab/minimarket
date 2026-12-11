@@ -1,5 +1,5 @@
 <script setup>
-import { Minus, Plus, ShoppingCart, Trash2 } from 'lucide-vue-next';
+import { Minus, Plus, ShoppingCart, Trash2 } from '@lucide/vue';
 import { onBeforeUnmount, ref, watch } from 'vue';
 import { money } from '../../lib/api';
 import { usePosStore } from '../../stores/pos';

@@ -40,4 +40,4 @@ Sin errores de consola en la revisión.
 
 ## Diagnóstico confirmado en código (plan §1.2)
 
-P1 kit sin uso en páginas, P2 tema claro roto en contenido (`slate-*` fijo), P8 tres sistemas de toast, etc. — ver `PLAN_MEJORA_UI.md`. Nada de la sección "Pendientes" (§6) se ejecutará sin aprobación.
+P1 kit sin uso en páginas, P2 tema claro roto en contenido (`slate-*` fijo), P8 tres sistemas de toast, etc. - ver `docs/PLAN_MEJORA_UI.md`. Nada de la sección "Pendientes" (§6) se ejecutará sin aprobación.

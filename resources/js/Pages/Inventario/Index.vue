@@ -5,7 +5,7 @@ export default { layout: AppLayout };
 
 <script setup>
 import { Link } from '@inertiajs/vue3';
-import { Boxes, Download, History, Plus, SlidersHorizontal } from 'lucide-vue-next';
+import { Boxes, Download, History, Plus, SlidersHorizontal } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { router, useForm } from '@inertiajs/vue3';
 import AppBadge from '../../Components/ui/AppBadge.vue';

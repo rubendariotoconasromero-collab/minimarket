@@ -1,6 +1,6 @@
 <script setup>
 import { router } from '@inertiajs/vue3';
-import { Search, Trash2 } from 'lucide-vue-next';
+import { Search, Trash2 } from '@lucide/vue';
 import { ref, watch } from 'vue';
 import { buscarProductos, money } from '../../lib/api';
 import { crearColaSecuencial } from '../../lib/colaSecuencial';

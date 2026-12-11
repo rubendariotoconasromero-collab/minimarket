@@ -1,5 +1,5 @@
 <script setup>
-import { ChevronDown } from 'lucide-vue-next';
+import { ChevronDown } from '@lucide/vue';
 import { computed, inject, ref, useAttrs } from 'vue';
 import { invocarHandler } from '../../lib/eventHandlers';
 
