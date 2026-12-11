@@ -10,6 +10,7 @@ import { computed, ref } from 'vue';
 import AppBadge from '../../Components/ui/AppBadge.vue';
 import AppButton from '../../Components/ui/AppButton.vue';
 import AppCheckbox from '../../Components/ui/AppCheckbox.vue';
+import AppCombobox from '../../Components/ui/AppCombobox.vue';
 import AppField from '../../Components/ui/AppField.vue';
 import AppInput from '../../Components/ui/AppInput.vue';
 import AppModal from '../../Components/ui/AppModal.vue';
@@ -35,23 +36,16 @@ const { confirmar } = useConfirm();
 const form = useForm({
     sucursal_destino_id: '', enviar_ahora: true, auto_recibir: false, comentarios: '', items_json: '[]',
 });
-const buscar = ref('');
-const resultados = ref([]);
-const mostrarResultados = ref(false);
 const items = ref([]);
-let timer = null;
 
-async function buscarProducto() {
-    resultados.value = await buscarProductos(buscar.value, { limit: 15 });
-    mostrarResultados.value = true;
+function buscarProductosEnVivo(texto) {
+    return buscarProductos(texto, { limit: 15 });
 }
-function onEscribir() { clearTimeout(timer); timer = setTimeout(buscarProducto, 220); }
+
 function agregar(p) {
     const ex = items.value.find((i) => i.producto_id === p.id);
     if (ex) ex.cantidad += 1;
     else items.value.push({ producto_id: p.id, descripcion: p.descripcion, codigo_barras: p.codigo_barras, existencia: p.existencia, cantidad: 1 });
-    mostrarResultados.value = false;
-    buscar.value = '';
 }
 function cambiarCant(idx, delta) {
     const it = items.value[idx];
@@ -144,19 +138,22 @@ const columnasRec = [
                     <AppCheckbox v-model="form.auto_recibir" label="Traslado directo (auto-recibir) — aumenta stock en destino conservando lotes" />
                 </div>
 
-                <div class="buscador">
+                <div class="buscador-combo">
                     <AppField label="Agregar productos">
-                        <AppInput v-model="buscar" type="text" placeholder="Buscar producto…" autocomplete="off" @input="onEscribir">
+                        <AppCombobox
+                            :search="buscarProductosEnVivo"
+                            placeholder="Buscar producto…"
+                            @select="agregar"
+                        >
                             <template #prefix><Search :size="16" /></template>
-                        </AppInput>
+                            <template #option="{ option: p }">
+                                <span class="resultado__info">
+                                    <b>{{ p.descripcion }}</b>
+                                    <span class="muted text-xs">{{ p.codigo_barras || '' }} · Stock origen: {{ p.existencia }}</span>
+                                </span>
+                            </template>
+                        </AppCombobox>
                     </AppField>
-                    <div v-if="mostrarResultados" class="resultados">
-                        <button v-for="p in resultados" :key="p.id" type="button" class="resultado" @click="agregar(p)">
-                            <b>{{ p.descripcion }}</b>
-                            <span class="muted text-xs">{{ p.codigo_barras || '' }} · Stock origen: {{ p.existencia }}</span>
-                        </button>
-                        <p v-if="!resultados.length" class="vacio">Sin resultados</p>
-                    </div>
                 </div>
 
                 <AppTable :columns="columnasItems" :rows="items" dense empty-title="No has agregado productos al traslado">
@@ -260,18 +257,8 @@ const columnasRec = [
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .card-title { margin: 0; font-size: 15px; font-weight: 700; }
 .opciones { display: flex; flex-direction: column; gap: 4px; margin: 12px 0; }
-.buscador { position: relative; max-width: 560px; margin: 12px 0; }
-.resultados {
-    position: absolute; left: 0; right: 0; top: 100%; z-index: 30; margin-top: 4px; max-height: 256px; overflow-y: auto;
-    background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-lg); padding: 6px;
-}
-.resultado {
-    display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%;
-    text-align: left; padding: 9px 10px; border: 0; border-radius: 8px;
-    background: transparent; color: var(--fg); font: inherit; font-size: 13px; cursor: pointer;
-}
-.resultado:hover { background: var(--surface-2); }
-.vacio { margin: 0; padding: 10px; color: var(--muted); font-size: 13px; }
+.buscador-combo { max-width: 560px; margin: 12px 0; }
+.resultado__info { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
 .qty { display: inline-flex; align-items: center; gap: 4px; }
 .qty__input { width: 84px; text-align: center; }
 .acciones { display: inline-flex; gap: 4px; justify-content: flex-end; flex-wrap: wrap; }
