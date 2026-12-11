@@ -423,14 +423,15 @@ function estadoStock(p) {
 
                 <h4 class="seccion">Imagen</h4>
                 <div class="grid gap-3 sm:grid-cols-2">
-                    <AppField label="Imagen (archivo)">
-                        <input type="file" accept="image/*" class="file-input" aria-label="Imagen del producto" @change="form.imagen_file = $event.target.files[0] ?? null">
+                    <AppField label="Imagen (archivo)" for-id="producto-imagen-file">
+                        <input id="producto-imagen-file" type="file" accept="image/*" class="file-input" aria-label="Imagen del producto" @change="form.imagen_file = $event.target.files[0] ?? null">
                         <AppInput v-model="form.imagen_url" type="text" aria-label="URL de imagen" placeholder="…o URL de imagen" class="mt-2" />
                     </AppField>
-                    <AppField label="Vista previa">
+                    <div class="preview-field">
+                        <div class="preview-field__label">Vista previa</div>
                         <img v-if="form.imagen_actual" :src="form.imagen_actual" class="preview" alt="">
                         <span v-else class="muted text-sm">Sin imagen</span>
-                    </AppField>
+                    </div>
                 </div>
 
                 <h4 class="seccion">Inventario y vencimiento</h4>
@@ -505,6 +506,15 @@ function estadoStock(p) {
     background: var(--surface); color: var(--fg); padding: 7px 10px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
 }
 .preview { max-height: 112px; border-radius: 10px; }
+.preview-field__label {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 6px;
+}
 .stock__dot--off { background: var(--muted); }
 .stock__dot--danger { background: var(--danger); }
 .stock__dot--ok { background: var(--success); }
