@@ -4,9 +4,22 @@ export default { layout: AppLayout };
 </script>
 
 <script setup>
-import { Link, router, useForm } from '@inertiajs/vue3';
+import { router, useForm } from '@inertiajs/vue3';
+import { PackageX, Search, Trash2 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
+import AppBadge from '../../Components/ui/AppBadge.vue';
+import AppButton from '../../Components/ui/AppButton.vue';
+import AppField from '../../Components/ui/AppField.vue';
+import AppInput from '../../Components/ui/AppInput.vue';
+import AppModal from '../../Components/ui/AppModal.vue';
+import AppRadioGroup from '../../Components/ui/AppRadioGroup.vue';
+import AppSelect from '../../Components/ui/AppSelect.vue';
+import AppTable from '../../Components/ui/AppTable.vue';
+import FilterBar from '../../Components/ui/FilterBar.vue';
+import PageHeader from '../../Components/ui/PageHeader.vue';
+import StatCard from '../../Components/ui/StatCard.vue';
 import { buscarProductos, money } from '../../lib/api';
+import { useConfirm } from '../../lib/useConfirm';
 
 const props = defineProps({
     vencidos: { type: Array, required: true },
@@ -18,8 +31,7 @@ const props = defineProps({
     cajeros: { type: Array, default: () => [] },
 });
 
-const inputCls = 'w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 text-slate-100 outline-none focus:border-blue-500';
-const lblCls = 'mb-1 block text-xs font-bold uppercase tracking-wide text-slate-400';
+const { confirmar } = useConfirm();
 
 const fDesde = ref(props.filtros.desde ?? '');
 const fHasta = ref(props.filtros.hasta ?? '');
@@ -30,10 +42,11 @@ function filtrar() {
 
 // Baja de lote vencido (por fila)
 const cantVencido = ref({});
-function darBajaVencido(lote) {
+async function darBajaVencido(lote) {
     const cant = parseFloat(cantVencido.value[lote.id]) || 0;
     if (cant <= 0) return;
-    if (!confirm('¿Dar de baja el producto vencido?')) return;
+    const ok = await confirmar({ titulo: 'Dar de baja', mensaje: '¿Dar de baja el producto vencido?', textoConfirmar: 'Sí, dar de baja', tono: 'danger' });
+    if (!ok) return;
     router.post('/bajas', {
         producto_id: lote.producto_id, stock_lote_id: lote.id, cantidad: cant,
         tipo_baja: 'vencido', basado_en: 'costo', motivo: 'Producto vencido',
@@ -86,131 +99,176 @@ function seleccionarModal(p) {
     buscarModal.value = p.descripcion;
     resultadosModal.value = [];
 }
+
+const columnasVencidos = [
+    { key: 'producto', label: 'Producto' }, { key: 'vence', label: 'Vencimiento' },
+    { key: 'stock', label: 'Stock lote', align: 'right' }, { key: 'cantidad', label: 'Cant. baja' },
+    { key: 'accion', label: 'Acción', align: 'right' },
+];
+const columnasHistorial = [
+    { key: 'fecha', label: 'Fecha' }, { key: 'producto', label: 'Producto' },
+    { key: 'motivo', label: 'Motivo' }, { key: 'cantidad', label: 'Cant.', align: 'right' },
+    { key: 'excedente', label: 'Exc. usado', align: 'right' }, { key: 'usuario', label: 'Cajero' },
+];
 </script>
 
 <template>
     <div>
-        <div class="mb-5 flex flex-wrap items-center gap-3 rounded-2xl bg-gradient-to-r from-blue-800 via-blue-600 to-blue-500 p-5 text-white">
-            <div>
-                <h1 class="text-xl font-bold uppercase tracking-wide">Bajas</h1>
-                <p class="text-sm text-blue-100">Productos vencidos y bajas comerciales contra excedente de caja</p>
-            </div>
-            <button type="button" class="ml-auto rounded-lg bg-orange-600 px-4 py-2 text-sm font-bold hover:bg-orange-500" @click="mostrarModalBaja = true">+ Nueva Baja</button>
-        </div>
+        <PageHeader title="Bajas" subtitle="Productos vencidos y bajas comerciales contra excedente de caja" :icon="PackageX">
+            <template #actions>
+                <AppButton variant="danger" @click="mostrarModalBaja = true">+ Nueva baja</AppButton>
+            </template>
+        </PageHeader>
 
-        <div class="grid gap-4 lg:grid-cols-2">
-            <div class="rounded-2xl border border-slate-700 bg-white/15 p-5">
-                <h3 class="mb-3 font-semibold">Productos Vencidos Activos <span class="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{{ props.vencidos.length }}</span></h3>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm">
-                        <thead><tr class="border-b border-slate-700 text-xs uppercase text-slate-400"><th class="px-2 py-2">Producto</th><th class="px-2 py-2">Vencimiento</th><th class="px-2 py-2">Stock Lote</th><th class="px-2 py-2">Cant. Baja</th><th class="px-2 py-2">Acción</th></tr></thead>
-                        <tbody>
-                            <tr v-for="v in props.vencidos" :key="v.id" class="border-b border-slate-700">
-                                <td class="px-2 py-2"><b>{{ v.descripcion }}</b><br><span class="text-xs text-slate-400">{{ v.codigo_barras || '' }}</span></td>
-                                <td class="px-2 py-2 font-bold text-red-400">{{ new Date(v.fecha_vencimiento + 'T00:00:00').toLocaleDateString('es-BO') }}</td>
-                                <td class="px-2 py-2">{{ v.cantidad }}</td>
-                                <td class="px-2 py-2"><input v-model="cantVencido[v.id]" type="number" step="any" min="0" :max="v.cantidad" class="w-24 rounded-lg border border-slate-600 bg-slate-900 px-2 py-1.5" :placeholder="v.cantidad"></td>
-                                <td class="px-2 py-2"><button type="button" class="rounded-lg bg-orange-600 px-2 py-1 text-xs font-bold text-white" @click="darBajaVencido(v)">Dar Baja</button></td>
-                            </tr>
-                            <tr v-if="!props.vencidos.length"><td colspan="5" class="px-2 py-8 text-center text-slate-400">No hay productos vencidos en inventario ✔</td></tr>
-                        </tbody>
-                    </table>
+        <div class="grid min-w-0 gap-4 lg:grid-cols-2">
+            <section class="card">
+                <div class="card-head">
+                    <h3 class="card-title">Productos vencidos activos</h3>
+                    <AppBadge tone="danger">{{ props.vencidos.length }}</AppBadge>
                 </div>
-            </div>
+                <AppTable :columns="columnasVencidos" :rows="props.vencidos" dense empty-title="No hay productos vencidos en inventario">
+                    <template #cell-producto="{ row }">
+                        <b>{{ row.descripcion }}</b><br>
+                        <span class="muted text-xs">{{ row.codigo_barras || '' }}</span>
+                    </template>
+                    <template #cell-vence="{ row }">
+                        <b class="text-danger-text">{{ new Date(row.fecha_vencimiento + 'T00:00:00').toLocaleDateString('es-BO') }}</b>
+                    </template>
+                    <template #cell-stock="{ row }"><span class="num">{{ row.cantidad }}</span></template>
+                    <template #cell-cantidad="{ row }">
+                        <AppInput v-model="cantVencido[row.id]" type="number" step="any" min="0" :max="row.cantidad" :placeholder="String(row.cantidad)" class="w-24" :aria-label="`Cantidad a dar de baja de ${row.descripcion}`" />
+                    </template>
+                    <template #cell-accion="{ row }">
+                        <AppButton variant="danger" size="sm" @click="darBajaVencido(row)">Dar de baja</AppButton>
+                    </template>
+                </AppTable>
+            </section>
 
-            <div class="rounded-2xl border border-slate-700 bg-slate-800 p-5">
-                <h3 class="mb-1 font-semibold">Excedente Total Acumulado (Cierres)</h3>
-                <p class="text-sm text-slate-400">Dinero disponible de sobrantes de caja para respaldar bajas comerciales.</p>
-                <div class="my-2 text-3xl font-extrabold text-emerald-400">{{ money(props.excedenteDisponible) }}</div>
-                <p class="text-xs text-slate-400">Excedente acumulado: {{ money(props.excedenteTotal) }} · Ya usado en bajas: {{ money(props.excedenteUsado) }}</p>
-                <hr class="my-3 border-slate-700">
+            <section class="card">
+                <StatCard label="Excedente disponible" :value="money(props.excedenteDisponible)" hint="Sobrantes de caja para respaldar bajas comerciales" :icon="PackageX" tone="success" />
+                <p class="muted text-xs mt-2">Excedente acumulado: {{ money(props.excedenteTotal) }} · Ya usado: {{ money(props.excedenteUsado) }}</p>
 
-                <div class="relative mb-3">
-                    <label :class="lblCls">Buscar Producto (baja comercial)</label>
-                    <input v-model="buscar" type="text" placeholder="Buscar producto…" :class="inputCls" autocomplete="off" @input="onEscribir">
-                    <div v-if="mostrarResultados" class="absolute left-0 right-0 top-full z-30 mt-1 max-h-60 overflow-auto rounded-xl border border-slate-600 bg-slate-900 shadow-2xl">
-                        <div v-for="p in resultados" :key="p.id" class="cursor-pointer border-b border-slate-700 px-3 py-2 hover:bg-blue-500/10" @click="seleccionar(p)">
-                            <b>{{ p.descripcion }}</b> <span class="text-xs text-slate-400">{{ p.codigo_barras || '' }} · Stock {{ p.existencia }}</span>
-                        </div>
-                        <div v-if="!resultados.length" class="px-3 py-3 text-slate-400">Sin resultados</div>
+                <div class="buscador mt-3">
+                    <AppField label="Buscar producto (baja comercial)">
+                        <AppInput v-model="buscar" type="text" placeholder="Buscar producto…" autocomplete="off" @input="onEscribir">
+                            <template #prefix><Search :size="16" /></template>
+                        </AppInput>
+                    </AppField>
+                    <div v-if="mostrarResultados" class="resultados">
+                        <button v-for="p in resultados" :key="p.id" type="button" class="resultado" @click="seleccionar(p)">
+                            <b>{{ p.descripcion }}</b>
+                            <span class="muted text-xs">{{ p.codigo_barras || '' }} · Stock {{ p.existencia }}</span>
+                        </button>
+                        <p v-if="!resultados.length" class="vacio">Sin resultados</p>
                     </div>
                 </div>
-                <p class="mb-2 text-sm">Seleccione un producto del buscador<span v-if="seleccionado">: <b>{{ seleccionado.descripcion }}</b></span></p>
+                <p class="text-sm mt-2">Producto: <b>{{ seleccionado?.descripcion ?? '—' }}</b></p>
 
                 <form @submit.prevent="formComercial.post('/bajas', { preserveScroll: true })">
                     <div class="grid gap-3 sm:grid-cols-2">
-                        <div>
-                            <label :class="lblCls">Costo / Venta</label>
-                            <p class="text-sm">{{ seleccionado ? `Costo ${money(seleccionado.precio_costo)} · Venta ${money(seleccionado.precio_venta)}` : '—' }}</p>
-                        </div>
-                        <div><label :class="lblCls">Stock</label><p class="text-sm">{{ seleccionado ? seleccionado.existencia : '—' }}</p></div>
-                        <div><label :class="lblCls">Cantidad a retirar</label><input v-model="formComercial.cantidad" type="number" step="any" min="0" required :class="inputCls"></div>
-                        <div><label :class="lblCls">Deducir excedente según</label>
-                            <div class="flex gap-4 pt-2 text-sm">
-                                <label><input v-model="formComercial.basado_en" type="radio" value="costo" class="accent-blue-500"> Al Costo</label>
-                                <label><input v-model="formComercial.basado_en" type="radio" value="venta" class="accent-blue-500"> Al P. Venta</label>
-                            </div></div>
+                        <AppField label="Costo / venta">
+                            <span class="text-sm">{{ seleccionado ? `Costo ${money(seleccionado.precio_costo)} · Venta ${money(seleccionado.precio_venta)}` : '—' }}</span>
+                        </AppField>
+                        <AppField label="Stock">
+                            <span class="text-sm">{{ seleccionado ? seleccionado.existencia : '—' }}</span>
+                        </AppField>
+                        <AppField label="Cantidad a retirar">
+                            <AppInput v-model="formComercial.cantidad" type="number" step="any" min="0" required />
+                        </AppField>
+                        <AppField label="Deducir excedente según">
+                            <AppRadioGroup
+                                v-model="formComercial.basado_en" name="basado-en"
+                                :options="[{ value: 'costo', label: 'Al costo' }, { value: 'venta', label: 'Al precio venta' }]"
+                            />
+                        </AppField>
                     </div>
-                    <div v-if="excedenteInsuficiente" class="mt-3 rounded-xl border border-red-500 bg-red-500/10 p-3 text-sm font-semibold text-red-400">¡Excedente insuficiente para esta operación! (disp. {{ money(props.excedenteDisponible) }})</div>
-                    <div class="mt-3"><label :class="lblCls">Motivo</label><input v-model="formComercial.motivo" type="text" placeholder="Motivo de la baja comercial" :class="inputCls"></div>
-                    <button type="submit" :disabled="formComercial.processing || !seleccionado || excedenteInsuficiente || sinStockSuficiente" class="mt-3 w-full rounded-xl bg-orange-600 py-2.5 font-bold text-white disabled:opacity-50">
-                        Confirmar Baja Comercial · {{ money(montoComercial) }}
-                    </button>
+                    <div v-if="excedenteInsuficiente" class="warn-box">¡Excedente insuficiente para esta operación! (disp. {{ money(props.excedenteDisponible) }})</div>
+                    <AppField label="Motivo" class="mt-3">
+                        <AppInput v-model="formComercial.motivo" type="text" placeholder="Motivo de la baja comercial" />
+                    </AppField>
+                    <AppButton
+                        type="submit" variant="danger" block class="mt-3"
+                        :disabled="!seleccionado || excedenteInsuficiente || sinStockSuficiente" :loading="formComercial.processing"
+                    >Confirmar baja comercial · {{ money(montoComercial) }}</AppButton>
                 </form>
-            </div>
+            </section>
         </div>
 
-        <div class="mt-5 rounded-2xl border border-slate-700 bg-slate-800 p-5">
-            <h3 class="mb-3 font-semibold">Historial de Bajas</h3>
-            <form class="mb-3 flex flex-wrap items-center gap-2" @submit.prevent="filtrar">
-                <input v-model="fDesde" type="date" class="w-auto rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 text-slate-100">
-                <input v-model="fHasta" type="date" class="w-auto rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 text-slate-100">
-                <select v-model="fCajero" class="w-auto rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 text-slate-100">
+        <section class="card mt-5">
+            <h3 class="card-title">Historial de bajas</h3>
+            <FilterBar as-form @submit="filtrar">
+                <AppInput v-model="fDesde" type="date" class="filtro-fecha" aria-label="Desde" />
+                <AppInput v-model="fHasta" type="date" class="filtro-fecha" aria-label="Hasta" />
+                <AppSelect v-model="fCajero" class="filtro-sel">
                     <option :value="0">Todos los cajeros</option>
                     <option v-for="u in props.cajeros" :key="u.id" :value="u.id">{{ u.nombre }}</option>
-                </select>
-                <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2.5 font-bold text-white">Filtrar</button>
-            </form>
-            <div class="overflow-x-auto">
-                <table class="w-full text-left text-sm">
-                    <thead><tr class="border-b border-slate-700 text-xs uppercase text-slate-400"><th class="px-2 py-2">Fecha</th><th class="px-2 py-2">Producto</th><th class="px-2 py-2">Motivo</th><th class="px-2 py-2">Cant</th><th class="px-2 py-2">Exc. Usado</th><th class="px-2 py-2">Cajero</th></tr></thead>
-                    <tbody>
-                        <tr v-for="b in props.historial" :key="b.id" class="border-b border-slate-700">
-                            <td class="px-2 py-2">{{ new Date(b.created_at).toLocaleString('es-BO') }}</td>
-                            <td class="px-2 py-2 font-semibold">{{ b.descripcion }}</td>
-                            <td class="px-2 py-2">{{ b.motivo || '—' }}</td>
-                            <td class="px-2 py-2">{{ b.cantidad }}</td>
-                            <td class="px-2 py-2">{{ Number(b.monto_excedente_usado) > 0 ? money(b.monto_excedente_usado) : '—' }}</td>
-                            <td class="px-2 py-2">{{ b.usuario || '' }}</td>
-                        </tr>
-                        <tr v-if="!props.historial.length"><td colspan="6" class="px-2 py-8 text-center text-slate-400">No hay registros de bajas.</td></tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
+                </AppSelect>
+                <AppButton type="submit">Filtrar</AppButton>
+            </FilterBar>
+            <AppTable :columns="columnasHistorial" :rows="props.historial" dense empty-title="No hay registros de bajas">
+                <template #cell-fecha="{ row }">{{ new Date(row.created_at).toLocaleString('es-BO') }}</template>
+                <template #cell-producto="{ row }"><b>{{ row.descripcion }}</b></template>
+                <template #cell-motivo="{ row }">{{ row.motivo || '—' }}</template>
+                <template #cell-cantidad="{ row }"><span class="num">{{ row.cantidad }}</span></template>
+                <template #cell-excedente="{ row }"><span class="num">{{ Number(row.monto_excedente_usado) > 0 ? money(row.monto_excedente_usado) : '—' }}</span></template>
+                <template #cell-usuario="{ row }">{{ row.usuario || '' }}</template>
+            </AppTable>
+        </section>
 
-        <div v-if="mostrarModalBaja" class="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/70 p-4" @click.self="mostrarModalBaja = false">
-            <div class="mt-16 w-full max-w-md rounded-2xl border border-slate-700 bg-slate-800 p-6 text-slate-100">
-                <h3 class="mb-3 text-lg font-semibold">Registrar Nueva Baja</h3>
-                <form @submit.prevent="formModal.post('/bajas', { preserveScroll: true, onSuccess: () => { mostrarModalBaja = false; } })">
-                    <div class="relative mb-3">
-                        <label :class="lblCls">Buscar Producto</label>
-                        <input v-model="buscarModal" type="text" placeholder="Buscar producto…" :class="inputCls" autocomplete="off" @input="onEscribirModal">
-                        <div v-if="resultadosModal.length" class="absolute left-0 right-0 top-full z-30 mt-1 max-h-56 overflow-auto rounded-xl border border-slate-600 bg-slate-900 shadow-2xl">
-                            <div v-for="p in resultadosModal" :key="p.id" class="cursor-pointer border-b border-slate-700 px-3 py-2 hover:bg-blue-500/10" @click="seleccionarModal(p)">
-                                <b>{{ p.descripcion }}</b> <span class="text-xs text-slate-400">Stock {{ p.existencia }}</span>
-                            </div>
-                        </div>
+        <AppModal v-model="mostrarModalBaja" title="Registrar nueva baja" size="sm">
+            <form id="baja-form" @submit.prevent="formModal.post('/bajas', { preserveScroll: true, onSuccess: () => { mostrarModalBaja = false; } })">
+                <div class="buscador mb-3">
+                    <AppField label="Buscar producto">
+                        <AppInput v-model="buscarModal" type="text" placeholder="Buscar producto…" autocomplete="off" @input="onEscribirModal">
+                            <template #prefix><Search :size="16" /></template>
+                        </AppInput>
+                    </AppField>
+                    <div v-if="resultadosModal.length" class="resultados">
+                        <button v-for="p in resultadosModal" :key="p.id" type="button" class="resultado" @click="seleccionarModal(p)">
+                            <b>{{ p.descripcion }}</b>
+                            <span class="muted text-xs">Stock {{ p.existencia }}</span>
+                        </button>
                     </div>
-                    <p class="mb-3 text-sm">Producto a dar de baja: <b>{{ selModal?.descripcion ?? '—' }}</b><br><span class="text-slate-400">Stock actual: {{ selModal?.existencia ?? '—' }} · Costo: {{ selModal ? money(selModal.precio_costo) : '—' }}</span></p>
-                    <div class="mb-3"><label :class="lblCls">Cantidad</label><input v-model="formModal.cantidad" type="number" step="any" min="0" required :class="inputCls"><p v-if="formModal.errors.cantidad" class="mt-1 text-sm text-red-400">{{ formModal.errors.cantidad }}</p></div>
-                    <div class="mb-3"><label :class="lblCls">Motivo</label><input v-model="formModal.motivo" type="text" required placeholder="Motivo de la baja" :class="inputCls"></div>
-                    <div class="flex justify-end gap-2">
-                        <button type="button" class="rounded-lg border border-slate-600 px-4 py-2 text-sm font-bold" @click="mostrarModalBaja = false">Cancelar</button>
-                        <button type="submit" :disabled="formModal.processing || !selModal" class="rounded-lg bg-orange-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">Confirmar Baja</button>
-                    </div>
-                </form>
-            </div>
-        </div>
+                </div>
+                <p class="text-sm">Producto: <b>{{ selModal?.descripcion ?? '—' }}</b><br>
+                    <span class="muted text-xs">Stock: {{ selModal?.existencia ?? '—' }} · Costo: {{ selModal ? money(selModal.precio_costo) : '—' }}</span>
+                </p>
+                <AppField label="Cantidad" class="mt-3" :error="formModal.errors.cantidad">
+                    <AppInput v-model="formModal.cantidad" type="number" step="any" min="0" required />
+                </AppField>
+                <AppField label="Motivo" class="mt-3">
+                    <AppInput v-model="formModal.motivo" type="text" required placeholder="Motivo de la baja" />
+                </AppField>
+            </form>
+            <template #footer>
+                <AppButton variant="ghost" @click="mostrarModalBaja = false">Cancelar</AppButton>
+                <AppButton type="submit" form="baja-form" variant="danger" :disabled="!selModal" :loading="formModal.processing">Confirmar baja</AppButton>
+            </template>
+        </AppModal>
     </div>
 </template>
+
+<style scoped>
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 18px; box-shadow: var(--shadow-sm); min-width: 0; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.card-title { margin: 0 0 10px; font-size: 15px; font-weight: 700; }
+.buscador { position: relative; }
+.resultados {
+    position: absolute; left: 0; right: 0; top: 100%; z-index: 30; margin-top: 4px; max-height: 240px; overflow-y: auto;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-lg); padding: 6px;
+}
+.resultado {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%;
+    text-align: left; padding: 9px 10px; border: 0; border-radius: 8px;
+    background: transparent; color: var(--fg); font: inherit; font-size: 13px; cursor: pointer;
+}
+.resultado:hover { background: var(--surface-2); }
+.vacio { margin: 0; padding: 10px; color: var(--muted); font-size: 13px; }
+.warn-box { margin-top: 12px; border: 1px solid var(--danger); background: var(--danger-soft); color: var(--danger-text); border-radius: 12px; padding: 10px 12px; font-size: 13px; font-weight: 700; }
+.filtro-fecha { width: 160px; }
+.filtro-sel { width: 200px; }
+.muted { color: var(--muted); }
+.text-xs { font-size: 12px; }
+.text-sm { font-size: 13px; }
+.num { font-variant-numeric: tabular-nums; }
+</style>
