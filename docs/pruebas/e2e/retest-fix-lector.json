@@ -1,0 +1,48 @@
+{
+  "resultados": [
+    {
+      "id": "Retest-P3.7",
+      "desc": "↓↓ Enter elige el segundo resultado",
+      "ok": false,
+      "fallos": [
+        "esperado=Canasta Básica Familiar; ticket=[{\"texto\":\"Ticket vacío Busca o escanea un producto para comenzar\",\"qty\":null}]"
+      ]
+    },
+    {
+      "id": "Retest-P3.8",
+      "desc": "Lector rápido: 3 códigos seguidos",
+      "ok": true,
+      "fallos": []
+    },
+    {
+      "id": "Retest-P4",
+      "desc": "Cobro efectivo del ticket de P3.8",
+      "ok": true,
+      "fallos": []
+    },
+    {
+      "id": "Retest-P6.2",
+      "desc": "Balanza rápida: 3 etiquetas",
+      "ok": true,
+      "fallos": []
+    },
+    {
+      "id": "Retest-Compras",
+      "desc": "Compras: dos códigos seguidos",
+      "ok": true,
+      "fallos": []
+    },
+    {
+      "id": "Retest-Ajustes",
+      "desc": "Ajustes: dos códigos seguidos",
+      "ok": true,
+      "fallos": []
+    }
+  ],
+  "datos": {
+    "turno": "3",
+    "venta": "6"
+  },
+  "consola": [],
+  "red": []
+}

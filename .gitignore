@@ -17,6 +17,7 @@ npm-debug.log
 yarn-error.log
 /auth.json
 /docs/pruebas/perfil-*/
+/docs/pruebas/capturas/
 /.fleet
 /.idea
 /.nova

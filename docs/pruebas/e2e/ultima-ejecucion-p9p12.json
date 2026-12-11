@@ -1,0 +1,18 @@
+{
+  "resultados": [
+    {
+      "id": "P9.1-retest",
+      "desc": "POS cliente cierra clic afuera con body",
+      "ok": true,
+      "fallos": []
+    },
+    {
+      "id": "P12.1-retest",
+      "desc": "Pantalla cliente: URL del botón y pantalla renderizada",
+      "ok": true,
+      "fallos": []
+    }
+  ],
+  "consola": [],
+  "red": []
+}

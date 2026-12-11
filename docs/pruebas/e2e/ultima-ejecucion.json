@@ -1,0 +1,146 @@
+{
+  "resultados": [
+    {
+      "id": "P1.1",
+      "descripcion": "Login muestra credenciales demo y no tiene errores de consola",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P1.2",
+      "descripcion": "Login demo/demo entra al Dashboard y muestra Sucursal Centro",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P1.3",
+      "descripcion": "Abrir caja con fondo 250",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P2.1",
+      "descripcion": "Crear Queso balanza PRUEBA granel",
+      "ok": false,
+      "fallos": [
+        "stock=[object Promise]"
+      ],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P3.1",
+      "descripcion": "Ventas al entrar sin lista y con foco en buscarProducto",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P3.2",
+      "descripcion": "Escribir a abre lista y Escape la cierra conservando texto",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P3.3",
+      "descripcion": "Clic en Ticket actual cierra la lista",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P3.4",
+      "descripcion": "Tab cierra la lista",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P3.5",
+      "descripcion": "Backspace hasta vaciar cierra lista y no muestra Sin resultados",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P3.6",
+      "descripcion": "Clic en campo vacío no abre lista",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P3.7",
+      "descripcion": "escribir ar, ↓, ↓, Enter agrega el segundo resultado",
+      "ok": false,
+      "fallos": [
+        "Se esperaba Canasta Básica Familiar; ticket=[\"Sardina en lata\"]; opciones=[\"Arroz 1 kg\\n775000000001\\nBs 7,50\",\"Canasta Básica Familiar\\nBs 24,00\",\"Sardina en lata\\n775000000008\\nBs 9,50\"]"
+      ],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P3.8",
+      "descripcion": "Lector simulado: 3 códigos seguidos sin lista abierta",
+      "ok": false,
+      "fallos": [
+        "ticket=[\"Arroz 1 kg\",\"Aceite 900 ml\"]"
+      ],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P4.1",
+      "descripcion": "F12 abre Cobrar con total 22,50",
+      "ok": false,
+      "fallos": [
+        "total no visible: Cobrar venta\nSubtotal\nBs 18,50\nDescuento\n- Bs 0,00\nTotal a cobrar\nBs 18,50\nAgregar IVA del 13% configurado al total\nEfectivo\nQR\nMixto\nTarjeta\nCrédito\nMONTO RECIBIDO (BS)\nCambio a entregar\nBs 0,00\nNOTA DE VENTA (OPCIONAL)\nCancelar\nConfirmar cobro"
+      ],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P4.2",
+      "descripcion": "Efectivo 100 muestra cambio 77,50",
+      "ok": false,
+      "fallos": [
+        "cambio no visible: Cobrar venta\nSubtotal\nBs 18,50\nDescuento\n- Bs 0,00\nTotal a cobrar\nBs 18,50\nAgregar IVA del 13% configurado al total\nEfectivo\nQR\nMixto\nTarjeta\nCrédito\nMONTO RECIBIDO (BS)\nCambio a entregar\nBs 81,50\nNOTA DE VENTA (OPCIONAL)\nCancelar\nConfirmar cobro"
+      ],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P4.3",
+      "descripcion": "Confirmar cobro registra venta y descuenta stock",
+      "ok": false,
+      "fallos": [
+        "venta=18.50|100.00|81.50|completada|2",
+        "items=1\t1.000\t7.50\t7.50\r\n2\t1.000\t11.00\t11.00",
+        "stock 775000000003=60.000 (esperado 59)",
+        "stock 775000000016=90.000 (esperado 89)"
+      ],
+      "consola": [],
+      "red": []
+    }
+  ],
+  "datos": {
+    "turnoId": "2",
+    "productoId": "10",
+    "ventaEfectivoId": "1"
+  },
+  "consola": [],
+  "red": []
+}

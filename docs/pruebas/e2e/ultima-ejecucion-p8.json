@@ -1,0 +1,38 @@
+{
+  "resultados": [
+    {
+      "id": "P8.1",
+      "desc": "Cierre muestra tarjetas de resumen",
+      "ok": true,
+      "fallos": []
+    },
+    {
+      "id": "P8.2",
+      "desc": "Arqueo esperado-5 y diferencia -5",
+      "ok": true,
+      "fallos": []
+    },
+    {
+      "id": "P8.3",
+      "desc": "Cerrar caja y verificar BD",
+      "ok": true,
+      "fallos": []
+    },
+    {
+      "id": "P8.4",
+      "desc": "Reabrir caja con fondo 250",
+      "ok": true,
+      "fallos": []
+    }
+  ],
+  "datos": {
+    "esperado": 284.5,
+    "contadoTxt": "Bs 279,50",
+    "diff": {
+      "value": "Bs -5,00",
+      "clase": "stat-card stat-card--danger"
+    },
+    "turno": "2",
+    "turnoNuevo": "3"
+  }
+}

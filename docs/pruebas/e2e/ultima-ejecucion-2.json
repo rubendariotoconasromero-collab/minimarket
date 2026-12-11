@@ -1,0 +1,163 @@
+{
+  "resultados": [
+    {
+      "id": "P3.8-retest",
+      "descripcion": "Lector simulado con buscador vacío",
+      "ok": false,
+      "fallos": [
+        "ticket=[\"Arroz 1 kg\",\"Fideo 500 g\"]"
+      ],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P4-retest",
+      "descripcion": "Venta efectivo con 3 productos del lector",
+      "ok": false,
+      "fallos": [
+        "total no 22,50",
+        "cambio no 77,50",
+        "venta=13.50|100.00|86.50|completada|2",
+        "items=1.000\t7.50\t7.50\r\n1.000\t6.00\t6.00",
+        "stock 775000000003=60 antes=60.000"
+      ],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P5.1-P5.2",
+      "descripcion": "Pollo granel: modal cantidad e importe al escribir",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P5.4",
+      "descripcion": "Cobro granel registra cantidad 0.5, precio 20, importe 10",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P6.1",
+      "descripcion": "Etiqueta balanza 2000099010000 agrega Queso 0.5 kg una vez",
+      "ok": false,
+      "fallos": [
+        "ticket=[\"Queso balanza PRUEBA\\n00099\\nExist. 10\\n\\tBs 20,00\\n/kg\\n\\t\\n\\t\\tBs 10,00\\t\"]"
+      ],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P6.2",
+      "descripcion": "Tres etiquetas seguidas suman 1.75 kg / 35 Bs sin duplicar",
+      "ok": false,
+      "fallos": [
+        "total no 35,00: \"PRODUCTO\\tPRECIO\\tCANTIDAD\\tDESC. BS\\tIMPORTE\\t\\nACCIONES\\n\\n\\nQueso balanza PRUEBA\\n00099\\nExist. 10\\n\\tBs 20,00\\n/kg\\n\\t\\n\\t\\tBs 30,00\\t\""
+      ],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P6.3",
+      "descripcion": "PLU inexistente 2000098010000",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P6.4",
+      "descripcion": "Vaciar ticket sin cobrar",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P7.1",
+      "descripcion": "Venta QR de Detergente",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P7.2",
+      "descripcion": "Devolver 1 Arroz de la venta P4",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P7.3",
+      "descripcion": "Cancelar venta QR completa como admin",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P8.1",
+      "descripcion": "Cierre muestra resumen del turno",
+      "ok": false,
+      "fallos": [
+        "Faltan tarjetas del resumen"
+      ],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P8.2",
+      "descripcion": "Arqueo con contado esperado - 5 muestra diferencia -5",
+      "ok": false,
+      "fallos": [
+        "contado=null",
+        "diferencia=null",
+        "clase diferencia="
+      ],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P8.3",
+      "descripcion": "Cerrar caja registra efectivo_real y diferencia -5",
+      "ok": false,
+      "fallos": [
+        "No se encontró botón: Sí, cerrar caja"
+      ],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P8.4",
+      "descripcion": "Reabrir caja con fondo 250",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    }
+  ],
+  "datos": {
+    "turnoId": "2",
+    "stockAntesP4": {
+      "arroz": "119.000",
+      "gaseosa": "60.000",
+      "fideo": "90.000"
+    },
+    "ventaEfectivoId": "2",
+    "stockPolloAntes": "14.500",
+    "ventaGranelId": "3",
+    "stockQuesoAntes": "10.000",
+    "stockDetergenteAntes": 40,
+    "ventaQrId": "4",
+    "ventaFolio": "SC-00002",
+    "esperado": 0,
+    "turnoNuevoId": "2"
+  },
+  "consola": [],
+  "red": []
+}

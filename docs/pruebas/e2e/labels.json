@@ -1,0 +1,130 @@
+﻿[
+  {
+    "texto": "Tipo de venta",
+    "for": "v-5",
+    "activo": "v-5",
+    "tagActivo": "SELECT",
+    "okFor": true,
+    "okWrapped": null
+  },
+  {
+    "texto": "C├│digo de barras",
+    "for": "v-6",
+    "activo": "v-6",
+    "tagActivo": "INPUT",
+    "okFor": true,
+    "okWrapped": null
+  },
+  {
+    "texto": "Departamento",
+    "for": "v-7",
+    "activo": "v-7",
+    "tagActivo": "SELECT",
+    "okFor": true,
+    "okWrapped": null
+  },
+  {
+    "texto": "Proveedor",
+    "for": "v-8",
+    "activo": "v-8",
+    "tagActivo": "SELECT",
+    "okFor": true,
+    "okWrapped": null
+  },
+  {
+    "texto": "Descripci├│n *",
+    "for": "v-9",
+    "activo": "v-9",
+    "tagActivo": "INPUT",
+    "okFor": true,
+    "okWrapped": null
+  },
+  {
+    "texto": "Costo (Bs)",
+    "for": "v-10",
+    "activo": "v-10",
+    "tagActivo": "INPUT",
+    "okFor": true,
+    "okWrapped": null
+  },
+  {
+    "texto": "Margen %",
+    "for": "v-11",
+    "activo": "v-11",
+    "tagActivo": "INPUT",
+    "okFor": true,
+    "okWrapped": null
+  },
+  {
+    "texto": "Precio venta (Bs)",
+    "for": "v-12",
+    "activo": "v-12",
+    "tagActivo": "INPUT",
+    "okFor": true,
+    "okWrapped": null
+  },
+  {
+    "texto": "Mayoreo (Bs)",
+    "for": "v-13",
+    "activo": "v-13",
+    "tagActivo": "INPUT",
+    "okFor": true,
+    "okWrapped": null
+  },
+  {
+    "texto": "Imagen (archivo)",
+    "for": "v-14",
+    "activo": "v-13",
+    "tagActivo": "INPUT",
+    "okFor": false,
+    "okWrapped": null
+  },
+  {
+    "texto": "Vista previa",
+    "for": "v-15",
+    "activo": "v-13",
+    "tagActivo": "INPUT",
+    "okFor": false,
+    "okWrapped": null
+  },
+  {
+    "texto": "Controlar inventario",
+    "for": null,
+    "activo": "",
+    "tagActivo": "INPUT",
+    "okFor": null,
+    "okWrapped": true
+  },
+  {
+    "texto": "Rastrear vencimiento (lotes)",
+    "for": null,
+    "activo": "",
+    "tagActivo": "INPUT",
+    "okFor": null,
+    "okWrapped": true
+  },
+  {
+    "texto": "Vencimiento (lote / pr├│ximo)",
+    "for": "v-16",
+    "activo": "v-16",
+    "tagActivo": "INPUT",
+    "okFor": true,
+    "okWrapped": null
+  },
+  {
+    "texto": "Stock m├¡nimo",
+    "for": "v-17",
+    "activo": "v-17",
+    "tagActivo": "INPUT",
+    "okFor": true,
+    "okWrapped": null
+  },
+  {
+    "texto": "Stock m├íximo",
+    "for": "v-18",
+    "activo": "v-18",
+    "tagActivo": "INPUT",
+    "okFor": true,
+    "okWrapped": null
+  }
+]

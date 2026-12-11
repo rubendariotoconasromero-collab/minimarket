@@ -1,0 +1,181 @@
+{
+  "resultados": [
+    {
+      "id": "P4-control",
+      "desc": "Cobro en efectivo con 3 productos preparados manualmente",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P9.1",
+      "desc": "POS: cliente Maria Lopez",
+      "ok": false,
+      "fallos": [
+        "clic afuera no cerró"
+      ],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P9.2",
+      "desc": "Cotizaciones: producto",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P9.3",
+      "desc": "Cotizaciones: cliente registrado y texto libre",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P9.4",
+      "desc": "Compras modal: producto y doble Escape",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P9.5",
+      "desc": "Ajustes: producto al conteo",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P9.6",
+      "desc": "Traslados: producto",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P9.7",
+      "desc": "Bajas comercial: nombre queda escrito",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P9.8",
+      "desc": "Bajas modal: nombre y doble Escape",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P9.9",
+      "desc": "Etiquetas: producto y vista previa",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P10.1",
+      "desc": "Cambiar a Sucursal Norte y volver",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P10.2",
+      "desc": "Atajos F1/F4/F5/F9 desde Dashboard",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P10.3",
+      "desc": "Contraer menú y persistir tras recargar",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P10.4",
+      "desc": "Tema claro persiste tras recargar",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P10.5",
+      "desc": "Gráficos cambian de tema y tooltip legible",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P10.6",
+      "desc": "Recorrer todas las páginas sin errores de consola/HTTP",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P11.1",
+      "desc": "Drawer móvil abre y cierra con Escape/X/fondo",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P11.2",
+      "desc": "Sin scroll horizontal en 390 y 768",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P11.3",
+      "desc": "Ventas 390: tocar fuera cierra lista",
+      "ok": true,
+      "fallos": [],
+      "consola": [],
+      "red": []
+    },
+    {
+      "id": "P12.1",
+      "desc": "Pantalla del cliente con producto y total",
+      "ok": false,
+      "fallos": [
+        "No se abrió la pantalla"
+      ],
+      "consola": [],
+      "red": []
+    }
+  ],
+  "datos": {
+    "stockAntesP4Control": "119.000",
+    "ventaP4Control": "5",
+    "atajos": [
+      "F1:/ventas",
+      "F4:/productos",
+      "F5:/inventario",
+      "F9:/reportes"
+    ],
+    "paginasRevisadas": 21
+  },
+  "consola": [],
+  "red": []
+}

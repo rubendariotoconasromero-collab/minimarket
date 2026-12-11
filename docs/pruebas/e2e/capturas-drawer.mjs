@@ -1,0 +1,36 @@
+import { spawn } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
+
+const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+const PORT = 9369;
+const BASE = 'http://127.0.0.1:8001';
+const OUT = 'C:/laragon/www/minimarket/laravel-app/docs/pruebas/capturas';
+const edge = spawn(EDGE, ['--headless=new', '--no-sandbox', '--disable-gpu', `--remote-debugging-port=${PORT}`, '--user-data-dir=C:/laragon/www/minimarket/laravel-app/docs/pruebas/perfil-drawer', '--window-size=1366,900', 'about:blank'], { stdio: 'ignore' });
+const json = async (url, method = 'GET') => (await fetch(url, { method })).json();
+for (let i = 0; i < 50; i++) { try { await json(`http://127.0.0.1:${PORT}/json/version`); break; } catch { await sleep(200); } }
+const target = await json(`http://127.0.0.1:${PORT}/json/new?about:blank`, 'PUT');
+const ws = new WebSocket(target.webSocketDebuggerUrl);
+await new Promise((r) => { ws.onopen = r; });
+let seq = 0; const pend = new Map();
+ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); } };
+const send = (method, params = {}) => new Promise((res, rej) => { const id = ++seq; pend.set(id, (m) => (m.error ? rej(m.error) : res(m.result))); ws.send(JSON.stringify({ id, method, params })); });
+const ev = async (x) => (await send('Runtime.evaluate', { expression: x, returnByValue: true, awaitPromise: true })).result?.value;
+const wait = async (x, t = 15000) => { const fin = Date.now() + t; while (Date.now() < fin) { if (await ev(x)) return true; await sleep(120); } return false; };
+const nav = async (p) => { await send('Page.navigate', { url: BASE + p }); await wait(`!!document.querySelector('h1')`); await sleep(400); };
+const captura = async (n) => { const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false }); writeFileSync(`${OUT}/${n}.png`, Buffer.from(r.data, 'base64')); };
+await send('Page.enable'); await send('Runtime.enable');
+await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
+await nav('/login');
+await ev(`(()=>{ const set=(e,v)=>{ const s=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set; s.call(e,v); e.dispatchEvent(new InputEvent('input',{bubbles:true,data:v})); }; set(document.getElementById('usuario'),'demo'); set(document.getElementById('contrasena'),'demo'); document.querySelector('form').requestSubmit(); return true; })()`);
+await wait(`location.pathname === '/dashboard'`, 20000); await sleep(500);
+await ev(`(()=>{ const b=document.querySelector('button[aria-label="Contraer menú"]'); b?.click(); return true; })()`);
+await sleep(400);
+await captura('P10.3-sidebar-contraido');
+await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+await nav('/dashboard');
+await ev(`(()=>{ const b=[...document.querySelectorAll('button')].find((x)=>x.getAttribute('aria-label')?.includes('Abrir menú')); b?.click(); return true; })()`);
+await sleep(500);
+await captura('P11.1-drawer-390');
+console.log(JSON.stringify({ abierto: await ev(`!!document.querySelector('.sidebar--open')`) }));
+ws.close(); edge.kill();

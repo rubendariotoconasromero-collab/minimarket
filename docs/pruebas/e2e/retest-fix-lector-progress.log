@@ -1,0 +1,24 @@
+2026-12-11T15:12:22.816Z login url=http://127.0.0.1:8001/login
+2026-12-11T15:12:24.372Z INICIO Retest-P3.7
+2026-12-11T15:12:24.375Z P3.7 nav
+2026-12-11T15:12:25.451Z P3.7 limpia
+2026-12-11T15:12:25.609Z P3.7 escribe
+2026-12-11T15:12:25.672Z P3.7 espera opciones
+2026-12-11T15:12:26.551Z P3.7 opciones
+2026-12-11T15:12:26.553Z P3.7 opts=["Arroz 1 kg\n775000000001\nBs 7,50","Canasta Básica Familiar\nBs 24,00","Sardina en lata\n775000000008\nBs 9,50"]
+2026-12-11T15:12:26.659Z P3.7 down1
+2026-12-11T15:12:26.770Z P3.7 down2
+2026-12-11T15:12:26.772Z dialogo JS: No hay stock suficiente de "Canasta Básica Familiar" (disp. 0)
+2026-12-11T15:12:26.878Z P3.7 enter
+2026-12-11T15:12:27.490Z P3.7 cart
+2026-12-11T15:12:28.218Z FIN Retest-P3.7 FALLA esperado=Canasta Básica Familiar; ticket=[{"texto":"Ticket vacío Busca o escanea un producto para comenzar","qty":null}]
+2026-12-11T15:12:28.219Z INICIO Retest-P3.8
+2026-12-11T15:12:32.638Z FIN Retest-P3.8 OK
+2026-12-11T15:12:32.638Z INICIO Retest-P4
+2026-12-11T15:12:34.607Z FIN Retest-P4 OK
+2026-12-11T15:12:34.608Z INICIO Retest-P6.2
+2026-12-11T15:12:39.551Z FIN Retest-P6.2 OK
+2026-12-11T15:12:39.552Z INICIO Retest-Compras
+2026-12-11T15:12:44.204Z FIN Retest-Compras OK
+2026-12-11T15:12:44.204Z INICIO Retest-Ajustes
+2026-12-11T15:12:47.812Z FIN Retest-Ajustes OK
