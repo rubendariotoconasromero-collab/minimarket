@@ -7,6 +7,9 @@ return [
     'modulos' => [
         'ventas' => 'Ventas',
         'pos' => 'POS Visual',
+        'pesaje' => 'Pesaje y emisión de etiquetas',
+        'pesaje_reimprimir' => 'Pesaje · Reimprimir etiquetas de la sucursal',
+        'pesaje_anular' => 'Pesaje · Anular etiquetas de la sucursal',
         'cotizaciones' => 'Cotizaciones',
         'creditos' => 'Créditos',
         'clientes' => 'Clientes',

@@ -5,7 +5,7 @@ export default { layout: AppLayout };
 
 <script setup>
 import { CloudUpload, MonitorSmartphone, Package, ScanLine, Search, Star, Store } from '@lucide/vue';
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import CantidadModal from '../../Components/pos/CantidadModal.vue';
 import CartTable from '../../Components/pos/CartTable.vue';
 import ClienteRapidoModal from '../../Components/pos/ClienteRapidoModal.vue';
@@ -22,6 +22,7 @@ import EmptyState from '../../Components/ui/EmptyState.vue';
 import PageHeader from '../../Components/ui/PageHeader.vue';
 import StatusBadge from '../../Components/ui/StatusBadge.vue';
 import { buscarClientes, buscarProductos, money } from '../../lib/api';
+import { esCodigoPesaje } from '../../lib/pesajeCaja';
 import { usePosStore } from '../../stores/pos';
 import { useUiStore } from '../../stores/ui';
 import { Link, usePage } from '@inertiajs/vue3';
@@ -43,27 +44,37 @@ function mostrarToast(msg, tipo = 'success') {
 }
 
 const q = ref('');
+const buscador = ref(null);
 const deptoActivo = ref(0);
 const modoSugeridos = ref(false);
 const productos = ref([]);
 const cargando = ref(true);
 let timerBusqueda = null;
+let consulta = 0;
 
 async function cargarGrid() {
+    const actual = ++consulta;
+    if (esCodigoPesaje(q.value)) {
+        productos.value = [];
+        cargando.value = false;
+        return;
+    }
     cargando.value = true;
     try {
         const params = { limit: 120 };
         if (modoSugeridos.value) params.sugeridos = '1';
         else if (deptoActivo.value > 0) params.departamento_id = deptoActivo.value;
-        productos.value = await buscarProductos(q.value, params);
+        const filas = await buscarProductos(q.value, params);
+        if (actual === consulta) productos.value = filas;
     } catch (_) {
-        productos.value = [];
+        if (actual === consulta) productos.value = [];
     } finally {
-        cargando.value = false;
+        if (actual === consulta) cargando.value = false;
     }
 }
 function onEscribir() {
     clearTimeout(timerBusqueda);
+    if (esCodigoPesaje(q.value)) return cargarGrid();
     timerBusqueda = setTimeout(cargarGrid, 250);
 }
 
@@ -77,6 +88,7 @@ async function buscarClientesEnVivo(texto) {
 const mostrarCobrar = ref(false);
 const procesandoCobro = ref(false);
 const errorCobro = ref('');
+watch(mostrarCobrar, () => { errorCobro.value = ''; });
 
 async function confirmarCobro(payloadParcial) {
     procesandoCobro.value = true;
@@ -103,21 +115,24 @@ async function sincronizarAhora() {
 }
 
 const mostrarScanner = ref(false);
-async function onCodigoScanner(codigo) {
-    q.value = codigo;
-    const rows = await buscarProductos(codigo, { limit: 5 });
-    if (rows.length) {
-        pos.seleccionarProducto(rows[0]);
-        q.value = '';
-    } else {
-        mostrarToast('Código no encontrado: ' + codigo, 'warning');
-    }
+function onCodigoScanner(codigo) {
+    if (!codigo.trim()) return;
+    clearTimeout(timerBusqueda);
+    q.value = '';
+    cargarGrid();
+    pos.leerCodigo(codigo, (texto, filas) => {
+        if (q.value) return;
+        consulta++;
+        cargando.value = false;
+        q.value = texto;
+        productos.value = filas;
+    });
 }
 
 function onF12(e) {
     if (e.key === 'F12') {
         e.preventDefault();
-        if (pos.ticket.items.length) mostrarCobrar.value = true;
+        if (pos.ticket.items.length && !pos.bloqueoCobro) mostrarCobrar.value = true;
     }
 }
 
@@ -132,11 +147,15 @@ function stockProducto(p) {
 
 onMounted(() => {
     pos.inicializar(props.posConfig, 'sess_cajero_' + (page.props.auth?.user?.id ?? 1));
+    if (window.matchMedia?.('(pointer: fine)').matches) buscador.value?.focus();
     cargarGrid();
     setTimeout(() => pos.refrescarCache().catch(() => {}), 600);
     document.addEventListener('keydown', onF12);
 });
-onBeforeUnmount(() => document.removeEventListener('keydown', onF12));
+onBeforeUnmount(() => {
+    clearTimeout(timerBusqueda);
+    document.removeEventListener('keydown', onF12);
+});
 </script>
 
 <template>
@@ -157,7 +176,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onF12));
 
         <div class="pos-grid">
             <div class="pos-catalogo">
-                <AppInput v-model="q" type="text" size="lg" aria-label="Buscar producto" placeholder="Buscar producto por nombre o código…" @input="onEscribir">
+                <AppInput ref="buscador" v-model="q" type="text" size="lg" aria-label="Buscar producto"
+                    placeholder="Escanear etiqueta o buscar producto…" @input="onEscribir" @keydown.enter.prevent="onCodigoScanner(q)">
                     <template #prefix><Search :size="18" /></template>
                 </AppInput>
 
@@ -177,6 +197,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onF12));
                     <div v-for="i in 8" :key="i" class="prod-card prod-card--skeleton">
                         <AppSkeleton :lines="3" />
                     </div>
+                </div>
+                <div v-else-if="esCodigoPesaje(q)" class="pos-vacio">
+                    <AppButton size="lg" :icon="ScanLine" @click="onCodigoScanner(q)">Verificar código {{ q }}</AppButton>
                 </div>
                 <div v-else-if="!productos.length" class="pos-vacio">
                     <EmptyState title="No se encontraron productos" hint="Prueba con otro nombre, código o departamento" />
@@ -230,19 +253,25 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onF12));
                 </div>
 
                 <div class="pos-carrito">
+                    <div v-if="pos.tickets.length > 1" class="flex flex-wrap gap-2 mb-2">
+                        <AppButton v-for="(t, idx) in pos.tickets" :key="t.id" size="sm"
+                            :variant="idx === pos.activoIdx ? 'primary' : 'secondary'" @click="pos.activarTicket(idx)">
+                            {{ t.label }} · {{ t.items.length }}
+                        </AppButton>
+                    </div>
                     <CartTable compact />
                     <p class="pos-hint">{{ pos.totales.n }} artículo(s) en carrito</p>
                 </div>
 
                 <AppField label="Descuento (Bs)">
-                    <AppInput type="number" step="any" min="0" inputmode="decimal" :model-value="pos.ticket.descuento || 0" @change="pos.setDescuentoTicket($event.target.value)" />
+                    <AppInput type="number" step="any" min="0" inputmode="decimal" :disabled="!!pos.ticket.cobroPendiente" :model-value="pos.ticket.descuento || 0" @change="pos.setDescuentoTicket($event.target.value)" />
                 </AppField>
 
                 <div class="pos-total">
                     <span>TOTAL</span><span class="num">{{ money(pos.totales.total) }}</span>
                 </div>
-                <AppButton variant="success" size="xl" block :disabled="!pos.ticket.items.length" @click="mostrarCobrar = true">
-                    Cobrar venta (F12)
+                <AppButton variant="success" size="xl" block :disabled="!pos.ticket.items.length || !!pos.bloqueoCobro" @click="mostrarCobrar = true">
+                    {{ pos.ticket.cobroPendiente ? 'Recuperar cobro (F12)' : 'Cobrar venta (F12)' }}
                 </AppButton>
                 <AppButton v-if="pos.pendientesCount" variant="danger" size="sm" block :icon="CloudUpload" @click="sincronizarAhora">
                     Sincronizar ahora ({{ pos.pendientesCount }})

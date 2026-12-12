@@ -44,6 +44,11 @@ class FacturaController extends Controller
         }
 
         $ventas = $query->orderByDesc('v.id')->paginate($porPagina)->withQueryString();
+        $ventas->through(function ($venta) {
+            unset($venta->hash_solicitud, $venta->client_uuid);
+
+            return $venta;
+        });
 
         $ticket = null;
         $ticketItems = [];
@@ -54,10 +59,15 @@ class FacturaController extends Controller
                 ->leftJoin('clientes as c', 'c.id', '=', 'v.cliente_id')
                 ->select('v.*', 's.nombre as sucursal', 'u.nombre as cajero', 'c.nombre as cliente')
                 ->where('v.id', $ticketId)
+                ->when(! $request->user()->esAdmin(), fn ($q) => $q->where('v.sucursal_id', $sucursalFiltro))
                 ->first();
             if ($row) {
                 $ticket = (array) $row;
-                $ticketItems = DB::table('venta_items')->where('venta_id', $ticketId)->get()->toArray();
+                unset($ticket['hash_solicitud'], $ticket['client_uuid']);
+                $ticketItems = DB::table('venta_items as vi')
+                    ->leftJoin('pesajes as p', 'p.venta_item_id', '=', 'vi.id')
+                    ->where('vi.venta_id', $ticketId)->orderBy('vi.id')
+                    ->get(['vi.*', 'p.codigo as pesaje_codigo'])->toArray();
                 $ticket['total_devoluciones'] = (float) (DB::table('devoluciones')->where('venta_id', $ticketId)->sum('monto') ?? 0);
                 $sid = (int) $row->sucursal_id;
                 $ticket['config'] = [

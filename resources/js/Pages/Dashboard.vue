@@ -5,7 +5,7 @@ export default { layout: AppLayout };
 
 <script setup>
 import { Link, usePage } from '@inertiajs/vue3';
-import { BarChart3, Bell, CheckCircle2, LayoutDashboard, Lock, MonitorSmartphone, Package, Settings, ShoppingCart, TrendingUp, Users } from '@lucide/vue';
+import { BarChart3, Bell, CheckCircle2, LayoutDashboard, Lock, MonitorSmartphone, Package, Scale, Settings, ShoppingCart, TrendingUp, Users } from '@lucide/vue';
 import { computed } from 'vue';
 import AppBadge from '../Components/ui/AppBadge.vue';
 import AppButton from '../Components/ui/AppButton.vue';
@@ -31,6 +31,7 @@ const fmtFecha = (f) => (f ? new Date(f + 'T00:00:00').toLocaleDateString('es-BO
 const accesos = computed(() => [
     { label: 'Ventas', desc: 'Ticketera de caja', icon: ShoppingCart, href: '/ventas', perm: 'ventas' },
     { label: 'POS Visual', desc: 'Grilla táctil', icon: MonitorSmartphone, href: '/pos', perm: 'pos' },
+    { label: 'Carnicería', desc: 'Pesaje y etiquetas', icon: Scale, href: '/pesaje', perm: 'pesaje' },
     { label: 'Productos', desc: 'Catálogo y precios', icon: Package, href: '/productos', perm: 'productos' },
     { label: 'Reportes', desc: 'Ventas y ganancias', icon: BarChart3, href: '/reportes', perm: 'reportes' },
     { label: 'Configuración', desc: 'Negocio y usuarios', icon: Settings, href: '/configuracion', perm: 'configuracion' },

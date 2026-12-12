@@ -36,6 +36,8 @@ class VentasPageController extends Controller
 
         return [
             'posConfig' => [
+                'sucursal_id' => $sucursalId,
+                'cajero_id' => $request->user()->id,
                 'permitir_sin_stock' => $bool($cfg('permitir_venta_sin_stock', '0')),
                 'iva_porcentaje' => (float) ($cfg('iva_porcentaje', '13') ?: 0),
                 'puntos_habilitado' => $bool($cfg('habilitar_puntos', '1')),

@@ -8,6 +8,7 @@ use App\Domain\Stock\StockService;
 use App\Models\Cliente;
 use App\Models\Devolucion;
 use App\Models\MovimientoKardex;
+use App\Models\Pesaje;
 use App\Models\Producto;
 use App\Models\QrPago;
 use App\Models\User;
@@ -33,67 +34,31 @@ class VentasService
      */
     public function cobrar(array $data, User $cajero): array
     {
-        // Idempotencia offline (Fase 5): reintentar la misma venta no duplica folio/stock.
-        if (! empty($data['client_uuid'])) {
-            $existente = Venta::where('client_uuid', $data['client_uuid'])->first();
-            if ($existente) {
-                return ['venta' => $existente, 'caja_autoabierta' => false, 'duplicada' => true];
-            }
-        }
+        $sucursalId = (int) ($data['sucursal_id'] ?? $this->configuracion->sucursalActualId());
+        $conPesajes = (bool) array_column($data['items'], 'pesaje_codigo');
+        $hash = $conPesajes ? $this->hashSolicitud($data) : null;
 
-        return DB::transaction(function () use ($data, $cajero) {
-            $sucursalId = (int) ($data['sucursal_id'] ?? $this->configuracion->sucursalActualId());
-            $items = $data['items'];
+        return DB::transaction(function () use ($data, $cajero, $sucursalId, $hash) {
+            // El lock de sucursal debe preceder a las lecturas del intento y del stock.
+            $folio = $this->folios->siguiente('SC', 'ventas', $sucursalId);
+            if (! empty($data['client_uuid'])) {
+                $existente = Venta::where('client_uuid', $data['client_uuid'])->first();
+                if ($existente) {
+                    if ($existente->sucursal_id !== $sucursalId || $existente->cajero_id !== $cajero->id
+                        || $existente->hash_solicitud !== $hash) {
+                        throw new DomainException('Este identificador ya corresponde a otro cobro.');
+                    }
+
+                    return ['venta' => $existente, 'caja_autoabierta' => false, 'duplicada' => true];
+                }
+            }
+            [$detalles, $subtotal] = $this->prepararDetalle($data['items'], $sucursalId, true);
 
             $turno = $this->caja->turnoAbierto($sucursalId, $cajero->id);
             $cajaAuto = false;
             if (! $turno) {
                 $turno = $this->caja->abrir($sucursalId, $cajero->id);
                 $cajaAuto = true;
-            }
-
-            $folio = $this->folios->siguiente('SC', 'ventas', $sucursalId);
-
-            // Detalle y subtotal
-            $detalles = [];
-            $subtotal = 0.0;
-            foreach ($items as $it) {
-                $producto = Producto::find((int) $it['producto_id']);
-                if (! $producto) {
-                    throw new DomainException('Producto no encontrado: ' . $it['producto_id']);
-                }
-                $cantidad = (float) $it['cantidad'];
-                $precio = (float) $it['precio'];
-                $descItem = max(0.0, (float) ($it['descuento'] ?? 0));
-                $importe = round($precio * $cantidad - $descItem, 2);
-                $subtotal += $importe;
-                $detalles[] = [
-                    'producto' => $producto,
-                    'cantidad' => $cantidad,
-                    'precio' => $precio,
-                    'descuento' => $descItem,
-                    'importe' => $importe,
-                    'extra' => (string) ($it['precio_extra_nombre'] ?? ''),
-                ];
-            }
-            if (! $detalles) {
-                throw new DomainException('La venta no tiene productos.');
-            }
-
-            // Control de stock previo (agregado por producto)
-            $permitirSinStock = $this->boolConfig('permitir_venta_sin_stock', $sucursalId);
-            if (! $permitirSinStock) {
-                $agregado = [];
-                foreach ($detalles as $d) {
-                    $agregado[$d['producto']->id] = ($agregado[$d['producto']->id] ?? 0.0) + $d['cantidad'];
-                }
-                foreach ($agregado as $pid => $cant) {
-                    $prod = Producto::findOrFail($pid);
-                    if (! $this->stock->hayStockSuficiente($prod, $sucursalId, $cant)) {
-                        $disp = $this->stock->stockActual($pid, $sucursalId);
-                        throw new DomainException(sprintf('Stock insuficiente de "%s" (disp. %s)', $prod->descripcion, $disp));
-                    }
-                }
             }
 
             $descuentoGlobal = max(0.0, (float) ($data['descuento_global'] ?? 0));
@@ -164,7 +129,7 @@ class VentasService
                     $pagoTarjeta = max(0.0, (float) ($pagos['tarjeta'] ?? 0));
                     $pagoCredito = max(0.0, (float) ($pagos['credito'] ?? 0));
                     $suma = $pagoEfectivo + $pagoQr + $pagoTarjeta + $pagoCredito;
-                    if (abs($suma - $total) > 0.011) {
+                    if (round($suma, 2) !== $total) {
                         throw new DomainException(sprintf('Los montos mixtos (Bs %.2f) no cubren el total (Bs %.2f)', $suma, $total));
                     }
                     if ($pagoCredito > 0) {
@@ -188,11 +153,16 @@ class VentasService
                 if ($qrId === '' || (! $simulado && str_starts_with($qrId, 'SIM-'))) {
                     throw new DomainException('Falta la confirmación del pago QR');
                 }
-                if (! $simulado) {
-                    $pagado = QrPago::where('qr_id', $qrId)->where('estado', 'pagado')->exists();
-                    if (! $pagado) {
-                        throw new DomainException('El pago QR aún no fue confirmado por el banco');
-                    }
+                $qr = QrPago::where('qr_id', $qrId)->lockForUpdate()->first();
+                if ((! $simulado || $hash || $qr) && $qr?->estado !== 'pagado') {
+                    throw new DomainException('El pago QR aún no fue confirmado.');
+                }
+                if (($qr && $qr->sucursal_id !== $sucursalId)
+                    || ($hash && ((float) $qr->monto !== $pagoQr || $qr->tipo !== 'dinamico'))) {
+                    throw new DomainException('El QR no corresponde a la sucursal, tipo o monto del cobro.');
+                }
+                if ($qr?->tipo === 'dinamico' && Venta::where('qr_id', $qrId)->where('pago_qr', '>', 0)->exists()) {
+                    throw new DomainException('Este pago QR ya está vinculado a otra venta.');
                 }
             }
 
@@ -209,6 +179,7 @@ class VentasService
             $venta = Venta::create([
                 'folio' => $folio,
                 'client_uuid' => $data['client_uuid'] ?? null,
+                'hash_solicitud' => $hash,
                 'sucursal_id' => $sucursalId,
                 'cajero_id' => $cajero->id,
                 'cliente_id' => $cliente?->id,
@@ -234,11 +205,11 @@ class VentasService
 
             foreach ($detalles as $d) {
                 $prod = $d['producto'];
-                VentaItem::create([
+                $linea = VentaItem::create([
                     'venta_id' => $venta->id,
                     'producto_id' => $prod->id,
-                    'descripcion' => $prod->descripcion,
-                    'codigo' => $prod->codigo_barras ?? '',
+                    'descripcion' => $d['pesaje']?->descripcion ?? $prod->descripcion,
+                    'codigo' => $d['pesaje']?->codigo ?? $prod->codigo_barras ?? '',
                     'cantidad' => $d['cantidad'],
                     'precio_unitario' => $d['precio'],
                     'costo_unitario' => (float) $prod->precio_costo,
@@ -248,6 +219,7 @@ class VentasService
                     'precio_extra_nombre' => $d['extra'],
                 ]);
                 $this->stock->descontarParaVenta($prod, $sucursalId, $d['cantidad'], 'VENTA-' . $venta->id, $cajero->id);
+                $d['pesaje']?->update(['estado' => 'cobrado', 'venta_item_id' => $linea->id]);
             }
 
             if ($cotizacionId) {
@@ -275,7 +247,114 @@ class VentasService
             }
 
             return ['venta' => $venta->fresh(), 'caja_autoabierta' => $cajaAuto];
-        });
+        }, 3);
+    }
+
+    private function hashSolicitud(array $datos): string
+    {
+        unset($datos['client_uuid'], $datos['session_id']);
+        $ordenar = function (array $valores) use (&$ordenar): array {
+            ksort($valores);
+            foreach ($valores as $clave => $valor) {
+                if (is_array($valor)) {
+                    $valores[$clave] = $ordenar($valor);
+                }
+            }
+
+            return $valores;
+        };
+
+        return hash('sha256', json_encode($ordenar($datos), JSON_THROW_ON_ERROR));
+    }
+
+    public function validarPesajes(array $items, int $sucursalId): float
+    {
+        return $this->prepararDetalle($items, $sucursalId, false)[1];
+    }
+
+    private function prepararDetalle(array $items, int $sucursalId, bool $bloquear): array
+    {
+        $codigos = array_column($items, 'pesaje_codigo');
+        sort($codigos, SORT_STRING);
+        $bolsas = $pesados = [];
+        foreach ($codigos as $codigo) {
+            if (isset($bolsas[$codigo])) {
+                throw new DomainException("Etiqueta repetida: $codigo.");
+            }
+            $consulta = Pesaje::where('codigo', $codigo)->where('sucursal_id', $sucursalId);
+            $bolsa = ($bloquear ? $consulta->lockForUpdate() : $consulta)->first();
+            if (! $bolsa || $bolsa->estado !== 'pendiente' || $bolsa->venta_item_id !== null) {
+                throw new DomainException("Etiqueta $codigo inexistente, anulada o ya cobrada en esta sucursal.");
+            }
+            $bolsas[$codigo] = $bolsa;
+            $pesados[$bolsa->producto_id] = true;
+        }
+
+        // Detalle y subtotal
+        $detalles = [];
+        $subtotal = 0.0;
+        foreach ($items as $it) {
+            $producto = Producto::find((int) $it['producto_id']);
+            if (! $producto) {
+                throw new DomainException('Producto no encontrado: ' . $it['producto_id']);
+            }
+            $pesaje = $bolsas[$it['pesaje_codigo'] ?? ''] ?? null;
+            if ($pesaje) {
+                if ($producto->id !== $pesaje->producto_id || ! $producto->activo || $producto->tipo_venta !== 'granel'
+                    || ! DB::table('producto_sucursal')->where('sucursal_id', $sucursalId)->where('producto_id', $producto->id)->exists()) {
+                    throw new DomainException("Producto no disponible o incorrecto para la etiqueta $pesaje->codigo.");
+                }
+                $cantidad = (float) ($pesaje->gramos / 1000);
+                $precio = (float) $pesaje->precio_kg;
+                $importe = (float) $pesaje->importe;
+                if ((float) $it['cantidad'] !== $cantidad || (float) $it['precio'] !== $precio
+                    || (float) ($it['descuento'] ?? 0) !== 0.0 || ($it['precio_extra_nombre'] ?? '') !== ''
+                    || (int) ($it['gramos'] ?? $pesaje->gramos) !== $pesaje->gramos
+                    || (float) ($it['importe'] ?? $importe) !== $importe) {
+                    throw new DomainException("Los datos de la etiqueta $pesaje->codigo cambiaron. Vuelve a escanearla.");
+                }
+                $descItem = 0.0;
+            } else {
+                $cantidad = (float) $it['cantidad'];
+                $precio = (float) $it['precio'];
+                $descItem = max(0.0, (float) ($it['descuento'] ?? 0));
+                $importe = round($precio * $cantidad - $descItem, 2);
+            }
+            $subtotal += $importe;
+            $detalles[] = [
+                'producto' => $producto,
+                'pesaje' => $pesaje,
+                'cantidad' => $cantidad,
+                'precio' => $precio,
+                'descuento' => $descItem,
+                'importe' => $importe,
+                'extra' => (string) ($it['precio_extra_nombre'] ?? ''),
+            ];
+        }
+        if (! $detalles) {
+            throw new DomainException('La venta no tiene productos.');
+        }
+
+        // Control de stock previo (agregado por producto)
+        $permitirSinStock = $this->boolConfig('permitir_venta_sin_stock', $sucursalId);
+        if (! $permitirSinStock || $bolsas) {
+            $agregado = [];
+            foreach ($detalles as $d) {
+                if ($permitirSinStock && ! isset($pesados[$d['producto']->id])) {
+                    continue;
+                }
+                $agregado[$d['producto']->id] = ($agregado[$d['producto']->id] ?? 0.0) + $d['cantidad'];
+            }
+            foreach ($agregado as $pid => $cant) {
+                $prod = Producto::findOrFail($pid);
+                if (! $this->stock->hayStockSuficiente($prod, $sucursalId, $cant)) {
+                    $disp = $this->stock->stockActual($pid, $sucursalId);
+                    throw new DomainException(sprintf('Stock insuficiente de "%s" (disp. %s)', $prod->descripcion, $disp));
+                }
+            }
+        }
+
+        return [$detalles, round($subtotal, 2)];
     }
 
     /**
@@ -284,6 +363,7 @@ class VentasService
     public function devolver(Venta $venta, int $ventaItemId, float $cantidad, string $motivo, User $actor, ?string $metodoPago = null): float
     {
         return DB::transaction(function () use ($venta, $ventaItemId, $cantidad, $motivo, $actor, $metodoPago) {
+            $venta = Venta::lockForUpdate()->findOrFail($venta->id);
             if ($venta->estado !== 'completada') {
                 throw new DomainException('La venta no está activa.');
             }
@@ -352,6 +432,10 @@ class VentasService
         }
 
         DB::transaction(function () use ($venta, $actor) {
+            $venta = Venta::lockForUpdate()->findOrFail($venta->id);
+            if ($venta->estado !== 'completada') {
+                throw new DomainException('La venta ya no está activa.');
+            }
             $items = VentaItem::where('venta_id', $venta->id)->get();
             $devueltoTotal = (float) (Devolucion::where('venta_id', $venta->id)->sum('monto') ?? 0);
 

@@ -10,30 +10,32 @@ const emit = defineEmits(['update:modelValue', 'codigo']);
 const videoEl = ref(null);
 const error = ref('');
 let controls = null;
-let reader = null;
+let sesion = 0;
 
-async function detener() {
+function detener() {
+    sesion++;
     try { controls?.stop(); } catch (_) {}
     controls = null;
-    reader = null;
 }
 
 async function iniciar() {
+    const actual = ++sesion;
     error.value = '';
     await nextTick();
-    if (!videoEl.value) return;
+    if (!videoEl.value || actual !== sesion) return;
     try {
-        reader = new BrowserMultiFormatReader();
-        controls = await reader.decodeFromInputVideoDevice(undefined, videoEl.value, (result) => {
-            if (result) {
-                const texto = result.getText();
-                detener();
-                emit('codigo', texto);
-                emit('update:modelValue', false);
-            }
+        const reader = new BrowserMultiFormatReader();
+        const captura = await reader.decodeFromVideoDevice(undefined, videoEl.value, (result) => {
+            if (!result || actual !== sesion) return;
+            detener();
+            emit('codigo', result.getText());
+            emit('update:modelValue', false);
         });
+        // El primer fotograma puede leerse antes de recibir los controles de la cámara.
+        if (actual === sesion) controls = captura;
+        else captura.stop();
     } catch (e) {
-        error.value = 'No se pudo abrir la cámara (usa el lector USB o escribe el código).';
+        if (actual === sesion) error.value = 'No se pudo abrir la cámara (usa el lector USB o escribe el código).';
     }
 }
 

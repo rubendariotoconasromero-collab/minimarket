@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Domain\Configuracion\ConfiguracionService;
 use App\Domain\Stock\StockService;
 use App\Models\Departamento;
+use App\Models\Pesaje;
 use App\Models\Producto;
 use App\Models\ProductoComponente;
 use App\Models\ProductoPrecioExtra;
@@ -215,7 +216,8 @@ class ProductoController extends Controller
                     continue;
                 }
                 $codigo = trim((string) ($row[0] ?? '')) ?: null;
-                if ($codigo !== null && Producto::where('codigo_barras', $codigo)->exists()) {
+                if ($codigo !== null && (Producto::where('codigo_barras', $codigo)->exists()
+                    || Pesaje::where('codigo', $codigo)->exists())) {
                     continue;
                 }
 
@@ -285,7 +287,11 @@ class ProductoController extends Controller
 
         $datos = $request->validate([
             'descripcion' => ['required', 'string', 'max:255'],
-            'codigo_barras' => ['nullable', 'string', 'max:80', Rule::unique('productos', 'codigo_barras')->ignore($producto->id)],
+            'codigo_barras' => [
+                'nullable', 'string', 'max:80',
+                Rule::unique('productos', 'codigo_barras')->ignore($producto->id),
+                Rule::unique('pesajes', 'codigo'),
+            ],
             'departamento_id' => ['nullable', 'integer', 'exists:departamentos,id'],
             'proveedor_id' => ['nullable', 'integer', 'exists:proveedores,id'],
             'precio_costo' => ['required', 'numeric', 'min:0'],

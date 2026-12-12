@@ -18,16 +18,40 @@ class VentasController extends Controller
         private readonly ConfiguracionService $configuracion,
     ) {}
 
-    public function store(Request $request): JsonResponse
+    private function reglasDetalle(): array
     {
-        $datos = $request->validate([
+        return [
             'sucursal_id' => ['nullable', 'integer', 'exists:sucursales,id'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.producto_id' => ['required', 'integer'],
+            'items.*.pesaje_codigo' => ['sometimes', 'required', 'string', 'regex:/^98(?:[0-9]{2}){2,7}$/D', 'distinct:strict'],
+            'items.*.gramos' => ['sometimes', 'integer', 'min:1'],
+            'items.*.importe' => ['sometimes', 'numeric', 'min:0'],
             'items.*.cantidad' => ['required', 'numeric', 'gt:0'],
             'items.*.precio' => ['required', 'numeric', 'min:0'],
             'items.*.descuento' => ['nullable', 'numeric', 'min:0'],
             'items.*.precio_extra_nombre' => ['nullable', 'string', 'max:120'],
+        ];
+    }
+
+    public function validarPesajes(Request $request): JsonResponse
+    {
+        $datos = $request->validate($this->reglasDetalle());
+        try {
+            $subtotal = $this->ventas->validarPesajes($datos['items'], $this->configuracion->sucursalActualId());
+        } catch (DomainException $e) {
+            return response()->json(['error' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['ok' => true, 'subtotal' => $subtotal]);
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $conPesajes = collect($request->input('items'))->contains(
+            fn ($item) => isset($item['pesaje_codigo'])
+        );
+        $datos = $request->validate($this->reglasDetalle() + [
             'cliente_id' => ['nullable', 'integer', 'exists:clientes,id'],
             'metodo_pago' => ['required', 'in:efectivo,qr,mixto,tarjeta,credito'],
             'pago_recibido' => ['nullable', 'numeric', 'min:0'],
@@ -43,7 +67,7 @@ class VentasController extends Controller
             'qr_id' => ['nullable', 'string', 'max:80'],
             'nota' => ['nullable', 'string', 'max:255'],
             'cotizacion_id' => ['nullable', 'integer'],
-            'client_uuid' => ['nullable', 'string', 'max:64'],
+            'client_uuid' => $conPesajes ? ['required', 'uuid'] : ['nullable', 'string', 'max:64'],
             'session_id' => ['nullable', 'string', 'max:80'],
         ]);
 
@@ -101,12 +125,14 @@ class VentasController extends Controller
         }
 
         $items = DB::table('venta_items as vi')
-            ->select('vi.*', DB::raw('COALESCE((SELECT SUM(cantidad) FROM devoluciones dv WHERE dv.venta_item_id = vi.id),0) as devuelto'))
+            ->leftJoin('pesajes as p', 'p.venta_item_id', '=', 'vi.id')
+            ->select('vi.*', 'p.codigo as pesaje_codigo', DB::raw('COALESCE((SELECT SUM(cantidad) FROM devoluciones dv WHERE dv.venta_item_id = vi.id),0) as devuelto'))
             ->where('venta_id', $venta->id)
             ->get();
 
         $totalDev = (float) (DB::table('devoluciones')->where('venta_id', $venta->id)->sum('monto') ?? 0);
         $data = (array) $row;
+        unset($data['hash_solicitud'], $data['client_uuid']);
         $data['items'] = $items;
         $data['total_devoluciones'] = $totalDev;
         $data['total_neto'] = round((float) $row->total - $totalDev, 2);

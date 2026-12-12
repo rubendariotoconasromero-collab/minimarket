@@ -139,12 +139,16 @@ class ConfiguracionController extends Controller
     {
         $datos = $request->validate([
             'bascula_modelo' => ['nullable', 'string', 'max:80'],
+            'pesaje_emision' => ['sometimes', 'boolean'],
             'bascula_ip' => ['nullable', 'ipv4'],
             'bascula_puerto' => ['required', 'in:usb,COM1,COM2,COM3,COM4'],
             'bascula_etiquetas_prefijo' => ['nullable', 'string', 'max:10'],
             'bascula_etiquetas_tipo' => ['nullable', 'in:precio,peso'],
         ]);
         $datos['bascula_habilitada'] = $request->boolean('bascula_habilitada') ? '1' : '0';
+        if ($request->has('pesaje_emision')) {
+            $datos['pesaje_emision'] = $request->boolean('pesaje_emision') ? '1' : '0';
+        }
         $this->configuracion->setMany($datos);
 
         return back()->with('success', 'Configuración de báscula guardada.');
@@ -203,7 +207,7 @@ class ConfiguracionController extends Controller
 
         DB::transaction(function () {
             foreach ([
-                'devoluciones', 'venta_items', 'ventas', 'cotizacion_items', 'cotizaciones',
+                'pesajes', 'devoluciones', 'venta_items', 'ventas', 'cotizacion_items', 'cotizaciones',
                 'compra_items', 'compras', 'orden_items', 'ordenes_compra', 'gastos', 'caja_turnos',
                 'creditos_abonos', 'qr_pagos', 'movimientos_kardex', 'ajuste_items', 'ajustes',
                 'traslado_items', 'traslados', 'bajas', 'promociones', 'stock_lotes',
@@ -229,7 +233,7 @@ class ConfiguracionController extends Controller
 
         DB::transaction(function () {
             foreach ([
-                'devoluciones', 'venta_items', 'ventas', 'cotizacion_items', 'cotizaciones',
+                'pesajes', 'devoluciones', 'venta_items', 'ventas', 'cotizacion_items', 'cotizaciones',
                 'compra_items', 'compras', 'orden_items', 'ordenes_compra', 'gastos', 'caja_turnos',
                 'creditos_abonos', 'qr_pagos', 'movimientos_kardex', 'ajuste_items', 'ajustes',
                 'traslado_items', 'traslados', 'bajas', 'promociones', 'stock_lotes',

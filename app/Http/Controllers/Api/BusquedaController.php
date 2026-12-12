@@ -32,7 +32,9 @@ class BusquedaController extends Controller
             ->leftJoin('producto_sucursal as ps', fn ($j) => $j->on('ps.producto_id', '=', 'p.id')->where('ps.sucursal_id', $sucursalId))
             ->where('p.activo', true);
 
-        if ($q !== '') {
+        if ($q !== '' && $request->boolean('exacto')) {
+            $query->where('p.codigo_barras', $q);
+        } elseif ($q !== '') {
             $query->where(fn ($w) => $w->where('p.descripcion', 'like', "%{$q}%")
                 ->orWhere('p.codigo_barras', 'like', "%{$q}%"));
         }
@@ -72,12 +74,8 @@ class BusquedaController extends Controller
             ->get(['id', 'producto_id', 'fecha_vencimiento', 'cantidad'])
             ->groupBy('producto_id');
 
-        $hoy = now()->toDateString();
         $promos = Promocion::whereIn('producto_id', $ids)
-            ->where('activa', true)
-            ->where(fn ($w) => $w->whereNull('fecha_inicio')->orWhereDate('fecha_inicio', '<=', $hoy))
-            ->where(fn ($w) => $w->whereNull('fecha_fin')->orWhereDate('fecha_fin', '>=', $hoy))
-            ->orderByDesc('id')
+            ->vigentes()
             ->get()
             ->groupBy('producto_id');
 

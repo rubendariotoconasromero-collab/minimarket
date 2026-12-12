@@ -178,6 +178,7 @@ const formPuntos = useForm({
 const formFacturacion = useForm({ iva_porcentaje: str('iva_porcentaje', '13') });
 const formBascula = useForm({
     bascula_habilitada: bool(str('bascula_habilitada')),
+    pesaje_emision: bool(str('pesaje_emision')),
     bascula_ip: str('bascula_ip') || IP_BALANZA,
     bascula_modelo: str('bascula_modelo'), bascula_puerto: str('bascula_puerto', 'usb'),
     bascula_etiquetas_prefijo: str('bascula_etiquetas_prefijo', '20'),
@@ -582,12 +583,19 @@ const columnasCategorias = [
         </section>
 
         <!-- BÁSCULA -->
-        <form v-else-if="props.tab === 'bascula'" class="card" @submit.prevent="formBascula.transform((d) => ({ ...d, bascula_habilitada: d.bascula_habilitada ? '1' : '0' })).put('/configuracion/bascula', { preserveScroll: true })">
+        <form v-else-if="props.tab === 'bascula'" class="card" @submit.prevent="formBascula.transform((d) => ({ ...d, bascula_habilitada: d.bascula_habilitada ? '1' : '0', pesaje_emision: d.pesaje_emision ? '1' : '0' })).put('/configuracion/bascula', { preserveScroll: true })">
             <h3 class="card-title">Báscula conectada a la computadora</h3>
             <p class="hint-text mb-3">Abre MiniMarket Scale en la balanza y activa «Compartir por red» para leer el peso desde otra caja.</p>
             <div class="switch-row">
                 <div><b>Leer el peso automáticamente al vender por kilo</b></div>
                 <AppSwitch v-model="formBascula.bascula_habilitada" aria-label="Báscula conectada" />
+            </div>
+            <div class="switch-row">
+                <div>
+                    <b>Emitir etiquetas de carnicería en {{ props.sucursalActual }}</b>
+                    <p class="hint-text">Requiere la báscula activa. Al pausar la emisión podrás consultar y cobrar las etiquetas pendientes.</p>
+                </div>
+                <AppSwitch v-model="formBascula.pesaje_emision" aria-label="Emitir etiquetas de carnicería" />
             </div>
             <div class="grid gap-3 sm:grid-cols-2 mt-3">
                 <p v-if="usaServidor()" class="hint-text">La conexión HTTPS usa la balanza configurada en el servidor de MiniMarket.</p>

@@ -415,6 +415,7 @@ const columnasDetalle = [
             <template v-if="detalle">
                 <p class="muted text-sm">{{ detalle.cliente_nombre || 'Público General' }} · {{ detalle.metodo_pago }} · <b>{{ detalle.estado }}</b></p>
                 <AppTable :columns="columnasDetalle" :rows="detalle.items" dense>
+                    <template #cell-descripcion="{ row }">{{ row.descripcion }} <small v-if="row.pesaje_codigo">· Folio {{ row.pesaje_codigo }}</small></template>
                     <template #cell-cantidad="{ row }"><span class="num">{{ row.cantidad }}</span></template>
                     <template #cell-precio="{ row }"><span class="num">{{ money(row.precio_unitario) }}</span></template>
                     <template #cell-importe="{ row }"><span class="num">{{ money(row.importe) }}</span></template>

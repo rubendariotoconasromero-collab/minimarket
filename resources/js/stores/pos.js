@@ -2,12 +2,17 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { apiGet, apiPost, buscarProductos } from '../lib/api';
 import { LocalDB } from '../lib/db';
+import { crearColaSecuencial } from '../lib/colaSecuencial';
+import { consultarBolsa, esCodigoPesaje } from '../lib/pesajeCaja';
+import { resolverEnter } from '../lib/resolverEnter';
+import { uuid } from '../lib/uuid';
 import { useUiStore } from './ui';
 
 const STORAGE_KEY = 'mm_pos_tickets_v1';
 
 // VentasService redondea cada línea antes de sumar el ticket.
-export function importeItem({ precio, cantidad, descuento = 0 }) {
+export function importeItem({ precio, cantidad, descuento = 0, pesaje_codigo, importe_pesaje, error_pesaje }) {
+    if (pesaje_codigo) return error_pesaje ? 0 : importe_pesaje;
     const valor = precio * cantidad - (descuento || 0);
     const centavos = Math.abs(valor) * 100;
     return Math.sign(valor) * Math.round(centavos + centavos * Number.EPSILON) / 100;
@@ -42,16 +47,31 @@ export const usePosStore = defineStore('pos', () => {
     const mostrarCantidad = ref(false);
 
     const ticket = computed(() => tickets.value[activoIdx.value] ?? ticketVacio(1));
+    const encolar = crearColaSecuencial();
+    const lecturas = ref(0);
+    const conPesajes = computed(() => ticket.value.items.some(i => i.pesaje_codigo));
+    const cobrando = ref(false);
+    const bloqueoCobro = computed(() => {
+        if (lecturas.value) return 'Procesando código…';
+        if (ticket.value.items.some(i => i.error_pesaje)) return 'Hay etiquetas sin validar. Reintenta o quítalas del ticket.';
+        if (ticket.value.cobroPendiente && (ticket.value.cobroPendiente.cajero !== config.value.cajero_id
+            || ticket.value.cobroPendiente.payload.sucursal_id !== config.value.sucursal_id)) {
+            return 'Recupera este cobro con el cajero y la sucursal originales.';
+        }
+        return '';
+    });
 
     const totales = computed(() => {
         const t = ticket.value;
         const subtotal = t.items.reduce((s, i) => s + Math.round(importeItem(i) * 100), 0) / 100;
         const descuento = Math.min(t.descuento || 0, Math.max(0, subtotal));
-        return { subtotal, descuento, total: Math.max(0, subtotal - descuento), n: t.items.reduce((s, i) => s + Number(i.cantidad || 0), 0) };
+        const n = t.items.reduce((s, i) => s + (i.pesaje_codigo ? 1 : Number(i.cantidad || 0)), 0);
+        return { subtotal, descuento, total: Math.max(0, subtotal - descuento), n };
     });
 
     function persistir() {
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ tickets: tickets.value, activoIdx: activoIdx.value, seq: seq.value })); } catch (_) {}
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ tickets: tickets.value, activoIdx: activoIdx.value, seq: seq.value })); } catch (_) { return false; }
+        return true;
     }
 
     function inicializar(cfg, sesion) {
@@ -75,6 +95,7 @@ export const usePosStore = defineStore('pos', () => {
             activoIdx.value = 0;
         }
         actualizarPendientes();
+        return revalidarPesajes();
     }
 
     function nuevoTicket() {
@@ -91,6 +112,7 @@ export const usePosStore = defineStore('pos', () => {
     }
 
     function cerrarTicket(i) {
+        if (tickets.value[i]?.cobroPendiente) return;
         if (tickets.value.length <= 1) {
             tickets.value[0] = ticketVacio(seq.value++);
             activoIdx.value = 0;
@@ -119,10 +141,11 @@ export const usePosStore = defineStore('pos', () => {
     }
 
     function agregarItem(p, precio, nombreExtra, mult, cantidadBase) {
+        if (ticket.value.cobroPendiente) return;
         const t = ticket.value;
         const ext = nombreExtra || '';
         const cant = Number(cantidadBase || 1) * (Number(mult || 1));
-        const existente = t.items.find((i) => i.producto_id === p.id && (i.precio_extra_nombre || '') === ext && i.precio === precio);
+        const existente = t.items.find((i) => !i.pesaje_codigo && i.producto_id === p.id && (i.precio_extra_nombre || '') === ext && i.precio === precio);
         if (existente) {
             const acumulado = Math.round((existente.cantidad + cant) * 1000) / 1000;
             if (!validarStock(existente, acumulado)) return;
@@ -165,6 +188,7 @@ export const usePosStore = defineStore('pos', () => {
     }
 
     function seleccionarProducto(p) {
+        if (ticket.value.cobroPendiente) return;
         if (!p) return;
         productoPendiente.value = p;
         const ops = opcionesPrecio(p);
@@ -178,9 +202,10 @@ export const usePosStore = defineStore('pos', () => {
     }
 
     function cambiarCantidad(idx, delta) {
+        if (ticket.value.cobroPendiente) return;
         const t = ticket.value;
         const it = t.items[idx];
-        if (!it) return;
+        if (!it || it.pesaje_codigo) return;
         const step = it.tipo_venta === 'granel' ? 0.5 : 1;
         const nueva = Math.max(0, Math.round(((it.cantidad + delta * step) + Number.EPSILON) * 1000) / 1000);
         if (nueva <= 0) { t.items.splice(idx, 1); persistir(); syncPantalla(); return; }
@@ -191,9 +216,10 @@ export const usePosStore = defineStore('pos', () => {
     }
 
     function fijarCantidad(idx, valor) {
+        if (ticket.value.cobroPendiente) return;
         const it = ticket.value.items[idx];
         const v = parseFloat(valor);
-        if (!it || !(v > 0)) return;
+        if (!it || it.pesaje_codigo || !(v > 0)) return;
         if (!validarStock(it, v)) return;
         it.cantidad = v;
         persistir();
@@ -201,18 +227,22 @@ export const usePosStore = defineStore('pos', () => {
     }
 
     function quitarItem(idx) {
+        if (ticket.value.cobroPendiente) return;
         ticket.value.items.splice(idx, 1);
         persistir();
         syncPantalla();
     }
 
     function vaciarTicket() {
+        if (ticket.value.cobroPendiente) return;
+        delete ticket.value.avisoPago;
         ticket.value.items = [];
         persistir();
         syncPantalla();
     }
 
     function asignarCliente(cliente) {
+        if (ticket.value.cobroPendiente) return;
         ticket.value.cliente = cliente
             ? { id: Number(cliente.id), nombre: cliente.nombre, telefono: cliente.telefono || '', limite_credito: cliente.limite_credito ?? 0, saldo_actual: cliente.saldo_actual ?? 0, puntos: cliente.puntos ?? 0 }
             : null;
@@ -221,6 +251,7 @@ export const usePosStore = defineStore('pos', () => {
     }
 
     function setDescuentoTicket(valor) {
+        if (ticket.value.cobroPendiente) return;
         ticket.value.descuento = Math.max(0, parseFloat(valor) || 0);
         persistir();
         syncPantalla();
@@ -233,7 +264,7 @@ export const usePosStore = defineStore('pos', () => {
             const pagado = Date.now() < pagadoHasta.value && ticket.value.items.length === 0;
             try {
                 await apiPost(`/api/pantalla-cliente/${encodeURIComponent(sessionId.value)}`, {
-                    items: ticket.value.items.map((i) => ({
+                    items: ticket.value.items.filter(i => !i.error_pesaje).map((i) => ({
                         descripcion: i.descripcion, cantidad: i.cantidad,
                         precio: i.precio, importe: importeItem(i),
                     })),
@@ -248,6 +279,12 @@ export const usePosStore = defineStore('pos', () => {
         else syncTimer = setTimeout(ejecutar, 350);
     }
 
+    function avisarPagoQr(qr) {
+        if (!conPesajes.value) return;
+        ticket.value.avisoPago = 'QR autorizado ' + qr.qr_id + '. Confirma la venta o concilia el pago antes de volver a cobrar.';
+        persistir();
+    }
+
     function setQrPantalla(qr, inmediato = true) {
         qrPantalla.value = qr
             ? { payload: qr.payload ?? '', monto: qr.monto ?? 0, pagado: !!qr.pagado }
@@ -258,6 +295,7 @@ export const usePosStore = defineStore('pos', () => {
     async function cargarCotizacion(id) {
         const c = await apiGet(`/api/cotizaciones/${id}`);
         const t = ticket.value;
+        if (t.cobroPendiente) return;
         t.items = (c.items || []).map((i) => ({
             producto_id: i.producto_id, descripcion: i.descripcion, codigo_barras: '',
             tipo_venta: 'unidad', usa_inventario: true, imagen: '',
@@ -276,12 +314,98 @@ export const usePosStore = defineStore('pos', () => {
         syncPantalla();
     }
 
+    // La referencia local identifica la bolsa. Tras restaurar, solo el servidor fija sus valores.
+    let revision = 0;
+    async function revalidarPesajes() {
+        const actual = ++revision;
+        const vistos = new Set();
+        const tareas = [];
+        for (const t of tickets.value) {
+            for (const item of t.items) {
+                const codigo = item.pesaje_codigo;
+                if (!codigo) continue;
+                if (vistos.has(codigo)) {
+                    item.error_pesaje = 'Folio duplicado. Quita esta línea.';
+                    continue;
+                }
+                vistos.add(codigo);
+                if (t.cobroPendiente) continue;
+                item.error_pesaje = 'Verificando etiqueta…';
+                tareas.push(consultarBolsa(codigo, config.value.sucursal_id).then(bolsa => {
+                    if (actual !== revision || !t.items.includes(item)) return;
+                    if (!bolsa) throw new Error('Este código ya no identifica una bolsa.');
+                    t.items.splice(t.items.indexOf(item), 1, bolsa);
+                }).catch(e => {
+                    if (actual === revision) item.error_pesaje = e.message;
+                }));
+            }
+        }
+        if (!tareas.length) return;
+        await Promise.all(tareas);
+        if (actual !== revision) return;
+        persistir();
+        syncPantalla();
+    }
+
+    // Una misma cola para lector USB, Enter y cámara, incluso con lecturas consecutivas.
+    function leerCodigo(texto, mostrarLista) {
+        const codigo = String(texto ?? '').trim();
+        if (!codigo) return;
+        const original = ticket.value;
+        const items = original.items;
+        const sucursal = config.value.sucursal_id;
+        function comprobarTicket() {
+            if (original.cobroPendiente) throw new Error('Recupera el cobro antes de editar el ticket.');
+            if (ticket.value !== original || original.items !== items || sucursal !== config.value.sucursal_id) {
+                throw new Error('Cambió el ticket o la sucursal. Vuelve a escanear ' + codigo + '.');
+            }
+        }
+        lecturas.value++;
+        return encolar(async () => {
+            try {
+                comprobarTicket();
+                const interno = esCodigoPesaje(codigo);
+                if (interno) {
+                    const bolsa = await consultarBolsa(codigo, sucursal);
+                    comprobarTicket();
+                    if (bolsa) {
+                        const previo = tickets.value.find(t => t.items.some(i => i.pesaje_codigo === codigo));
+                        if (previo) {
+                            const donde = previo === original ? 'este ticket' : 'el ticket ' + previo.label;
+                            throw new Error('La etiqueta ' + codigo + ' ya está en ' + donde + '.');
+                        }
+                        items.push(bolsa);
+                        persistir();
+                        syncPantalla();
+                        return;
+                    }
+                } else {
+                    const balanza = await intentarBarcodeBalanza(codigo, comprobarTicket);
+                    if (balanza.handled) {
+                        if (balanza.error) useUiStore().warning(balanza.error);
+                        return;
+                    }
+                }
+                const filas = await buscarProductos(codigo, interno ? { exacto: 1, limit: 1 } : { limit: 15 });
+                comprobarTicket();
+                const resultado = resolverEnter(codigo, filas);
+                if (resultado.tipo === 'producto') seleccionarProducto(resultado.producto);
+                else if (resultado.tipo === 'lista' && mostrarLista) mostrarLista(codigo, filas);
+                else useUiStore().warning('No se encontró: ' + codigo);
+            } catch (e) {
+                useUiStore().warning(e.message || 'No se pudo leer el código.');
+            } finally {
+                lecturas.value--;
+            }
+        });
+    }
+
     /**
      * Etiqueta de balanza impresora (EAN-13): [prefijo][PLU 5][valor 5][ctrl].
      * Primero se verifica coincidencia exacta de código (venta normal).
      * Devuelve {handled:true,error?} si el código era de etiqueta, o {handled:false}.
      */
-    async function intentarBarcodeBalanza(term) {
+    async function intentarBarcodeBalanza(term, comprobarTicket = () => {}) {
         const prefijo = String(config.value.bascula_prefijo ?? '');
         const limpio = String(term || '').trim();
         if (!prefijo || limpio.length !== 13 || !limpio.startsWith(prefijo)) {
@@ -316,10 +440,11 @@ export const usePosStore = defineStore('pos', () => {
                 return { handled: true, error: 'Etiqueta de báscula sin valor válido.' };
             }
 
+            comprobarTicket();
             agregarItem(product, Number(product.precio_venta || 0), '', 1, Math.round(qty * 1000) / 1000);
             return { handled: true };
-        } catch (e) {
-            if (e instanceof TypeError) return { handled: false }; // sin red: sigue búsqueda normal/cache
+        } catch {
+            comprobarTicket();
             return { handled: false };
         }
     }
@@ -365,26 +490,52 @@ export const usePosStore = defineStore('pos', () => {
         return productos.length;
     }
 
-    /**
-     * Envía el cobro. Devuelve {venta} | {offline:true} | lanza Error con mensaje de negocio.
-     */
-    async function cobrar(payloadParcial) {
-        const t = ticket.value;
-        const payload = {
-            items: t.items.map((i) => ({
+    function detalleCobro() {
+        return {
+            ...(conPesajes.value ? { sucursal_id: config.value.sucursal_id } : {}),
+            items: ticket.value.items.map(i => ({
                 producto_id: i.producto_id, cantidad: i.cantidad, precio: i.precio,
                 precio_extra_nombre: i.precio_extra_nombre || '', descuento: i.descuento || 0,
+                ...(i.pesaje_codigo ? { pesaje_codigo: i.pesaje_codigo, gramos: i.gramos, importe: i.importe_pesaje } : {}),
             })),
+        };
+    }
+
+    async function validarCobro() {
+        if (!conPesajes.value || ticket.value.cobroPendiente) return;
+        if (bloqueoCobro.value) throw new Error(bloqueoCobro.value);
+        const datos = await apiPost('/api/ventas/validar-pesajes', detalleCobro(), { signal: AbortSignal.timeout?.(10000) });
+        if (!datos.ok || datos.subtotal !== totales.value.subtotal) throw new Error('Revisa el subtotal de las etiquetas.');
+    }
+
+    async function cobrar(payloadParcial) {
+        if (bloqueoCobro.value) throw new Error(bloqueoCobro.value);
+        if (cobrando.value) throw new Error('Ya se está procesando el cobro.');
+        const t = ticket.value;
+        const etiquetado = conPesajes.value || !!t.cobroPendiente;
+        const payload = t.cobroPendiente?.payload ?? {
+            ...detalleCobro(),
             cliente_id: t.cliente?.id ?? null,
             descuento_global: t.descuento || 0,
             cotizacion_id: t.cotizacion_id || null,
             session_id: sessionId.value,
-            client_uuid: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : null,
+            client_uuid: uuid(),
             ...payloadParcial,
         };
 
+        if (etiquetado && !t.cobroPendiente) {
+            t.cobroPendiente = { payload, cajero: config.value.cajero_id };
+            if (!persistir()) {
+                delete t.cobroPendiente;
+                throw new Error('No se pudo guardar el intento en esta caja. Revisa el almacenamiento antes de cobrar.');
+            }
+        }
+        cobrando.value = true;
         try {
-            const data = await apiPost('/api/ventas', payload);
+            const data = await apiPost('/api/ventas', payload, etiquetado ? { signal: AbortSignal.timeout?.(15000) } : {});
+            if (!data.ok || !data.venta_id) throw new Error('Falta la confirmación de venta.');
+            delete t.cobroPendiente;
+            delete t.avisoPago;
             try { localStorage.setItem('mm_ultimo_ticket', String(data.venta_id)); } catch (_) {}
             pagadoHasta.value = Date.now() + 12000;
             t.items = [];
@@ -395,6 +546,16 @@ export const usePosStore = defineStore('pos', () => {
             syncPantalla();
             return { venta: data };
         } catch (e) {
+            if (etiquetado) {
+                if (e.status !== 422) throw new Error('Sin confirmación. Recupera este cobro al reconectar. No vuelvas a pedir el pago.');
+                delete t.cobroPendiente;
+                const qr = payload.qr_id;
+                if (qr || payload.metodo_pago === 'tarjeta' || payload.pagos?.tarjeta > 0) {
+                    t.avisoPago = 'Venta rechazada. Si se autorizó el pago, concilia ' + (qr || 'la tarjeta') + ' antes de continuar. No vuelvas a cobrar.';
+                }
+                persistir();
+                throw e;
+            }
             if (e instanceof TypeError) {
                 await LocalDB.addVentaOffline(payload);
                 await actualizarPendientes();
@@ -406,18 +567,20 @@ export const usePosStore = defineStore('pos', () => {
                 return { offline: true };
             }
             throw e;
+        } finally {
+            cobrando.value = false;
         }
     }
 
     return {
-        config, sessionId, tickets, activoIdx, seq, modoMayoreo, agregarIva, pendientesCount,
+        conPesajes, validarCobro, config, sessionId, tickets, activoIdx, seq, modoMayoreo, agregarIva, pendientesCount,
         productoPendiente, precioPendiente, mostrarPrecio, mostrarCantidad,
-        ticket, totales,
+        ticket, totales, leerCodigo, revalidarPesajes, bloqueoCobro,
         inicializar, nuevoTicket, activarTicket, cerrarTicket,
         opcionesPrecio, seleccionarProducto, elegirPrecio, aceptarCantidad,
         cambiarCantidad, fijarCantidad, quitarItem, vaciarTicket,
         asignarCliente, setDescuentoTicket, syncPantalla, abrirPantallaCliente, cargarCotizacion,
-        qrPantalla, setQrPantalla, intentarBarcodeBalanza,
+        qrPantalla, setQrPantalla, avisarPagoQr, intentarBarcodeBalanza,
         actualizarPendientes, sincronizarPendientes, refrescarCache, cobrar,
     };
 });

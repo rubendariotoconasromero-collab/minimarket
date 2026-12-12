@@ -5,8 +5,8 @@ function xsrfToken() {
     return m ? decodeURIComponent(m[1]) : '';
 }
 
-export async function apiGet(url) {
-    const res = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+export async function apiGet(url, { signal } = {}) {
+    const res = await fetch(url, { credentials: 'same-origin', signal, headers: { Accept: 'application/json' } });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
         throw Object.assign(new Error(data.error || data.message || `Error HTTP ${res.status}`), { status: res.status, data });
@@ -14,8 +14,9 @@ export async function apiGet(url) {
     return data;
 }
 
-export async function apiPost(url, body) {
+export async function apiPost(url, body, { signal } = {}) {
     const res = await fetch(url, {
+        signal,
         method: 'POST',
         credentials: 'same-origin',
         headers: {

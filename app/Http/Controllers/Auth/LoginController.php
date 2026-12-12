@@ -55,7 +55,10 @@ class LoginController extends Controller
         $request->session()->regenerate();
         $request->session()->put('sucursal_id', $usuario->sucursal_id ?: null);
 
-        return redirect()->intended(route('dashboard'))
+        $soloPesaje = $usuario->tienePermiso('pesaje') && ! $usuario->esAdmin()
+            && ! array_diff($usuario->permisos, ['pesaje', 'pesaje_anular', 'pesaje_reimprimir']);
+
+        return redirect()->intended(route($soloPesaje ? 'pesaje.index' : 'dashboard'))
             ->with('success', 'Bienvenido, ' . $usuario->nombre);
     }
 

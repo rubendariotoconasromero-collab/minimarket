@@ -15,6 +15,8 @@ use App\Http\Controllers\Api\CajaController;
 use App\Http\Controllers\Api\PantallaController;
 use App\Http\Controllers\Api\QrController;
 use App\Http\Controllers\Api\BalanzaController;
+use App\Http\Controllers\Api\PesajeController;
+use App\Http\Middleware\EnsureActiveBranch;
 use App\Http\Controllers\Api\VentasController as ApiVentasController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\CierreCajaController;
@@ -125,8 +127,11 @@ Route::middleware('auth')->group(function () {
     });
 
     // Buscadores JSON para el frontend (POS, ajustes, compras…)
-    Route::get('/api/buscar-productos', [BusquedaController::class, 'productos'])->name('api.productos');
-    Route::get('/api/productos/{producto}', [BusquedaController::class, 'show'])->name('api.productos.show');
+    Route::middleware('permiso:ventas|pos|productos|inventario|ajustes_inventario|compras|cotizaciones|traslados|bajas|impresion_codigo')
+        ->group(function () {
+            Route::get('/api/buscar-productos', [BusquedaController::class, 'productos'])->name('api.productos');
+            Route::get('/api/productos/{producto}', [BusquedaController::class, 'show'])->name('api.productos.show');
+        });
     Route::get('/api/buscar-clientes', [BusquedaController::class, 'clientes'])->name('api.clientes');
 
     Route::middleware('permiso:productos')->group(function () {
@@ -184,7 +189,23 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::get('/api/balanza/peso', BalanzaController::class)
-        ->middleware('permiso:ventas|pos')->name('api.balanza.peso');
+        ->middleware(['permiso:ventas|pos|pesaje', EnsureActiveBranch::class])->name('api.balanza.peso');
+
+    Route::get('/pesaje', [PesajeController::class, 'pantalla'])
+        ->middleware(['permiso:pesaje', EnsureActiveBranch::class])->name('pesaje.index');
+
+    Route::prefix('api/pesajes')->middleware(['permiso:pesaje', EnsureActiveBranch::class])
+        ->name('api.pesajes.')->controller(PesajeController::class)->group(function () {
+            Route::get('/productos', 'productos')->name('productos');
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::get('/{codigo}', 'show')->whereNumber('codigo')->name('show');
+            Route::post('/{codigo}/imprimir', 'imprimir')->whereNumber('codigo')->name('imprimir');
+            Route::post('/{codigo}/reimprimir', 'reimprimir')->whereNumber('codigo')
+                ->middleware('permiso:pesaje_reimprimir')->name('reimprimir');
+            Route::post('/{codigo}/anular', 'anular')->whereNumber('codigo')
+                ->middleware('permiso:pesaje_anular')->name('anular');
+        });
 
     Route::middleware('permiso:ventas')->group(function () {
         Route::get('/ventas', [VentasPageController::class, 'index'])->name('ventas.index');
@@ -203,19 +224,32 @@ Route::middleware('auth')->group(function () {
     // API del POS (sesión autenticada)
     Route::post('/api/clientes', [BusquedaController::class, 'storeCliente'])->name('api.clientes.store');
     Route::get('/api/clientes/{cliente}', [BusquedaController::class, 'showCliente'])->whereNumber('cliente')->name('api.clientes.show');
-    Route::post('/api/ventas', [ApiVentasController::class, 'store'])->name('api.ventas.store');
-    Route::get('/api/ventas-hoy', [ApiVentasController::class, 'hoy'])->name('api.ventas.hoy');
-    Route::get('/api/ventas/{venta}', [ApiVentasController::class, 'show'])->name('api.ventas.show');
-    Route::post('/api/ventas/{venta}/devoluciones', [ApiVentasController::class, 'devolver'])->name('api.ventas.devolver');
-    Route::post('/api/ventas/{venta}/cancelar', [ApiVentasController::class, 'cancelar'])->name('api.ventas.cancelar');
-    Route::post('/api/caja/resumen', [CajaController::class, 'resumen'])->name('api.caja.resumen');
-    Route::post('/api/caja/abrir', [CajaController::class, 'abrir'])->name('api.caja.abrir');
-    Route::post('/api/caja/cerrar', [CajaController::class, 'cerrar'])->name('api.caja.cerrar');
-    Route::post('/api/qr/generar', [QrController::class, 'generar'])->name('api.qr.generar');
-    Route::get('/api/qr/{qrId}', [QrController::class, 'verificar'])->name('api.qr.verificar');
-    Route::post('/api/qr/simular', [QrController::class, 'simular'])->name('api.qr.simular');
-    Route::post('/api/qr/reclamar', [QrController::class, 'reclamar'])->name('api.qr.reclamar');
-    Route::post('/api/qr/sincronizar', [QrController::class, 'sincronizar'])->name('api.qr.sincronizar');
+    Route::middleware('permiso:ventas|pos')->group(function () {
+        Route::get('/api/ventas/pesajes/{codigo}', [PesajeController::class, 'paraCaja'])
+            ->middleware(EnsureActiveBranch::class)->where('codigo', '98(?:[0-9]{2}){2,7}')
+            ->name('api.ventas.pesaje');
+        Route::post('/api/ventas/validar-pesajes', [ApiVentasController::class, 'validarPesajes'])
+            ->middleware(EnsureActiveBranch::class)->name('api.ventas.validar-pesajes');
+        Route::post('/api/ventas', [ApiVentasController::class, 'store'])->middleware(EnsureActiveBranch::class)->name('api.ventas.store');
+        Route::get('/api/ventas-hoy', [ApiVentasController::class, 'hoy'])->name('api.ventas.hoy');
+        Route::post('/api/qr/generar', [QrController::class, 'generar'])->name('api.qr.generar');
+        Route::get('/api/qr/{qrId}', [QrController::class, 'verificar'])->name('api.qr.verificar');
+        Route::post('/api/qr/simular', [QrController::class, 'simular'])->name('api.qr.simular');
+        Route::post('/api/qr/reclamar', [QrController::class, 'reclamar'])->name('api.qr.reclamar');
+        Route::post('/api/qr/sincronizar', [QrController::class, 'sincronizar'])->name('api.qr.sincronizar');
+    });
+    Route::middleware('permiso:ventas|pos|reportes|facturas')->group(function () {
+        Route::get('/api/ventas/{venta}', [ApiVentasController::class, 'show'])->name('api.ventas.show');
+    });
+    Route::middleware('permiso:ventas|pos|reportes')->group(function () {
+        Route::post('/api/ventas/{venta}/devoluciones', [ApiVentasController::class, 'devolver'])->name('api.ventas.devolver');
+        Route::post('/api/ventas/{venta}/cancelar', [ApiVentasController::class, 'cancelar'])->name('api.ventas.cancelar');
+    });
+    Route::middleware('permiso:ventas|pos|cierre_caja')->group(function () {
+        Route::post('/api/caja/resumen', [CajaController::class, 'resumen'])->name('api.caja.resumen');
+        Route::post('/api/caja/abrir', [CajaController::class, 'abrir'])->name('api.caja.abrir');
+        Route::post('/api/caja/cerrar', [CajaController::class, 'cerrar'])->name('api.caja.cerrar');
+    });
     Route::post('/api/pantalla-cliente/{sessionId}', [PantallaController::class, 'store'])->name('api.pantalla.store');
     Route::get('/api/cotizaciones-pendientes', [DetallesController::class, 'cotizacionesPendientes'])->name('api.cotizaciones.pendientes');
     Route::get('/api/cotizaciones/{id}', [DetallesController::class, 'cotizacion'])->whereNumber('id')->name('api.cotizaciones.show');

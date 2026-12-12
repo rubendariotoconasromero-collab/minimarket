@@ -4,10 +4,11 @@ import {
     ArrowRightLeft, BarChart3, Barcode, Bell, Boxes, Building2, ClipboardCheck, CloudOff,
     CreditCard, FileText, LayoutDashboard, Lock, LogOut, Menu, MonitorSmartphone, Moon,
     Package, PackageX, PanelLeftClose, PanelLeftOpen, Receipt, Settings, ShoppingCart,
-    Sun, Truck, Users, Wallet, X,
+    Scale, Sun, Truck, Users, Wallet, X,
 } from '@lucide/vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { registrarApertura, registrarCierre } from '../lib/modalStack';
+import { useInactividad } from '../lib/useInactividad';
 import ConfirmDialog from '../Components/ui/ConfirmDialog.vue';
 import AppButton from '../Components/ui/AppButton.vue';
 import AppDropdown from '../Components/ui/AppDropdown.vue';
@@ -42,6 +43,7 @@ const grupos = [
             { label: 'Inicio', href: '/dashboard', icon: LayoutDashboard, siempre: true },
             { label: 'Ventas', href: '/ventas', icon: ShoppingCart, perm: 'ventas', kbd: 'F1' },
             { label: 'POS Visual', href: '/pos', icon: MonitorSmartphone, perm: 'pos', kbd: 'F11' },
+            { label: 'Carnicería', href: '/pesaje', icon: Scale, perm: 'pesaje' },
             { label: 'Cierre de Caja', href: '/cierre-caja', icon: Lock, perm: 'cierre_caja', kbd: 'F6' },
         ],
     },
@@ -155,12 +157,7 @@ const clockTimer = setInterval(() => { now.value = new Date(); }, 1000);
 const horaTexto = computed(() => now.value.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
 const fechaTexto = computed(() => now.value.toLocaleDateString('es-BO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
 
-let inactivityTimer = null;
-function resetInactivity() {
-    clearTimeout(inactivityTimer);
-    inactivityTimer = setTimeout(() => router.post('/logout'), 30 * 60 * 1000);
-}
-const actividades = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll', 'click'];
+useInactividad();
 
 const atajos = {
     F1: ['ventas', '/ventas'], F2: ['creditos', '/creditos'], F3: ['clientes', '/clientes'],
@@ -198,19 +195,15 @@ onMounted(() => {
     mqDesktop = window.matchMedia('(min-width: 1024px)');
     esMovil.value = !mqDesktop.matches;
     mqDesktop.addEventListener('change', onMediaChange);
-    actividades.forEach((ev) => window.addEventListener(ev, resetInactivity, { passive: true }));
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
     document.addEventListener('keydown', onKeydown);
-    resetInactivity();
 });
 
 onBeforeUnmount(() => {
     if (mobileOpen.value) registrarCierre(instanciaDrawer);
     clearInterval(clockTimer);
-    clearTimeout(inactivityTimer);
     mqDesktop?.removeEventListener('change', onMediaChange);
-    actividades.forEach((ev) => window.removeEventListener(ev, resetInactivity));
     window.removeEventListener('online', onOnline);
     window.removeEventListener('offline', onOffline);
     document.removeEventListener('keydown', onKeydown);

@@ -17,6 +17,7 @@ import AppTable from '../../Components/ui/AppTable.vue';
 import FilterBar from '../../Components/ui/FilterBar.vue';
 import PageHeader from '../../Components/ui/PageHeader.vue';
 import { apiGet, money } from '../../lib/api';
+import { kilos } from '../../lib/etiquetaPesaje';
 
 const props = defineProps({
     ventas: { type: Object, required: true },
@@ -97,8 +98,8 @@ const links = computed(() => {
                     <thead><tr><th class="text-left">Cant.</th><th class="text-left">Producto</th><th class="text-right">Importe</th></tr></thead>
                     <tbody>
                         <tr v-for="i in props.ticketItems" :key="i.id">
-                            <td>{{ fmtCant(i.cantidad) }}</td>
-                            <td>{{ i.descripcion }} x {{ money(i.precio_unitario) }}</td>
+                            <td>{{ i.pesaje_codigo ? kilos(Math.round(i.cantidad * 1000)) : fmtCant(i.cantidad) }}</td>
+                            <td>{{ i.descripcion }} x {{ money(i.precio_unitario) }}<template v-if="i.pesaje_codigo">/kg<br>Folio {{ i.pesaje_codigo }}</template></td>
                             <td class="text-right">{{ money(i.importe) }}</td>
                         </tr>
                     </tbody>
@@ -167,6 +168,7 @@ const links = computed(() => {
                     :columns="[{ key: 'cantidad', label: 'Cant.', align: 'right' }, { key: 'descripcion', label: 'Producto' }, { key: 'precio', label: 'Precio', align: 'right' }, { key: 'importe', label: 'Importe', align: 'right' }]"
                     :rows="detalle.items" dense
                 >
+                    <template #cell-descripcion="{ row }">{{ row.descripcion }} <small v-if="row.pesaje_codigo">· Folio {{ row.pesaje_codigo }}</small></template>
                     <template #cell-cantidad="{ row }"><span class="num">{{ row.cantidad }}</span></template>
                     <template #cell-precio="{ row }"><span class="num">{{ money(row.precio_unitario) }}</span></template>
                     <template #cell-importe="{ row }"><span class="num">{{ money(row.importe) }}</span></template>

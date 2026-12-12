@@ -6,13 +6,14 @@ export function usaServidor() {
 }
 
 // Desde HTTPS se consulta al mismo origen. Cada consulta termina antes de iniciar la siguiente.
-function consultarServidor(recibir, fallo) {
+function consultarServidor(recibir, fallo, sucursalId) {
     const solicitud = new AbortController();
     let siguiente;
     async function consultar() {
         const inicio = Date.now();
         try {
-            const respuesta = await fetch('/api/balanza/peso', {
+            const url = '/api/balanza/peso' + (sucursalId ? '?sucursal_id=' + sucursalId : '');
+            const respuesta = await fetch(url, {
                 headers: { Accept: 'application/json' },
                 signal: solicitud.signal,
                 cache: 'no-store',
@@ -48,7 +49,7 @@ function conectarDirecto(ip, recibir, fallo) {
 }
 
 // Una conexión abierta puede repetir el contador si el puerto deja de recibir datos.
-export function escucharPeso(ip, actualizar) {
+export function escucharPeso(ip, actualizar, { sucursalId } = {}) {
     let detener;
     let espera;
     let reintento;
@@ -83,18 +84,21 @@ export function escucharPeso(ip, actualizar) {
             clearTimeout(espera);
             espera = setTimeout(reconectar, vence - Date.now());
             // Exigir un avance del contador después de abrir o recuperar la conexión.
-            const lista = contador !== null && lecturas > contador && estable === true && gramos > 0;
+            const confirmada = contador !== null && lecturas > contador && estable === true;
+            const lista = confirmada && gramos > 0;
             contador = lecturas;
             actualizar({
                 kg: gramos / 1000,
+                gramos,
+                ceroEstable: confirmada && gramos === 0,
                 estado: gramos === 0 ? 'Coloca el producto' : lista ? 'Peso estable' : 'Esperando peso estable…',
                 vence: lista ? vence : 0,
             });
         }
         espera = setTimeout(reconectar, 3000);
         try {
-            detener = usaServidor()
-                ? consultarServidor(recibir, reconectar)
+            detener = sucursalId || usaServidor()
+                ? consultarServidor(recibir, reconectar, sucursalId)
                 : conectarDirecto(ip, recibir, reconectar);
         } catch {
             reconectar();

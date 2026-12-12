@@ -13,6 +13,8 @@ class Venta extends Model
 
     protected $guarded = [];
 
+    protected $hidden = ['hash_solicitud', 'client_uuid'];
+
     protected function casts(): array
     {
         return [

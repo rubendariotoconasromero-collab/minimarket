@@ -9,7 +9,7 @@ import {
     CloudUpload, FileText, Lock, MonitorSmartphone, Printer, RefreshCw, ScanLine,
     Search, ShoppingCart, Store, Trash2, UserRound, Wallet, X,
 } from '@lucide/vue';
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import CantidadModal from '../../Components/pos/CantidadModal.vue';
 import CartTable from '../../Components/pos/CartTable.vue';
 import ClienteRapidoModal from '../../Components/pos/ClienteRapidoModal.vue';
@@ -28,8 +28,7 @@ import AppTable from '../../Components/ui/AppTable.vue';
 import PageHeader from '../../Components/ui/PageHeader.vue';
 import StatusBadge from '../../Components/ui/StatusBadge.vue';
 import { apiGet, apiPost, buscarClientes, buscarProductos, money } from '../../lib/api';
-import { crearColaSecuencial } from '../../lib/colaSecuencial';
-import { resolverEnter } from '../../lib/resolverEnter';
+import { esCodigoPesaje } from '../../lib/pesajeCaja';
 import { useConfirm } from '../../lib/useConfirm';
 import { usePosStore } from '../../stores/pos';
 import { useUiStore } from '../../stores/ui';
@@ -54,35 +53,15 @@ function mostrarToast(msg, tipo = 'success') {
 
 // Buscador de productos
 const comboProducto = ref(null);
+const consultaProducto = ref('');
 
 function buscarProductosEnVivo(texto) {
     // Solo búsqueda: la balanza y el agregar al ticket viven en Enter/select.
-    return buscarProductos(texto, { limit: 15 });
+    return esCodigoPesaje(texto) ? [] : buscarProductos(texto, { limit: 15 });
 }
-
-const encolarProducto = crearColaSecuencial();
 
 function onEnterProducto(texto) {
-    const valor = String(texto ?? '').trim();
-    if (!valor) return;
-    encolarProducto(() => procesarCodigoProducto(valor));
-}
-
-async function procesarCodigoProducto(texto) {
-    const bal = await pos.intentarBarcodeBalanza(texto);
-    if (bal.handled) {
-        if (bal.error) mostrarToast(bal.error, 'warning');
-        return;
-    }
-    const rows = await buscarProductos(texto, { limit: 15 });
-    const resultado = resolverEnter(texto, rows);
-    if (resultado.tipo === 'producto') {
-        pos.seleccionarProducto(resultado.producto);
-    } else if (resultado.tipo === 'lista') {
-        comboProducto.value?.mostrarResultados(texto, rows);
-    } else {
-        mostrarToast(`No se encontró: ${texto}`, 'warning');
-    }
+    pos.leerCodigo(texto, (codigo, filas) => comboProducto.value?.mostrarResultados(codigo, filas));
 }
 
 function elegirProducto(p) {
@@ -122,6 +101,7 @@ async function cargarVentasHoy() {
 const mostrarCobrar = ref(false);
 const procesandoCobro = ref(false);
 const errorCobro = ref('');
+watch(mostrarCobrar, () => { errorCobro.value = ''; });
 
 async function confirmarCobro(payloadParcial) {
     procesandoCobro.value = true;
@@ -152,19 +132,9 @@ async function sincronizarAhora() {
 }
 
 const mostrarScanner = ref(false);
-async function onCodigoScanner(codigo) {
-    const bal = await pos.intentarBarcodeBalanza(codigo);
-    if (bal.handled) {
-        if (bal.error) mostrarToast(bal.error, 'warning');
-        return;
-    }
-    const rows = await buscarProductos(codigo, { limit: 5 });
-    if (rows.length) {
-        pos.seleccionarProducto(rows[0]);
-        comboProducto.value?.limpiar();
-    } else {
-        mostrarToast('Código no encontrado: ' + codigo, 'warning');
-    }
+function onCodigoScanner(codigo) {
+    comboProducto.value?.limpiar();
+    onEnterProducto(codigo);
 }
 
 // Detalle / devolución / cancelación
@@ -267,7 +237,7 @@ function reimprimirUltimo() {
 function onF12(e) {
     if (e.key === 'F12') {
         e.preventDefault();
-        if (pos.ticket.items.length) mostrarCobrar.value = true;
+        if (pos.ticket.items.length && !pos.bloqueoCobro) mostrarCobrar.value = true;
     }
 }
 
@@ -345,9 +315,11 @@ const columnasDetalle = [
                         ref="comboProducto"
                         size="lg"
                         :search="buscarProductosEnVivo"
+                        :empty-label="esCodigoPesaje(consultaProducto) ? 'Pulsa Enter para verificar el código' : 'Sin resultados'"
+                        @update:query="consultaProducto = $event"
                         clear-on-submit
                         aria-label="Buscar producto"
-                        placeholder="Escanear código o buscar producto…"
+                        placeholder="Escanear etiqueta, código o buscar producto…"
                         @select="elegirProducto"
                         @submit-query="onEnterProducto"
                     >
@@ -402,7 +374,7 @@ const columnasDetalle = [
                     <button type="button" class="modo" :class="{ 'modo--activo': pos.modoMayoreo }" @click="pos.modoMayoreo = !pos.modoMayoreo">
                         Precio mayoreo
                     </button>
-                    <AppCheckbox v-model="pos.agregarIva" label="Agregar IVA" class="modo-check" />
+                    <AppCheckbox v-model="pos.agregarIva" :disabled="!!pos.ticket.cobroPendiente" label="Agregar IVA" class="modo-check" />
                 </div>
 
                 <div class="totales">
@@ -410,7 +382,7 @@ const columnasDetalle = [
                     <AppField label="Descuento del ticket (Bs)" class="mt-2">
                         <AppInput
                             type="number" step="any" min="0" inputmode="decimal"
-                            :model-value="pos.ticket.descuento || 0"
+                            :model-value="pos.ticket.descuento || 0" :disabled="!!pos.ticket.cobroPendiente"
                             @change="pos.setDescuentoTicket($event.target.value)"
                         />
                     </AppField>
@@ -419,8 +391,8 @@ const columnasDetalle = [
                     <p class="totales__hint">{{ pos.totales.n }} producto(s) en la venta actual</p>
                 </div>
 
-                <AppButton variant="success" size="xl" block :disabled="!pos.ticket.items.length" @click="mostrarCobrar = true">
-                    Cobrar (F12)
+                <AppButton variant="success" size="xl" block :disabled="!pos.ticket.items.length || !!pos.bloqueoCobro" @click="mostrarCobrar = true">
+                    {{ pos.ticket.cobroPendiente ? 'Recuperar cobro (F12)' : 'Cobrar (F12)' }}
                 </AppButton>
                 <div class="acciones-secundarias">
                     <AppButton variant="secondary" size="sm" block :icon="MonitorSmartphone" @click="pos.abrirPantallaCliente()">Monitor cliente</AppButton>
@@ -506,7 +478,7 @@ const columnasDetalle = [
                 <p class="detalle-meta">Método: <b>{{ detalle.metodo_pago }}</b> · Estado: <b>{{ detalle.estado }}</b>{{ detalle.nota ? ' · Nota: ' + detalle.nota : '' }}</p>
                 <AppTable :columns="columnasDetalle" :rows="detalle.items" dense>
                     <template #cell-cantidad="{ row }"><span class="num">{{ row.cantidad }}</span></template>
-                    <template #cell-descripcion="{ row }">{{ row.descripcion }}</template>
+                    <template #cell-descripcion="{ row }">{{ row.descripcion }} <small v-if="row.pesaje_codigo">· Folio {{ row.pesaje_codigo }}</small></template>
                     <template #cell-precio="{ row }"><span class="num">{{ money(row.precio_unitario) }}</span></template>
                     <template #cell-importe="{ row }"><span class="num">{{ money(row.importe) }}</span></template>
                     <template #cell-devuelto="{ row }"><span class="num">{{ row.devuelto || 0 }}</span></template>
@@ -526,6 +498,7 @@ const columnasDetalle = [
             </template>
             <template #footer>
                 <AppButton v-if="detalle?.estado === 'completada'" variant="danger" @click="abrirCancelar">Cancelar venta completa</AppButton>
+                <AppButton v-if="detalle && page.props.auth?.permisos?.includes('facturas')" as="link" :href="'/facturas?ticket_print=' + detalle.id" target="_blank" :icon="Printer">Imprimir ticket</AppButton>
                 <AppButton variant="secondary" @click="mostrarDetalle = false">Cerrar</AppButton>
             </template>
         </AppModal>

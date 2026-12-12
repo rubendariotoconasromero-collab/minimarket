@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class Promocion extends Model
@@ -20,6 +21,16 @@ class Promocion extends Model
             'fecha_inicio' => 'date:Y-m-d',
             'fecha_fin' => 'date:Y-m-d',
         ];
+    }
+
+    public function scopeVigentes(Builder $query): Builder
+    {
+        $hoy = now()->toDateString();
+
+        return $query->where('activa', true)
+            ->where(fn ($w) => $w->whereNull('fecha_inicio')->orWhereDate('fecha_inicio', '<=', $hoy))
+            ->where(fn ($w) => $w->whereNull('fecha_fin')->orWhereDate('fecha_fin', '>=', $hoy))
+            ->orderByDesc('id');
     }
 
     public function aplicaHoy(): bool

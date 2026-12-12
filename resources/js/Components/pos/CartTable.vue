@@ -1,7 +1,8 @@
 <script setup>
-import { Minus, Plus, ShoppingCart, Trash2 } from '@lucide/vue';
+import { Minus, Plus, RefreshCw, ShoppingCart, Tag, Trash2 } from '@lucide/vue';
 import { onBeforeUnmount, ref, watch } from 'vue';
 import { money } from '../../lib/api';
+import { kilos } from '../../lib/etiquetaPesaje';
 import { importeItem, usePosStore } from '../../stores/pos';
 import AppBadge from '../ui/AppBadge.vue';
 import AppButton from '../ui/AppButton.vue';
@@ -30,7 +31,7 @@ function cambiarDescuento(idx, valor) {
 
 <template>
     <div class="cart-wrap">
-        <table class="cart-table" :class="{ 'cart-table--compact': props.compact }">
+        <table class="cart-table" :inert="!!pos.ticket.cobroPendiente" :class="{ 'cart-table--compact': props.compact }">
             <thead v-if="!props.compact">
                 <tr>
                     <th>Producto</th>
@@ -43,7 +44,27 @@ function cambiarDescuento(idx, valor) {
             </thead>
             <tbody>
                 <template v-for="(i, idx) in pos.ticket.items" :key="idx">
-                    <tr v-if="!props.compact" :class="{ 'row--nueva': resaltado === idx }">
+                    <tr v-if="i.pesaje_codigo" :class="{ 'row--nueva': resaltado === idx }">
+                        <td :colspan="props.compact ? 2 : 1">
+                            <div class="prod__info">
+                                <span class="prod__nombre">{{ i.descripcion }}</span>
+                                <div class="folio"><Tag :size="14" /> Folio {{ i.pesaje_codigo }}</div>
+                                <span v-if="i.error_pesaje" class="error-bolsa">{{ i.error_pesaje }}</span>
+                                <span v-else-if="props.compact" class="prod__meta num">{{ kilos(i.gramos) }} × {{ money(i.precio) }}/kg</span>
+                            </div>
+                        </td>
+                        <template v-if="!props.compact">
+                            <td class="right num">{{ i.error_pesaje ? '—' : money(i.precio) + '/kg' }}</td>
+                            <td class="center num">{{ i.error_pesaje ? '—' : kilos(i.gramos) }}</td>
+                            <td class="center">—</td>
+                        </template>
+                        <td class="right num row-total">{{ i.error_pesaje ? '—' : money(importeItem(i)) }}</td>
+                        <td class="center">
+                            <AppButton variant="danger" icon-only :icon="Trash2" :size="compact ? 'sm' : 'md'"
+                                :aria-label="'Quitar folio ' + i.pesaje_codigo" @click="pos.quitarItem(idx)" />
+                        </td>
+                    </tr>
+                    <tr v-else-if="!props.compact" :class="{ 'row--nueva': resaltado === idx }">
                         <td>
                             <div class="prod">
                                 <img v-if="i.imagen" :src="i.imagen" class="prod__img" alt="" @error="$event.target.remove()">
@@ -115,11 +136,21 @@ function cambiarDescuento(idx, valor) {
                 </tr>
             </tbody>
         </table>
+        <div v-if="pos.ticket.cobroPendiente" role="status" class="aviso-bolsa">Cobro sin confirmar. Pulsa F12 para recuperarlo sin repetir el pago.</div>
+        <div v-if="pos.ticket.avisoPago" role="alert" class="aviso-bolsa">{{ pos.ticket.avisoPago }}</div>
+        <div v-if="pos.bloqueoCobro" class="aviso-bolsa" role="status">
+            {{ pos.bloqueoCobro }}
+            <AppButton v-if="pos.ticket.items.some(i => i.error_pesaje)" variant="secondary" size="sm"
+                :icon="RefreshCw" @click="pos.revalidarPesajes()">Reintentar</AppButton>
+        </div>
     </div>
 </template>
 
 <style scoped>
 .cart-wrap { overflow-x: auto; }
+.folio { display: flex; align-items: center; gap: 5px; color: var(--brand-text); font-size: 12px; font-weight: 650; }
+.error-bolsa { font-size: 12px; color: var(--danger-text); }
+.aviso-bolsa { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; padding: 10px 12px; font-size: 13px; font-weight: 600; border-radius: var(--radius); color: var(--warning-fg); background: var(--warning-soft); }
 .cart-table { width: 100%; border-collapse: collapse; font-size: 13.5px; color: var(--fg); }
 .cart-table th {
     padding: 8px 10px; border-bottom: 1px solid var(--line);
