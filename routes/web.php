@@ -14,6 +14,7 @@ use App\Http\Controllers\TrasladoController;
 use App\Http\Controllers\Api\CajaController;
 use App\Http\Controllers\Api\PantallaController;
 use App\Http\Controllers\Api\QrController;
+use App\Http\Controllers\Api\BalanzaController;
 use App\Http\Controllers\Api\VentasController as ApiVentasController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\CierreCajaController;
@@ -181,6 +182,9 @@ Route::middleware('auth')->group(function () {
         Route::post('/gastos', [GastoController::class, 'store'])->name('gastos.store');
         Route::delete('/gastos/{gasto}', [GastoController::class, 'destroy'])->name('gastos.destroy');
     });
+
+    Route::get('/api/balanza/peso', BalanzaController::class)
+        ->middleware('permiso:ventas|pos')->name('api.balanza.peso');
 
     Route::middleware('permiso:ventas')->group(function () {
         Route::get('/ventas', [VentasPageController::class, 'index'])->name('ventas.index');

@@ -2,7 +2,7 @@
 import { Minus, Plus, ShoppingCart, Trash2 } from '@lucide/vue';
 import { onBeforeUnmount, ref, watch } from 'vue';
 import { money } from '../../lib/api';
-import { usePosStore } from '../../stores/pos';
+import { importeItem, usePosStore } from '../../stores/pos';
 import AppBadge from '../ui/AppBadge.vue';
 import AppButton from '../ui/AppButton.vue';
 import EmptyState from '../ui/EmptyState.vue';
@@ -76,7 +76,7 @@ function cambiarDescuento(idx, valor) {
                                 @change="cambiarDescuento(idx, $event.target.value)"
                             >
                         </td>
-                        <td class="right num row-total">{{ money(i.cantidad * i.precio - (i.descuento || 0)) }}</td>
+                        <td class="right num row-total">{{ money(importeItem(i)) }}</td>
                         <td class="center">
                             <AppButton variant="danger" icon-only :icon="Trash2" size="md" aria-label="Quitar ítem" @click="pos.quitarItem(idx)" />
                         </td>
@@ -100,7 +100,7 @@ function cambiarDescuento(idx, valor) {
                                 <AppButton variant="secondary" icon-only :icon="Plus" size="sm" aria-label="Aumentar cantidad" @click="pos.cambiarCantidad(idx, 1)" />
                             </span>
                         </td>
-                        <td class="right num row-total">{{ money(i.cantidad * i.precio - (i.descuento || 0)) }}</td>
+                        <td class="right num row-total">{{ money(importeItem(i)) }}</td>
                         <td class="center">
                             <AppButton variant="danger" icon-only :icon="Trash2" size="sm" aria-label="Quitar ítem" @click="pos.quitarItem(idx)" />
                         </td>

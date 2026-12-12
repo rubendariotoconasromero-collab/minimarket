@@ -20,6 +20,7 @@ import AppSwitch from '../../Components/ui/AppSwitch.vue';
 import AppTable from '../../Components/ui/AppTable.vue';
 import AppTabs from '../../Components/ui/AppTabs.vue';
 import PageHeader from '../../Components/ui/PageHeader.vue';
+import { IP_BALANZA, usaServidor } from '../../lib/balanza';
 import { useConfirm } from '../../lib/useConfirm';
 import { useUiStore } from '../../stores/ui';
 
@@ -177,6 +178,7 @@ const formPuntos = useForm({
 const formFacturacion = useForm({ iva_porcentaje: str('iva_porcentaje', '13') });
 const formBascula = useForm({
     bascula_habilitada: bool(str('bascula_habilitada')),
+    bascula_ip: str('bascula_ip') || IP_BALANZA,
     bascula_modelo: str('bascula_modelo'), bascula_puerto: str('bascula_puerto', 'usb'),
     bascula_etiquetas_prefijo: str('bascula_etiquetas_prefijo', '20'),
     bascula_etiquetas_tipo: str('bascula_etiquetas_tipo', 'precio'),
@@ -582,12 +584,16 @@ const columnasCategorias = [
         <!-- BÁSCULA -->
         <form v-else-if="props.tab === 'bascula'" class="card" @submit.prevent="formBascula.transform((d) => ({ ...d, bascula_habilitada: d.bascula_habilitada ? '1' : '0' })).put('/configuracion/bascula', { preserveScroll: true })">
             <h3 class="card-title">Báscula conectada a la computadora</h3>
-            <p class="hint-text mb-3">Controla básculas electrónicas por puerto serial o USB. La lectura en vivo requiere WebSerial (Chrome/Edge) en el equipo de caja y el hardware (Fase 6); hoy los datos quedan guardados.</p>
+            <p class="hint-text mb-3">Abre MiniMarket Scale en la balanza y activa «Compartir por red» para leer el peso desde otra caja.</p>
             <div class="switch-row">
-                <div><b>Tengo conectada una báscula a mi computadora</b></div>
+                <div><b>Leer el peso automáticamente al vender por kilo</b></div>
                 <AppSwitch v-model="formBascula.bascula_habilitada" aria-label="Báscula conectada" />
             </div>
             <div class="grid gap-3 sm:grid-cols-2 mt-3">
+                <p v-if="usaServidor()" class="hint-text">La conexión HTTPS usa la balanza configurada en el servidor de MiniMarket.</p>
+                <AppField v-else label="IP de MiniMarket Scale" hint="Usa 127.0.0.1 si vendes en la propia balanza." :error="formBascula.errors.bascula_ip">
+                    <AppInput v-model.trim="formBascula.bascula_ip" :placeholder="IP_BALANZA" />
+                </AppField>
                 <AppField label="Modelo de la báscula">
                     <AppSelect v-model="formBascula.bascula_modelo">
                         <option value="">— Seleccionar modelo —</option>

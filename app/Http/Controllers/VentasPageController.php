@@ -48,6 +48,7 @@ class VentasPageController extends Controller
                 'qr_estatico_payload' => (string) ($cfg('qr_estatico_payload', '') ?: ''),
                 'qr_estatico_id' => (string) ($cfg('qr_estatico_id', '') ?: ''),
                 'bascula_habilitada' => $bool($cfg('bascula_habilitada', '0')),
+                'bascula_ip' => $cfg('bascula_ip'),
                 'bascula_prefijo' => (string) ($cfg('bascula_etiquetas_prefijo', '20') ?: '20'),
                 'bascula_tipo' => (string) ($cfg('bascula_etiquetas_tipo', 'precio') ?: 'precio'),
                 'nombre_negocio' => (string) ($cfg('nombre_negocio', 'Minimarket') ?: 'Minimarket'),

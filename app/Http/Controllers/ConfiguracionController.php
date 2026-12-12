@@ -139,6 +139,7 @@ class ConfiguracionController extends Controller
     {
         $datos = $request->validate([
             'bascula_modelo' => ['nullable', 'string', 'max:80'],
+            'bascula_ip' => ['nullable', 'ipv4'],
             'bascula_puerto' => ['required', 'in:usb,COM1,COM2,COM3,COM4'],
             'bascula_etiquetas_prefijo' => ['nullable', 'string', 'max:10'],
             'bascula_etiquetas_tipo' => ['nullable', 'in:precio,peso'],
@@ -146,7 +147,7 @@ class ConfiguracionController extends Controller
         $datos['bascula_habilitada'] = $request->boolean('bascula_habilitada') ? '1' : '0';
         $this->configuracion->setMany($datos);
 
-        return back()->with('success', 'Configuración de báscula guardada. Nota: la lectura en vivo requiere WebSerial (Chrome/Edge) en el equipo de caja.');
+        return back()->with('success', 'Configuración de báscula guardada.');
     }
 
     public function updateDatos(Request $request): RedirectResponse

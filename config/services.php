@@ -14,6 +14,10 @@ return [
     |
     */
 
+    'balanza' => [
+        'ip' => env('MINIMARKET_SCALE_IP', '192.168.1.6'),
+    ],
+
     'postmark' => [
         'token' => env('POSTMARK_TOKEN'),
     ],

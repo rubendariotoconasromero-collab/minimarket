@@ -6,6 +6,13 @@ import { useUiStore } from './ui';
 
 const STORAGE_KEY = 'mm_pos_tickets_v1';
 
+// VentasService redondea cada línea antes de sumar el ticket.
+export function importeItem({ precio, cantidad, descuento = 0 }) {
+    const valor = precio * cantidad - (descuento || 0);
+    const centavos = Math.abs(valor) * 100;
+    return Math.sign(valor) * Math.round(centavos + centavos * Number.EPSILON) / 100;
+}
+
 function ticketVacio(seq) {
     return { id: Date.now() + seq, label: 'T' + seq, items: [], cliente: null, descuento: 0, cotizacion_id: null };
 }
@@ -15,7 +22,7 @@ export const usePosStore = defineStore('pos', () => {
         permitir_sin_stock: false, iva_porcentaje: 13,
         puntos_habilitado: true, puntos_valor: 1, puntos_tipo: 'monto',
         qr_simulado: true, qr_voz: true,
-        bascula_habilitada: true, bascula_prefijo: '20', bascula_tipo: 'precio',
+        bascula_habilitada: false, bascula_prefijo: '20', bascula_tipo: 'precio',
     });
     const sessionId = ref('sess_cajero_1');
     const tickets = ref([]);
@@ -38,7 +45,7 @@ export const usePosStore = defineStore('pos', () => {
 
     const totales = computed(() => {
         const t = ticket.value;
-        const subtotal = t.items.reduce((s, i) => s + i.cantidad * i.precio - (i.descuento || 0), 0);
+        const subtotal = t.items.reduce((s, i) => s + Math.round(importeItem(i) * 100), 0) / 100;
         const descuento = Math.min(t.descuento || 0, Math.max(0, subtotal));
         return { subtotal, descuento, total: Math.max(0, subtotal - descuento), n: t.items.reduce((s, i) => s + Number(i.cantidad || 0), 0) };
     });
@@ -117,8 +124,9 @@ export const usePosStore = defineStore('pos', () => {
         const cant = Number(cantidadBase || 1) * (Number(mult || 1));
         const existente = t.items.find((i) => i.producto_id === p.id && (i.precio_extra_nombre || '') === ext && i.precio === precio);
         if (existente) {
-            if (!validarStock(existente, existente.cantidad + cant)) return;
-            existente.cantidad = Math.round((existente.cantidad + cant) * 1000) / 1000;
+            const acumulado = Math.round((existente.cantidad + cant) * 1000) / 1000;
+            if (!validarStock(existente, acumulado)) return;
+            existente.cantidad = acumulado;
         } else {
             const item = {
                 producto_id: p.id, descripcion: p.descripcion, codigo_barras: p.codigo_barras || '',
@@ -227,7 +235,7 @@ export const usePosStore = defineStore('pos', () => {
                 await apiPost(`/api/pantalla-cliente/${encodeURIComponent(sessionId.value)}`, {
                     items: ticket.value.items.map((i) => ({
                         descripcion: i.descripcion, cantidad: i.cantidad,
-                        precio: i.precio, importe: i.cantidad * i.precio - (i.descuento || 0),
+                        precio: i.precio, importe: importeItem(i),
                     })),
                     total: totales.value.total,
                     cliente: ticket.value.cliente?.nombre ?? '',

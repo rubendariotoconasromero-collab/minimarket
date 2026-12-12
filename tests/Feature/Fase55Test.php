@@ -11,6 +11,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -166,5 +167,28 @@ class Fase55Test extends TestCase
                 ->where('posConfig.bascula_prefijo', '20')
                 ->where('posConfig.bascula_tipo', 'peso')
                 ->where('posConfig.bascula_habilitada', true));
+    }
+
+    public function test_peso_usa_destino_del_servidor_y_no_se_cachea(): void
+    {
+        config(['services.balanza.ip' => '192.168.1.6']);
+        Http::preventStrayRequests();
+        Http::fake(['http://192.168.1.6:5000/api/peso' => Http::response([
+            'conectada' => true, 'estable' => true, 'gramos' => 36, 'lecturas' => 100, 'unidad' => 'kg',
+        ])]);
+
+        $this->getJson('/api/balanza/peso')->assertUnauthorized();
+        Http::assertNothingSent();
+        $response = $this->comoAdmin()->getJson('/api/balanza/peso?ip=127.0.0.1')
+            ->assertOk()->assertJsonPath('peso', 0.036)->assertJsonPath('estable', true);
+        $this->assertTrue($response->headers->hasCacheControlDirective('no-store'));
+        Http::assertSentCount(1);
+    }
+
+    public function test_peso_rechaza_respuesta_invalida_y_conexion_fallida(): void
+    {
+        Http::fake(['*' => Http::sequence()->push(['gramos' => 36])->pushFailedConnection()]);
+        $this->comoAdmin()->getJson('/api/balanza/peso')->assertStatus(502);
+        $this->getJson('/api/balanza/peso')->assertStatus(503);
     }
 }
